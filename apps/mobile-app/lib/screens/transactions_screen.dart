@@ -83,6 +83,10 @@ class TransactionsScreenState extends State<TransactionsScreen> {
   List<Account> _accounts = [];
   AnalyticsSummary? _summary;
   bool _hasGmail = false;
+
+  /// Bank alerts the phone's first read found from before this account's
+  /// SpendLog starts - why an empty screen is empty, when it is that.
+  ({int count, String? month})? _olderThanLedger;
   bool _error = false;
 
   /// The month on show against its budget, for the month bar. Null until
@@ -359,6 +363,8 @@ class TransactionsScreenState extends State<TransactionsScreen> {
         _accounts = (results[1] as List<dynamic>).map((a) => Account.fromJson(a as Map<String, dynamic>)).toList();
         _hasGmail = (results[2] as List<dynamic>).any((c) => (c as Map<String, dynamic>)['needsReconnect'] != true);
       });
+      final older = await SmsService.instance.olderThanLedger();
+      if (mounted) setState(() => _olderThanLedger = older);
     } catch (_) {
       // The ledger still works without the rollup and the chips.
     }
@@ -483,7 +489,7 @@ class TransactionsScreenState extends State<TransactionsScreen> {
       final result = await SmsService.instance.syncEverything();
       await _refreshAll(keepVisible: true);
       final imported = result.foundNothingNew
-          ? 'Checked messages — nothing new.'
+          ? (result.olderNote ?? 'Checked messages — nothing new.')
           : 'Imported ${result.created} ${result.created == 1 ? 'transaction' : 'transactions'}.';
       final problem = result.mailProblem;
       messenger.showSnackBar(
@@ -491,7 +497,7 @@ class TransactionsScreenState extends State<TransactionsScreen> {
           // A mailbox that could not be read is said, not swallowed: "nothing
           // new" from a sync that never reached Gmail would be a lie.
           content: Text(problem == null
-              ? (result.foundNothingNew ? 'Checked messages and email — nothing new.' : imported)
+              ? (result.foundNothingNew ? (result.olderNote ?? 'Checked messages and email — nothing new.') : imported)
               : '$imported Email: $problem'),
           duration: Duration(seconds: problem == null ? 4 : 8),
           action: problem != null && widget.onOpenSettings != null
@@ -1078,6 +1084,19 @@ class TransactionsScreenState extends State<TransactionsScreen> {
                           body: 'No transactions were recorded in this month.',
                           actionLabel: monthBefore == null ? null : 'Go to the month before',
                           onAction: monthBefore == null ? null : () => _goToMonth(monthBefore),
+                        )
+                  // Bank alerts that came, but from before the account
+                  // starts: the screen says so, rather than blaming SMS.
+                  : _olderThanLedger != null
+                      ? StateBlock(
+                          key: const ValueKey('older-than-ledger'),
+                          icon: Icons.history,
+                          title: 'Your bank messages are from before ${ledgerMonthLabel(_olderThanLedger!.month)}',
+                          body: '${_olderThanLedger!.count} bank messages on this phone are older than '
+                              '${ledgerMonthLabel(_olderThanLedger!.month)}, when your SpendLog starts, so none '
+                              'of them came in. Load earlier months in Settings, one month at a time.',
+                          actionLabel: widget.onOpenSettings == null ? null : 'Open Settings',
+                          onAction: widget.onOpenSettings,
                         )
                   : _hasGmail
                       ? StateBlock(

@@ -254,10 +254,15 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
 
     try {
       final json = await ApiClient.instance.post('/ledger/earlier') as Map<String, dynamic>;
+      // The server read the mailbox again; the phone's inbox is the phone's
+      // to send again, from the new first month on.
+      final month = (json['month'] as String).split('-');
+      final sms = await SmsService.instance.rescanFrom(DateTime(int.parse(month[0]), int.parse(month[1])));
       if (!mounted) return;
+      final imported = ((json['imported'] as int?) ?? 0) + sms.created;
       setState(() {
         _ledgerNote = '${_monthLabel(json['month'] as String)} is in. '
-            '${json['imported'] ?? 0} transactions and ${json['statementsRead'] ?? 0} statements '
+            '$imported transactions and ${json['statementsRead'] ?? 0} statements '
             'came back with it.';
       });
       await _loadLedger();
@@ -574,7 +579,7 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
         SnackBar(
           content: Text(
             result.foundNothingNew
-                ? 'Checked ${result.scanned} messages — nothing new.'
+                ? (result.olderNote ?? 'Checked ${result.scanned} messages — nothing new.')
                 : 'Imported ${result.created} '
                     '${result.created == 1 ? 'transaction' : 'transactions'} '
                     'from ${result.scanned} messages.',

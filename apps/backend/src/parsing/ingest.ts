@@ -33,6 +33,10 @@ import {
 export interface IngestResult {
   status: "created" | "duplicate" | "ignored";
   transaction: HydratedDocument<TransactionDoc> | null;
+  /// Why an ignored message was: a transaction, but from before the month
+  /// this user's ledger starts - as against not a transaction at all. The
+  /// first is worth telling them about; the second is most of an inbox.
+  reason?: "before_ledger";
 }
 
 /** Whether two source entries describe the same message. */
@@ -94,7 +98,7 @@ export async function ingestRawMessage(params: {
   // one day.
   const horizon = await horizonFor(params.userId);
   if (!horizon || occurredAt < horizon) {
-    return { status: "ignored", transaction: null };
+    return { status: "ignored", transaction: null, reason: "before_ledger" };
   }
 
   // A card bill payment names two accounts, and the parser alone files it

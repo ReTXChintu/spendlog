@@ -17,14 +17,26 @@ export interface ParsedTransaction {
 // table cells, and a bare comma parsed as NaN.
 const AMOUNT_RE = /(?:rs\.?|inr|₹)\s?(,*\d[\d,]*(?:\.\d{1,2})?)/i;
 
+// An amount with no currency before it, read only straight after the verb
+// that moved it: SBI's UPI alerts say "debited by 954.69 on date 18Nov26".
+// Anywhere else a bare number is a date, a reference or a phone number.
+const UNMARKED_AMOUNT_RE = /\b(?:debited|credited)\s+(?:by|with|for)\s+(\d[\d,]*(?:\.\d{1,2})?)(?![\d/-])/i;
+
 // Phrases that mean "this is not a completed transaction" — OTPs, bill
 // reminders, autopay pre-notifications, balance enquiries. Checked before
 // anything else so these never produce a transaction.
 const NOISE_RE =
   /\b(otp|one time password|will be debited|is due|due on|minimum due|statement|verification code|has been requested|requesting money|collect request)\b/i;
 
-const CREDIT_RE = /\b(credited|received|deposited|refund(?:ed)?|credit of|added to)\b/i;
-const DEBIT_RE = /\b(debited|spent|paid|sent|withdrawn|deducted|charged|purchase of|debit of|used for|was used)\b/i;
+// "has (a) credit / debit" is SBI's branch wording: "Your A/C X has credit
+// for BULK of Rs ...", "has a debit by NACH of Rs ...".
+const CREDIT_RE = /\b(credited|received|deposited|refund(?:ed)?|credit of|added to|has (?:a )?credit)\b/i;
+const DEBIT_RE =
+  /\b(debited|spent|paid|sent|withdrawn|deducted|charged|purchase of|debit of|used for|was used|has (?:a )?debit|standing instruction has been (?:successfully )?executed)\b/i;
+
+// A standing instruction names two accounts and no payee: it is named for
+// what it is.
+const STANDING_INSTRUCTION_RE = /\bstanding instruction has been (?:successfully )?executed\b/i;
 // An advert's wording: "Get a personal loan of Rs. 3,000 on Meesho sent
 // directly to your bank account. Check your offer now". It carries an
 // amount and a verb ("sent"), so it is only told apart by what it asks
@@ -94,6 +106,9 @@ const CARD_CONTEXT_RE = /\b(credit card|debit card|rupay|visa|mastercard|card)\b
 const VPA_RE = /\b([\w.\-]{2,64}@[\w.\-]{2,20})\b/;
 
 const MERCHANT_PREFIX_RES = [
+  // SBI's branch alerts name what moved the money rather than who: "has
+  // credit for BULK of Rs", "has a debit by NACH of Rs".
+  /\b(?:debit|credit)\s+(?:by|for)\s+([A-Za-z][A-Za-z ]{1,30}?)\s+of\b/gi,
   // Ahead of the others because it is the most specific: in "on 15-08-26
   // towards SWIGGY ORDER" the "on" pattern would otherwise swallow the
   // date and the merchant together, and then reject the lot as date-like.
@@ -273,12 +288,12 @@ export function parseTransactionText(text: string): ParsedTransaction | null {
 
   const core = stripBoilerplate(text);
 
-  const amountMatch = core.match(AMOUNT_RE);
+  const amountMatch = core.match(AMOUNT_RE) ?? core.match(UNMARKED_AMOUNT_RE);
   if (!amountMatch) return null;
 
   const account = extractAccount(core, text);
   if (ADVERT_RE.test(core) && !account?.last4 && !VPA_RE.test(core)) return null;
-  const merchant = extractMerchant(core);
+  const merchant = STANDING_INSTRUCTION_RE.test(core) ? "Standing instruction" : extractMerchant(core);
 
   let type = detectType(core);
   if (!type) {

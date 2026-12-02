@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { currentUserId, requireAuth } from "../../middleware/auth";
 import { ingestRawMessage } from "../../parsing/ingest";
+import { horizonMonthFor } from "../ledger/ledger.horizon";
 
 export const smsRouter = Router();
 smsRouter.use(requireAuth);
@@ -54,6 +55,10 @@ smsRouter.post("/batch", async (req, res) => {
   let duplicates = 0;
   let ignored = 0;
   let invalid = 0;
+  // Of the ignored, transactions from before the ledger starts: what a new
+  // account's first scan mostly finds, and what the app says so about -
+  // "nothing found" on an inbox full of bank alerts looks broken.
+  let beforeLedger = 0;
 
   for (const raw of batch.data) {
     const item = smsSchema.safeParse(raw);
@@ -72,8 +77,13 @@ smsRouter.post("/batch", async (req, res) => {
 
     if (result.status === "created") created += 1;
     else if (result.status === "duplicate") duplicates += 1;
-    else ignored += 1;
+    else {
+      ignored += 1;
+      if (result.reason === "before_ledger") beforeLedger += 1;
+    }
   }
 
-  res.status(200).json({ created, duplicates, ignored, invalid });
+  // The month it starts, so the app can name it.
+  const ledgerFrom = beforeLedger > 0 ? await horizonMonthFor(currentUserId(req)) : null;
+  res.status(200).json({ created, duplicates, ignored, invalid, beforeLedger, ledgerFrom });
 });

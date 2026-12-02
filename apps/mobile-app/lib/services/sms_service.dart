@@ -3,6 +3,7 @@ import 'package:another_telephony/telephony.dart';
 import 'dart:ui' show DartPluginRegistrant;
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config.dart';
@@ -22,6 +23,10 @@ const String _unknownInstall = 'unknown';
 
 const String _lastSyncKey = 'spendlog_sms_last_sync';
 
+/// How many bank alerts the phone's last full read found from before the
+/// month this account's SpendLog starts, and that month: "count|YYYY-MM".
+const String _olderThanLedgerKey = 'spendlog_sms_older_than_ledger';
+
 /// How far back a manual sync looks when it has nothing better to go on.
 /// Only reached if the stored timestamp is missing, since the first-run
 /// backfill already covers everything older.
@@ -35,6 +40,12 @@ class SmsSyncResult {
   final int duplicates;
   final int ignored;
 
+  /// Of the ignored, bank alerts from before the month this account's
+  /// SpendLog starts - turned away on purpose, not misread - and that
+  /// month, YYYY-MM, when there were any.
+  final int beforeLedger;
+  final String? ledgerFrom;
+
   /// Why the mailbox could not be read, when it could not - usually that
   /// Google stopped letting SpendLog in and Gmail needs connecting again.
   /// Null when it was read, or when no mailbox is connected at all.
@@ -45,12 +56,41 @@ class SmsSyncResult {
     required this.created,
     required this.duplicates,
     required this.ignored,
+    this.beforeLedger = 0,
+    this.ledgerFrom,
     this.mailProblem,
   });
 
   /// Messages that were already known — the normal case when the automatic
   /// capture is working.
   bool get foundNothingNew => created == 0;
+
+  SmsSyncResult operator +(SmsSyncResult other) => SmsSyncResult(
+        scanned: scanned + other.scanned,
+        created: created + other.created,
+        duplicates: duplicates + other.duplicates,
+        ignored: ignored + other.ignored,
+        beforeLedger: beforeLedger + other.beforeLedger,
+        ledgerFrom: other.ledgerFrom ?? ledgerFrom,
+        mailProblem: mailProblem ?? other.mailProblem,
+      );
+
+  /// Why a read that found bank alerts brought none in, in a sentence:
+  /// they are older than where this account starts. Null when none were.
+  String? get olderNote => beforeLedger == 0
+      ? null
+      : '$beforeLedger bank ${beforeLedger == 1 ? 'message is' : 'messages are'} from before '
+          '${ledgerMonthLabel(ledgerFrom)}, when your SpendLog starts. Load earlier months in Settings.';
+}
+
+/// "December 2026" for "2026-12"; "the month you joined" without one.
+String ledgerMonthLabel(String? month) {
+  final parts = month?.split('-');
+  if (parts == null || parts.length != 2) return 'the month you joined';
+  final year = int.tryParse(parts[0]);
+  final number = int.tryParse(parts[1]);
+  if (year == null || number == null || number < 1 || number > 12) return 'the month you joined';
+  return DateFormat('MMMM yyyy').format(DateTime(year, number));
 }
 
 String _messageId(SmsMessage message) => '${message.address ?? 'unknown'}-${message.date ?? 0}';
@@ -156,11 +196,8 @@ class SmsService {
     // Only flagged as done once every batch has landed. It used to be set
     // regardless, so a first run that failed was never retried and the
     // whole history was lost with it.
-    const batchSize = 100;
-    for (var i = 0; i < messages.length; i += batchSize) {
-      final batch = messages.sublist(i, i + batchSize > messages.length ? messages.length : i + batchSize);
-      await _postBatch(batch);
-    }
+    final result = await _sendAll(messages);
+    await _rememberOlder(prefs, result);
 
     await prefs.setString(_backfillDoneKey, install.stamp ?? _unknownInstall);
     // The whole inbox has just been covered, so a later manual sync only
@@ -232,6 +269,8 @@ class SmsService {
       created: sms.created + mailCreated,
       duplicates: sms.duplicates,
       ignored: sms.ignored,
+      beforeLedger: sms.beforeLedger,
+      ledgerFrom: sms.ledgerFrom,
       mailProblem: mailProblem,
     );
   }
@@ -263,31 +302,62 @@ class SmsService {
           .greaterThan((since - const Duration(minutes: 5).inMilliseconds).toString()),
       sortOrder: [OrderBy(SmsColumn.DATE, sort: Sort.DESC)],
     );
-    final sendable = messages.where(_isSendable).toList();
-
-    var created = 0;
-    var duplicates = 0;
-    var ignored = 0;
-
-    const batchSize = 100;
-    for (var i = 0; i < sendable.length; i += batchSize) {
-      final end = i + batchSize > sendable.length ? sendable.length : i + batchSize;
-      final counts = await _postBatch(sendable.sublist(i, end));
-      created += counts.created;
-      duplicates += counts.duplicates;
-      ignored += counts.ignored;
-    }
+    final result = await _sendAll(messages.where(_isSendable).toList());
 
     // Only recorded on success, so a failed sync re-covers the same window
     // next time instead of skipping past it.
     await prefs.setInt(_lastSyncKey, DateTime.now().millisecondsSinceEpoch);
+    return result;
+  }
 
-    return SmsSyncResult(
-      scanned: sendable.length,
-      created: created,
-      duplicates: duplicates,
-      ignored: ignored,
+  /// Reads the inbox again from [from] on - once the account's SpendLog has
+  /// been moved back to start in an earlier month. Alerts from before the
+  /// old start were turned away when this phone first sent them, and were
+  /// never kept, so nothing else would ever send them again. The server
+  /// drops the ones it already has.
+  Future<SmsSyncResult> rescanFrom(DateTime from) async {
+    if (!await hasPermission()) {
+      return const SmsSyncResult(scanned: 0, created: 0, duplicates: 0, ignored: 0);
+    }
+    final messages = await _telephony.getInboxSms(
+      columns: [SmsColumn.ADDRESS, SmsColumn.BODY, SmsColumn.DATE],
+      filter: SmsFilter.where(SmsColumn.DATE).greaterThan((from.millisecondsSinceEpoch - 1).toString()),
+      sortOrder: [OrderBy(SmsColumn.DATE, sort: Sort.DESC)],
     );
+    final result = await _sendAll(messages.where(_isSendable).toList());
+    await _rememberOlder(await SharedPreferences.getInstance(), result);
+    return result;
+  }
+
+  /// Sends messages to the server in batches, and adds up what it said.
+  Future<SmsSyncResult> _sendAll(List<SmsMessage> messages) async {
+    var total = const SmsSyncResult(scanned: 0, created: 0, duplicates: 0, ignored: 0);
+    const batchSize = 100;
+    for (var i = 0; i < messages.length; i += batchSize) {
+      final end = i + batchSize > messages.length ? messages.length : i + batchSize;
+      total = total + await _postBatch(messages.sublist(i, end));
+    }
+    return total;
+  }
+
+  /// Keeps what a full read found too old to bring in, for the empty
+  /// transactions screen to explain itself with.
+  Future<void> _rememberOlder(SharedPreferences prefs, SmsSyncResult result) async {
+    if (result.beforeLedger > 0) {
+      await prefs.setString(_olderThanLedgerKey, '${result.beforeLedger}|${result.ledgerFrom ?? ''}');
+    } else {
+      await prefs.remove(_olderThanLedgerKey);
+    }
+  }
+
+  /// What the phone's last full read found too old to bring in: how many
+  /// bank alerts, from before which month. Null when there were none.
+  Future<({int count, String? month})?> olderThanLedger() async {
+    final prefs = await SharedPreferences.getInstance();
+    final parts = prefs.getString(_olderThanLedgerKey)?.split('|');
+    final count = int.tryParse(parts?.first ?? '');
+    if (count == null || count <= 0) return null;
+    return (count: count, month: parts!.length > 1 && parts[1].isNotEmpty ? parts[1] : null);
   }
 
   Future<SmsSyncResult> _postBatch(List<SmsMessage> batch) async {
@@ -318,6 +388,8 @@ class SmsService {
       created: body['created'] as int? ?? 0,
       duplicates: body['duplicates'] as int? ?? 0,
       ignored: body['ignored'] as int? ?? 0,
+      beforeLedger: body['beforeLedger'] as int? ?? 0,
+      ledgerFrom: body['ledgerFrom'] as String?,
     );
   }
 }

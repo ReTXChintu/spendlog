@@ -295,3 +295,75 @@ describe("the account a card bill payment is filed under", () => {
     assert.deepEqual(received?.account, { bankName: "ICICI Bank", last4: "2009", accountType: "BANK" });
   });
 });
+
+// SBI's own formats, as a real inbox has them (numbers made up). Before
+// these, every one was dropped: the UPI alert gives its amount with no
+// "Rs", and the branch alerts say "has a debit by" rather than "debited".
+describe("SBI's formats", () => {
+  const upi = (amount: string, payee: string) =>
+    `Dear UPI user A/C X4716 debited by ${amount} on date 18Nov26 trf to ${payee} Refno 612345678931 ` +
+    "If not u? call-1800111109 for other services-18001234-SBI";
+
+  it("reads a UPI payment with no Rs before its amount, paid to whom it says", () => {
+    const result = parseTransactionText(upi("954.69", "SILU PANDA"));
+    assert.ok(result);
+    assert.equal(result.amountMinor, 95469);
+    assert.equal(result.type, "DEBIT");
+    assert.equal(result.merchant, "SILU PANDA");
+    assert.equal(result.account?.bankName, "SBI");
+    assert.equal(result.account?.last4, "4716");
+  });
+
+  it("keeps a payee's whole name, mixed case and all", () => {
+    assert.equal(parseTransactionText(upi("40.00", "Maa tarini verit"))?.merchant, "Maa tarini verit");
+    assert.equal(parseTransactionText(upi("1,084.00", "Amazon India"))?.amountMinor, 108400);
+  });
+
+  it("reads the branch's credits and debits, named for what moved the money", () => {
+    const bulk = parseTransactionText(
+      "Your A/C XXXXXXX4716 has credit for BULK of Rs 14,401.00 on 07/11/26. Avl Bal Rs 80,032.43.-SBI"
+    );
+    assert.equal(bulk?.type, "CREDIT");
+    assert.equal(bulk?.amountMinor, 1440100);
+    assert.equal(bulk?.merchant, "BULK");
+
+    const nach = parseTransactionText(
+      "Dear Customer, Your A/C XXXXXXX4716 has a debit by NACH of Rs 2,000.00 on 10/11/26. Avl Bal Rs 69,739.43. Download YONO - SBI"
+    );
+    assert.equal(nach?.type, "DEBIT");
+    assert.equal(nach?.amountMinor, 200000);
+    assert.equal(nach?.merchant, "NACH");
+
+    const cheque = parseTransactionText(
+      "Dear Customer, Your A/C XXXXXXX4716 has a credit by Cheque of Rs 5,000.00 on 17/10/26. Avl Bal Rs 67,075.43.-SBI"
+    );
+    assert.equal(cheque?.type, "CREDIT");
+    assert.equal(cheque?.amountMinor, 500000);
+  });
+
+  it("reads a standing instruction as money out of the account it names first", () => {
+    const result = parseTransactionText(
+      "Dear Customer, Standing Instruction has been successfully executed for Rs. 5,000.00 from your A/c No.XXXXXXX4716 to A/c No.XXXXXXX1208 on 10/11/26. - SBI."
+    );
+    assert.equal(result?.type, "DEBIT");
+    assert.equal(result?.amountMinor, 500000);
+    assert.equal(result?.account?.last4, "4716");
+    assert.equal(result?.merchant, "Standing instruction");
+  });
+
+  it("still leaves alone what only looks like money", () => {
+    // A minimum-balance warning, and an autopay's notice before it runs.
+    assert.equal(
+      parseTransactionText(
+        "Your A/c XX3312345626 having balance Rs. 37.03 is below than required minimum balance of Rs.250. Please deposit fund to avoid charges.UCO Bank"
+      ),
+      null
+    );
+    assert.equal(
+      parseTransactionText(
+        "For the upcoming UPI AutoPay Mandate set for 13-10-2024 02:48:00 , your account will be debited with Rs.199.00 towards Netflix"
+      ),
+      null
+    );
+  });
+});
