@@ -19,6 +19,21 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * A server error in words. Most are a sentence; a request that failed its
+ * checks comes back as zod's flattened form - { formErrors, fieldErrors } -
+ * which would otherwise reach the screen as "[object Object]".
+ */
+function errorText(error: unknown): string | null {
+  if (typeof error === "string") return error;
+  if (error && typeof error === "object") {
+    const { formErrors, fieldErrors } = error as { formErrors?: string[]; fieldErrors?: Record<string, string[]> };
+    const first = formErrors?.[0] ?? Object.values(fieldErrors ?? {}).flat()[0];
+    if (first) return first;
+  }
+  return null;
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getToken();
   const res = await fetch(`${API_URL}${path}`, {
@@ -38,7 +53,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({ error: res.statusText }));
-    throw new ApiError(res.status, body.error ?? res.statusText);
+    throw new ApiError(res.status, errorText(body.error) ?? res.statusText);
   }
 
   if (res.status === 204) return undefined as T;

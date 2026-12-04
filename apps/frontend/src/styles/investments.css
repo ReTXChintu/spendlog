@@ -1,0 +1,105 @@
+/* Investments: funds, gold and silver, IPOs, deposits, goals and advice.
+   Full width, like every screen: a wide main column with a narrower side
+   column beside it, stacking under 1024px. Colours only from the tokens. */
+
+.inv-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%}
+.inv-loading{padding:32px 0;color:var(--tx3);font-size:14px}
+.inv-loss{color:var(--crit)}
+
+.inv-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,360px);gap:20px;align-items:start}
+.inv-grow{min-width:0}
+.inv-side{min-width:0}
+@media (max-width:1023px){.inv-two{grid-template-columns:minmax(0,1fr)}}
+
+.inv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+@media (max-width:599px){.inv-grid{grid-template-columns:minmax(0,1fr)}}
+
+.inv-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.inv-card-head{padding:16px 20px 0;margin-bottom:12px}
+
+/* Rows: a title and a line under it, a figure at the end. */
+.inv-rows{display:flex;flex-direction:column}
+.inv-row{display:flex;align-items:center;gap:12px;padding:12px 20px;border-top:1px solid var(--ln);background:none;border-left:0;border-right:0;border-bottom:0;
+  width:100%;text-align:left;color:var(--tx);font:inherit;cursor:pointer;text-decoration:none}
+.inv-row:first-child{border-top:0}
+.inv-row:hover{background:var(--sf2)}
+.inv-row.is-static{cursor:default}
+.inv-row.is-static:hover{background:none}
+.inv-row.is-faint{opacity:.55}
+.inv-row.inv-top{align-items:flex-start}
+.inv-row > svg{width:16px;height:16px;color:var(--tx3);flex-shrink:0}
+.card:not(.card-flush) .inv-row{padding-left:0;padding-right:0}
+.inv-row-main{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.inv-plain{background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.inv-row-title{font-size:14px;line-height:20px;font-weight:600;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.inv-row-sub{font-size:12px;line-height:17px;color:var(--tx3)}
+.inv-row-end{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.inv-row-value{font-size:14px;line-height:20px;font-weight:600;white-space:nowrap}
+.inv-dot{width:10px;height:10px;border-radius:var(--r-full);flex-shrink:0}
+.inv-inline{margin-left:6px}
+.inv-empty{padding:16px 20px;margin:0;font-size:14px;line-height:20px;color:var(--tx3)}
+.inv-nested{background:var(--sf2);border-top:1px solid var(--ln)}
+.inv-nested .inv-row{padding-left:36px}
+
+.inv-share-bar{display:flex;height:10px;margin:0 20px 8px;border-radius:var(--r-full);overflow:hidden;background:var(--sunk)}
+.inv-share-bar span{display:block;height:100%}
+
+.inv-meter{height:8px;border-radius:var(--r-full);background:var(--sunk);overflow:hidden}
+.inv-meter span{display:block;height:100%;border-radius:var(--r-full)}
+.inv-alloc{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.inv-alloc-head{display:flex;justify-content:space-between;font-size:13px;line-height:18px;color:var(--tx2)}
+
+/* Tables: the funds and a SIP's months, scrolling sideways on their own. */
+.inv-table-wrap{overflow-x:auto}
+.inv-table{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}
+.inv-table th{font-size:12px;line-height:16px;font-weight:600;color:var(--tx2);text-align:left;padding:8px 20px;border-bottom:1px solid var(--ln);white-space:nowrap}
+.inv-table td{padding:12px 20px;border-bottom:1px solid var(--ln);vertical-align:top}
+.inv-table tr:last-child td{border-bottom:0}
+.inv-table .r{text-align:right;white-space:nowrap}
+.inv-click{cursor:pointer}
+.inv-click:hover td{background:var(--sf2)}
+.inv-fund-name{font-weight:600}
+.inv-flags{margin-top:6px}
+
+.inv-spark{width:100%;height:auto;display:block;margin-top:8px}
+
+.inv-fund-title{flex:1;min-width:0;overflow-wrap:anywhere}
+.inv-tags{margin:-8px 0 20px}
+.inv-facts{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0 0 16px;font-size:14px;line-height:20px}
+.inv-facts dt{color:var(--tx3)}
+.inv-facts dd{margin:0;overflow-wrap:anywhere}
+.inv-facts-tight{font-size:13px;line-height:18px;gap:6px 12px;margin:12px 0}
+.inv-sip-amount{font-size:22px;line-height:28px;font-weight:600;margin-bottom:4px}
+.inv-sip-amount span{font-size:14px;font-weight:400;color:var(--tx3)}
+.inv-skips{margin:8px 0}
+.inv-skip{min-height:30px;padding:0 6px 0 12px;font-size:13px}
+.inv-skip button{background:none;border:0;padding:4px;display:inline-flex;cursor:pointer;color:inherit}
+.inv-skip button svg{width:14px;height:14px}
+.inv-check{flex-direction:row;align-items:center;gap:8px;font-size:14px}
+.inv-check input{width:18px;height:18px;margin:0}
+
+/* Gold and silver. */
+.inv-rates{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}
+.inv-rate{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.inv-rate .inv-spark{width:100%}
+.inv-rate-value{font-size:22px;line-height:28px;font-weight:600}
+
+/* Adding a fund: the search and what it found. */
+.inv-modal-wide{width:720px}
+.inv-picked{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:10px 12px;border:1px solid var(--ln);border-radius:var(--r-lg);background:var(--sf2);font-size:14px}
+.inv-results{display:flex;flex-direction:column;border:1px solid var(--ln);border-radius:var(--r-lg);max-height:280px;overflow-y:auto}
+.inv-result{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:0;border-top:1px solid var(--ln);background:none;
+  text-align:left;font:inherit;font-size:14px;color:var(--tx);cursor:pointer}
+.inv-result:first-child{border-top:0}
+.inv-result:hover{background:var(--sf2)}
+
+.inv-ipo{display:flex;flex-direction:column;gap:4px}
+.inv-ipo-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+
+.inv-goal-figure{font-size:22px;line-height:28px;font-weight:600;margin-bottom:8px}
+.inv-goal-figure span{font-size:14px;font-weight:400;color:var(--tx3)}
+.inv-goal .callout{margin-top:4px}
+
+.inv-advice-summary{margin:0;font-size:15px;line-height:24px;color:var(--tx);max-width:80ch}
+
+.modal-actions .spacer{flex:1}

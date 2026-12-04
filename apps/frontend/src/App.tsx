@@ -10,6 +10,8 @@ import { LoginPage } from "./pages/LoginPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { GroupsPage, LegacyTripsRedirect } from "./pages/GroupsPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
+import { FundPage } from "./pages/investments/FundPage";
+import { InvestmentsPage } from "./pages/investments/InvestmentsPage";
 
 export default function App() {
   return (
@@ -37,6 +39,8 @@ export default function App() {
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/ask" element={<AskPage />} />
         <Route path="/people" element={<PeoplePage />} />
+        <Route path="/investments" element={<InvestmentsPage />} />
+        <Route path="/investments/funds/:id" element={<FundPage />} />
       </Route>
     </Routes>
   );

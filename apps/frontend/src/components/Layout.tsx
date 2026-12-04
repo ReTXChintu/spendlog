@@ -42,6 +42,12 @@ const NAV: { group: string | null; items: NavEntry[] }[] = [
         icon: "ic-bank",
         match: (p, t) => p === "/settings" && t === "accounts",
       },
+      {
+        to: "/investments",
+        label: "Investments",
+        icon: "ic-trending-up",
+        match: (p) => p === "/investments" || p.startsWith("/investments/"),
+      },
     ],
   },
   {
