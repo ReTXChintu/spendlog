@@ -131,6 +131,12 @@ export function AccountPanel({
           <Link className="btn btn-md" to={`/transactions?account=${account.id}`}>
             <Icon name="ic-list" /> Transactions
           </Link>
+          {/* A bank or cash account's running balance against the bank's. */}
+          {(account.accountType === "BANK" || account.accountType === "CASH") && (
+            <Link className="btn btn-md" to={`/accounts/${account.id}/passbook`}>
+              <Icon name="ic-bank" /> Passbook
+            </Link>
+          )}
           <button className="btn btn-md" onClick={onEdit}>
             <Icon name="ic-pencil" /> Edit
           </button>

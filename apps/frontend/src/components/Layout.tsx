@@ -32,6 +32,7 @@ const NAV: { group: string | null; items: NavEntry[] }[] = [
       { to: "/transactions", label: "Transactions", icon: "ic-list", match: (p) => p === "/transactions" },
       { to: "/?tab=analytics", label: "Analytics", icon: "ic-bar-chart", match: (p, t) => p === "/" && t === "analytics" },
       { to: "/merchants", label: "Merchants", icon: "ic-bag", match: (p) => p === "/merchants" },
+      { to: "/flagged", label: "Entries to check", icon: "ic-alert-triangle", match: (p) => p === "/flagged" },
     ],
   },
   {
@@ -49,6 +50,7 @@ const NAV: { group: string | null; items: NavEntry[] }[] = [
         icon: "ic-trending-up",
         match: (p) => p === "/investments" || p.startsWith("/investments/"),
       },
+      { to: "/emi", label: "Card EMIs", icon: "ic-credit-card", match: (p) => p === "/emi" },
     ],
   },
   {

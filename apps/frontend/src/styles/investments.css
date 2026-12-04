@@ -126,4 +126,13 @@
 .inv-bars{display:flex;align-items:flex-end;gap:6px;height:140px;padding-bottom:20px}
 .inv-bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;position:relative;min-width:0}
 .inv-bar span{display:block;background:var(--c1);border-radius:3px 3px 0 0;min-height:2px}
+/* Passbook and flagged entries. */
+.inv-gap{margin-bottom:20px}
+.inv-amber td{background:var(--warn-soft)}
+.inv-drift td{background:var(--crit-soft)}
+.inv-nowrap{white-space:nowrap}
+.inv-more{display:flex;justify-content:center;padding:12px;border-top:1px solid var(--ln)}
+.inv-flag-actions{margin-top:8px}
+.inv-emi-meter{margin-top:6px;max-width:320px}
+.inv-emi-facts{padding:12px 20px 0;margin:0}
 .inv-bar em{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-style:normal;font-size:11px;color:var(--tx3);overflow:hidden;white-space:nowrap}
