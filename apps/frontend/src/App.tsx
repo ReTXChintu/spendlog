@@ -12,6 +12,8 @@ import { GroupsPage, LegacyTripsRedirect } from "./pages/GroupsPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
 import { FundPage } from "./pages/investments/FundPage";
 import { InvestmentsPage } from "./pages/investments/InvestmentsPage";
+import { SavingsGoalsPage } from "./pages/SavingsGoalsPage";
+import { SubscriptionsPage } from "./pages/SubscriptionsPage";
 
 export default function App() {
   return (
@@ -41,6 +43,8 @@ export default function App() {
         <Route path="/people" element={<PeoplePage />} />
         <Route path="/investments" element={<InvestmentsPage />} />
         <Route path="/investments/funds/:id" element={<FundPage />} />
+        <Route path="/savings-goals" element={<SavingsGoalsPage />} />
+        <Route path="/subscriptions" element={<SubscriptionsPage />} />
       </Route>
     </Routes>
   );

@@ -103,3 +103,13 @@
 .inv-advice-summary{margin:0;font-size:15px;line-height:24px;color:var(--tx);max-width:80ch}
 
 .modal-actions .spacer{flex:1}
+
+/* Savings goals and subscriptions. */
+.card.is-faint{opacity:.6}
+.inv-goal-entries{margin-top:12px;border-top:1px solid var(--ln)}
+.inv-cal-day{width:32px;height:32px;border-radius:var(--r-md);background:var(--sunk);display:flex;align-items:center;justify-content:center;
+  font-weight:600;font-size:14px;flex-shrink:0}
+.inv-paid-picker{margin-top:16px;background:var(--sf2)}
+.inv-every{display:flex;gap:8px;align-items:center}
+.inv-every > *{flex:1;min-width:0}
+.inv-every > .btn{flex:0 0 auto}

@@ -54,6 +54,8 @@ const NAV: { group: string | null; items: NavEntry[] }[] = [
     group: "Plan",
     items: [
       { to: "/settings?tab=budget", label: "Budget", icon: "ic-target", match: (p, t) => p === "/settings" && t === "budget" },
+      { to: "/savings-goals", label: "Savings goals", icon: "ic-piggy-bank", match: (p) => p === "/savings-goals" },
+      { to: "/subscriptions", label: "Subscriptions", icon: "ic-repeat", match: (p) => p === "/subscriptions" },
     ],
   },
   {
