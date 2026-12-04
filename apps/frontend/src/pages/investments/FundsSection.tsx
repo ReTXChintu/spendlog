@@ -59,7 +59,7 @@ export function FundsSection() {
 
       <div className="stat-tiles">
         <Tile label="Current value" value={formatMoneyShort(t.valueMinor)} foot={data.lastNavDate ? `NAV of ${formatIsoDay(data.lastNavDate)}` : ""} />
-        <Tile label="Invested" value={formatMoneyShort(t.investedMinor)} foot={`${data.holdings.length} funds`} />
+        <Tile label="Invested" value={formatMoneyShort(t.investedMinor)} foot={`${data.holdings.length} ${data.holdings.length === 1 ? "fund" : "funds"}`} />
         <Tile label="Gain" value={<Gain minor={t.gainMinor} percent={t.gainPercent} />} foot={<>Today <Gain minor={t.dayChangeMinor} percent={t.dayChangePercent} /></>} />
         <Tile label="XIRR (a year)" value={signedPercent(t.xirrPercent)} foot="On every rupee, when it went in" />
         <Tile label="SIPs a month" value={formatMoneyShort(t.monthlySipMinor)} foot="Running now" />

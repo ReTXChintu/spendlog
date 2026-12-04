@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { StateBlock } from "../components/States";
 import { formatMoney, formatMoneyShort, formatShortDate } from "../lib/format";
-import { Loading, formatIsoDay, useLoad } from "./investments/kit";
+import { Loading, formatIsoDay, formatMonthShort, useLoad } from "./investments/kit";
 import { MerchantSpend, Transaction } from "../types";
 import "../styles/investments.css";
 
@@ -177,7 +177,7 @@ function Detail({ name, range, month }: { name: string; range: Range; month: str
             {data.byMonth.map((m) => (
               <div key={m.key} className="inv-bar" title={`${m.label}: ${formatMoney(m.amountMinor)}`}>
                 <span style={{ height: `${(m.amountMinor / peak) * 100}%` }} />
-                <em>{m.label.split(" ")[0]}</em>
+                <em>{formatMonthShort(m.key).split(" ")[0]}</em>
               </div>
             ))}
           </div>

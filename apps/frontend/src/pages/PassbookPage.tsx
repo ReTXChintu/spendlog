@@ -161,7 +161,7 @@ export function PassbookPage() {
         </div>
       </div>
 
-      <div className="stat-tiles">
+      <div className="stat-tiles inv-gap">
         <div className="stat-tile">
           <p className="label">SpendLog shows</p>
           <div className="value num">{signed(book.expectedNowMinor)}</div>

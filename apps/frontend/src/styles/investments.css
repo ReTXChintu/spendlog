@@ -75,7 +75,7 @@
 .inv-skip{min-height:30px;padding:0 6px 0 12px;font-size:13px}
 .inv-skip button{background:none;border:0;padding:4px;display:inline-flex;cursor:pointer;color:inherit}
 .inv-skip button svg{width:14px;height:14px}
-.inv-check{flex-direction:row;align-items:center;gap:8px;font-size:14px}
+.inv-check{display:inline-flex;flex-direction:row;align-items:center;gap:8px;font-size:14px}
 .inv-check input{width:18px;height:18px;margin:0}
 
 /* Gold and silver. */

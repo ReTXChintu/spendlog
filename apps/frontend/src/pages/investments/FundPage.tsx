@@ -174,8 +174,8 @@ export function FundPage() {
                   <tbody>
                     {[...data.sipPlan].reverse().map((m) => (
                       <tr key={m.month}>
-                        <td>{formatMonthShort(m.month)}</td>
-                        <td>{m.due ? formatIsoDay(m.due) : "—"}</td>
+                        <td className="inv-nowrap">{formatMonthShort(m.month)}</td>
+                        <td className="inv-nowrap">{m.due ? formatIsoDay(m.due) : "—"}</td>
                         <td>
                           <span className={`badge ${m.status === "invested" ? "badge-good" : m.status === "upcoming" ? "badge-neutral" : "badge-warn"}`}>
                             {m.covered ? "In the opening balance" : STATUS_LABEL[m.status] ?? m.status}
