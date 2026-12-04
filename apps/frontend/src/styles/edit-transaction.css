@@ -167,3 +167,12 @@
   .txn-editor-foot .modal-actions-spacer{display:none}
   .tx-split .people-row .amount-input,.people-row-amount{width:112px}
 }
+
+/* What sits on top of a kind: the month it counts in, a subscription, an
+   investment split across holdings, and what money paid back was for. */
+.tx-extra{margin-top:4px}
+.tx-parts{display:flex;flex-direction:column;gap:8px}
+.tx-part{display:flex;align-items:center;gap:8px}
+.tx-part-name{flex:1;min-width:0;display:flex;flex-direction:column;font-size:14px;line-height:20px;font-weight:500;overflow-wrap:anywhere}
+.tx-part-name-input{flex:1;min-width:0}
+.form-row .tx-part-amount{width:112px;flex:0 0 112px}

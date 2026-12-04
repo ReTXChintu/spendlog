@@ -30,6 +30,7 @@ import { AccountSelect, fromPickerValue, pickerValueName, toPickerValue } from "
 import { Kind, initialKind, kindAfterTypeChange, kindsFor, looksRaw } from "./transaction-editor/kinds";
 import { MerchantField } from "./transaction-editor/MerchantField";
 import { SettlePanel } from "./transaction-editor/SettlePanel";
+import { useExtras } from "./transaction-editor/Extras";
 import { ShareChooser, ShareMode, shareModeOf, shareWithFor } from "./transaction-editor/ShareChooser";
 import { SplitPanel } from "./transaction-editor/SplitPanel";
 import { SplitDraft, computeSplit, initialSplitDraft } from "./transaction-editor/split";
@@ -178,6 +179,18 @@ export function EditTransactionModal({
   const isSplitKind = kind === "split" || kind === "lent";
   const specialApplies = SPECIAL_KINDS[type].includes(kind);
   const fixedApplies = type === "DEBIT" && FIXED_KINDS.includes(kind);
+  // The month it counts against, the subscription it renewed, what it was
+  // invested in, and what money paid back was for - as the app has them.
+  const extras = useExtras({
+    transaction,
+    type,
+    kind,
+    totalMinor,
+    day: date,
+    settlePeople,
+    rename: pickName,
+    chooseKind,
+  });
 
   const peopleCategoryId = categories.find((category) => category.name === PEOPLE_CATEGORY_NAME)?.id ?? null;
   const transfersCategoryId =
@@ -252,6 +265,18 @@ export function EditTransactionModal({
   function typeMerchant(value: string) {
     setMerchant(value);
     setMerchantTouched(true);
+  }
+
+  /** A pick names the payment: always, over a name typed before it. */
+  function pickName(name: string | null, categoryName: string | null) {
+    if (name !== null) {
+      setMerchant(name);
+      setMerchantTouched(false);
+    }
+    if (categoryName) {
+      const match = categories.find((category) => category.name === categoryName);
+      if (match) setCategoryId(match.id);
+    }
   }
 
   /** Fills the name and its usual category in one go. */
@@ -611,7 +636,7 @@ export function EditTransactionModal({
     if (kind === "loan" && !loanId) return "Pick which loan this repays.";
     if (type === "DEBIT" && groupId && shareMode === "custom" && shareChosen.length === 0)
       return "Tick at least one person in the group it was for.";
-    return null;
+    return extras.problem();
   }
 
   /** `thenLink` opens the purchase picker once saved (refunds and earmarks). */
@@ -654,6 +679,7 @@ export function EditTransactionModal({
       commitmentId: fixedApplies && fixedOn ? commitmentId || null : null,
       loanId: isDebit && kind === "loan" ? loanId || null : null,
       isSettlement: kind === "settle",
+      ...extras.fields(),
       ...groupFields,
       ...(groupKeepsSplit
         ? {}
@@ -665,7 +691,7 @@ export function EditTransactionModal({
             people: isSplitKind
               ? splitResult.people.filter((person) => person.amountMinor > 0)
               : kind === "settle"
-                ? settlePeople.filter((person) => person.amountMinor > 0)
+                ? settlePeople.filter((person) => person.amountMinor > 0).map(extras.withElsewhere)
                 : [],
           }),
     };
@@ -787,14 +813,17 @@ export function EditTransactionModal({
         );
       case "settle":
         return (
-          <SettlePanel
-            type={type}
-            totalMinor={totalMinor}
-            contacts={contacts}
-            people={settlePeople}
-            onChange={setSettlePeople}
-            onPersonAdded={personAdded}
-          />
+          <>
+            <SettlePanel
+              type={type}
+              totalMinor={totalMinor}
+              contacts={contacts}
+              people={settlePeople}
+              onChange={setSettlePeople}
+              onPersonAdded={personAdded}
+            />
+            {extras.settleExtras}
+          </>
         );
       case "transfer":
         return (
@@ -925,7 +954,7 @@ export function EditTransactionModal({
 
   const showGroup = type === "DEBIT" && (groupOptions.length > 0 || !!groupId);
   const showFixed = fixedApplies && (commitments.length > 0 || fixedOn);
-  const hasAlso = specialApplies || showFixed;
+  const hasAlso = specialApplies || showFixed || extras.anyToggle;
   const canConvertToEmi = !isNew && !!onConvertToEmi && type === "DEBIT" && !transaction.emiPlanId;
   const hasMore = !isNew;
 
@@ -1198,6 +1227,7 @@ export function EditTransactionModal({
                       <span>Fixed monthly cost</span>
                     </label>
                   )}
+                  {extras.toggles}
                 </div>
                 {showFixed && fixedOn && (
                   <div className="form-row">
@@ -1221,6 +1251,7 @@ export function EditTransactionModal({
                     </span>
                   </div>
                 )}
+                {extras.panels}
               </div>
             )}
 

@@ -781,6 +781,17 @@ export interface Transaction {
   /** Who else it was for or from. On a payment, what each owes back; on
       money in, what each paid back. */
   people?: PersonShare[];
+  /** The subscription this payment renewed. */
+  subscriptionId?: string | null;
+  /** The month's budget it counts against, YYYY-MM, when not its own. */
+  countInMonth?: string | null;
+  /** What of it went into which RD or FD, savings goal, gold holding; and IPOs or named investments. */
+  depositParts?: { depositId: string; amountMinor: number }[];
+  goalParts?: { goalId: string; amountMinor: number }[];
+  metalBuys?: { holdingId: string; grams: number; rateMinor: number | null; gramsTyped: boolean; amountMinor: number | null }[];
+  investmentTags?: { kind: "IPO" | "OTHER"; name: string; amountMinor: number }[];
+  /** On money paid back: whose part of which shared fixed cost, for which period. */
+  towards?: { commitmentId: string; contactId: string; periodKey: string; amountMinor: number }[];
   pending: boolean;
   occurredAt: string;
   editedAt: string | null;
@@ -812,6 +823,8 @@ export interface KidsResponse {
 export interface PersonShare {
   contactId: string;
   amountMinor: number;
+  /** Of it, what settled something kept in Splitwise: left out of who owes whom. */
+  elsewhereMinor?: number;
 }
 
 /** Someone money moves between, and where things stand with them. */
