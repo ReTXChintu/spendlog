@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ColumnChart } from "../components/charts/ColumnChart";
 import { DailyChart } from "../components/charts/DailyChart";
 import { Donut, DonutSlice } from "../components/charts/Donut";
@@ -473,6 +473,8 @@ export function AnalyticsTab() {
                 <section className="card span-4 an-merchants">
                   <div className="card-head">
                     <h2>Top merchants</h2>
+                    <span className="spacer" />
+                    <Link to={`/merchants?month=${month}`}>All merchants</Link>
                   </div>
                   {merchantTop.length === 0 ? (
                     <p className="an-sub">Nothing here has a merchant name yet.</p>
@@ -496,7 +498,12 @@ export function AnalyticsTab() {
                                 <span className="monogram" aria-hidden="true">
                                   {initials(entry.merchant)}
                                 </span>
-                                <span className="an-merchant-name">{entry.merchant}</span>
+                                <Link
+                                  className="an-merchant-name"
+                                  to={`/merchants?month=${month}&name=${encodeURIComponent(entry.merchant)}`}
+                                >
+                                  {entry.merchant}
+                                </Link>
                               </div>
                             </td>
                             <td className="num an-times">{entry.count}</td>

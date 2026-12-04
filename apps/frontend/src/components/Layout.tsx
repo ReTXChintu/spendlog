@@ -31,6 +31,7 @@ const NAV: { group: string | null; items: NavEntry[] }[] = [
     items: [
       { to: "/transactions", label: "Transactions", icon: "ic-list", match: (p) => p === "/transactions" },
       { to: "/?tab=analytics", label: "Analytics", icon: "ic-bar-chart", match: (p, t) => p === "/" && t === "analytics" },
+      { to: "/merchants", label: "Merchants", icon: "ic-bag", match: (p) => p === "/merchants" },
     ],
   },
   {

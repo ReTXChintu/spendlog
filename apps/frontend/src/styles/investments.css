@@ -113,3 +113,17 @@
 .inv-every{display:flex;gap:8px;align-items:center}
 .inv-every > *{flex:1;min-width:0}
 .inv-every > .btn{flex:0 0 auto}
+
+/* Merchants: the list beside the one picked. */
+.inv-two-even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:1023px){.inv-two-even{grid-template-columns:minmax(0,1fr)}}
+.inv-side-sticky{position:sticky;top:16px;min-width:0}
+.inv-row.is-on{background:var(--ac-soft)}
+.inv-search{display:flex;align-items:center;gap:8px;margin:0 20px 8px;padding:0 12px;border:1px solid var(--ln2);border-radius:var(--r-lg);background:var(--sf)}
+.inv-search svg{width:16px;height:16px;color:var(--tx3)}
+.inv-search input{flex:1;min-height:40px;border:0;background:none;font:inherit;color:var(--tx);outline:none}
+.inv-mini-tiles{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:12px}
+.inv-bars{display:flex;align-items:flex-end;gap:6px;height:140px;padding-bottom:20px}
+.inv-bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;position:relative;min-width:0}
+.inv-bar span{display:block;background:var(--c1);border-radius:3px 3px 0 0;min-height:2px}
+.inv-bar em{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-style:normal;font-size:11px;color:var(--tx3);overflow:hidden;white-space:nowrap}

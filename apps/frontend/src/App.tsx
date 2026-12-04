@@ -14,6 +14,7 @@ import { FundPage } from "./pages/investments/FundPage";
 import { InvestmentsPage } from "./pages/investments/InvestmentsPage";
 import { SavingsGoalsPage } from "./pages/SavingsGoalsPage";
 import { SubscriptionsPage } from "./pages/SubscriptionsPage";
+import { MerchantsPage } from "./pages/MerchantsPage";
 
 export default function App() {
   return (
@@ -45,6 +46,7 @@ export default function App() {
         <Route path="/investments/funds/:id" element={<FundPage />} />
         <Route path="/savings-goals" element={<SavingsGoalsPage />} />
         <Route path="/subscriptions" element={<SubscriptionsPage />} />
+        <Route path="/merchants" element={<MerchantsPage />} />
       </Route>
     </Routes>
   );
