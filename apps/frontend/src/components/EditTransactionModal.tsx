@@ -138,7 +138,17 @@ export function EditTransactionModal({
   const [cardPaymentFor, setCardPaymentFor] = useState(transaction?.cardPaymentFor ?? "");
   const [fixedOn, setFixedOn] = useState(!!transaction?.commitmentId);
   const [commitmentId, setCommitmentId] = useState(transaction?.commitmentId ?? "");
-  const [loanId, setLoanId] = useState(transaction?.loanId ?? "");
+  // How much of it went to each loan: one payment can repay several.
+  const [loanParts, setLoanParts] = useState<Record<string, string>>(() => {
+    const splits = transaction?.loanSplits?.length
+      ? transaction.loanSplits
+      : transaction?.loanId
+        ? [{ loanId: transaction.loanId, amountMinor: transaction.amountMinor }]
+        : [];
+    return Object.fromEntries(splits.map((split) => [split.loanId, (split.amountMinor / 100).toString()]));
+  });
+  // For a gift: who it was for. Real spending; this is only who.
+  const [giftForId, setGiftForId] = useState(transaction?.giftForContactId ?? "");
   const [splitDraft, setSplitDraft] = useState<SplitDraft>(() => initialSplitDraft(transaction));
   const [settlePeople, setSettlePeople] = useState<PersonShare[]>(
     transaction?.isSettlement ? transaction.people ?? [] : []
@@ -176,7 +186,9 @@ export function EditTransactionModal({
 
   const totalMinor = Math.max(0, Math.round(Number.parseFloat(amount || "0") * 100) || 0);
   const splitResult = computeSplit(splitDraft, totalMinor);
-  const isSplitKind = kind === "split" || kind === "lent";
+  // Paid for someone is lending, kept apart only by what it is called.
+  const isLendKind = kind === "lent" || kind === "paidFor";
+  const isSplitKind = kind === "split" || isLendKind;
   const specialApplies = SPECIAL_KINDS[type].includes(kind);
   const fixedApplies = type === "DEBIT" && FIXED_KINDS.includes(kind);
   // The month it counts against, the subscription it renewed, what it was
@@ -319,7 +331,7 @@ export function EditTransactionModal({
     setIsSpecial(false);
     setFixedOn(false);
     setCardPaymentFor("");
-    setLoanId("");
+    setLoanParts({});
     if (type === "DEBIT" && kind !== "settle") {
       const keepSplit = kind === "split";
       setSplitDraft((draft) => {
@@ -396,9 +408,10 @@ export function EditTransactionModal({
    * category. An ordinary split - a dinner with Rahul - keeps its merchant
    * and category, and only borrows the name when it has none.
    */
-  function nameAfterPerson(name: string, isLend: boolean) {
+  function nameAfterPerson(name: string, isLend: boolean, paidFor = kind === "paidFor") {
     if (isLend) {
-      setMerchant(name);
+      // Paid at a counter for them: the row is about what they owe.
+      setMerchant(paidFor && type === "DEBIT" ? `Owed to ${name}` : name);
       setAutoMerchant(null);
       if (peopleCategoryId) setCategoryId(peopleCategoryId);
     } else if (!merchant.trim()) {
@@ -413,21 +426,21 @@ export function EditTransactionModal({
 
   function personAdded(contact: Contact, isFirst: boolean) {
     if (!isFirst) return; // The first person names it.
-    nameAfterPerson(contact.name, kind === "settle" || (type === "DEBIT" && kind === "lent"));
+    nameAfterPerson(contact.name, kind === "settle" || (type === "DEBIT" && isLendKind));
   }
 
   /** "Include me" off on a payment is lending, so the chip follows it. */
   function changeSplit(next: SplitDraft) {
     setSplitDraft(next);
     if (type === "DEBIT" && next.includeMe !== splitDraft.includeMe) {
-      setKind(next.includeMe ? "split" : "lent");
+      setKind(next.includeMe ? "split" : kind === "paidFor" ? "paidFor" : "lent");
       if (!next.includeMe) becameLend(next.people[0]?.contactId);
     }
   }
 
-  function becameLend(firstContactId: string | undefined) {
+  function becameLend(firstContactId: string | undefined, paidFor = kind === "paidFor") {
     const name = contactName(firstContactId);
-    if (name) nameAfterPerson(name, true);
+    if (name) nameAfterPerson(name, true, paidFor);
     else if (peopleCategoryId) setCategoryId(peopleCategoryId);
   }
 
@@ -445,9 +458,9 @@ export function EditTransactionModal({
     if (next === kind) return;
     if (kind === "transfer") leaveTransfer();
     if (next === "transfer") nameTransfer(type, otherAccount);
-    if (next === "split" || next === "lent") {
-      setSplitDraft((draft) => ({ ...draft, includeMe: next !== "lent" }));
-      if (next === "lent" && type === "DEBIT") becameLend(splitDraft.people[0]?.contactId);
+    if (next === "split" || next === "lent" || next === "paidFor") {
+      setSplitDraft((draft) => ({ ...draft, includeMe: next === "split" }));
+      if (next !== "split" && type === "DEBIT") becameLend(splitDraft.people[0]?.contactId, next === "paidFor");
     }
     if (next === "settle") {
       const first = contactName(settlePeople[0]?.contactId);
@@ -455,7 +468,7 @@ export function EditTransactionModal({
       else if (peopleCategoryId) setCategoryId(peopleCategoryId);
     }
     if (next === "cardBill" && !cardPaymentFor && cardAccounts.length === 1) setCardPaymentFor(cardAccounts[0].id);
-    if (next === "loan" && !loanId && loans.length === 1) setLoanId(loans[0].id);
+    if (next === "loan") suggestLoans();
     if (!SPECIAL_KINDS[type].includes(next)) setIsSpecial(false);
     if (!FIXED_KINDS.includes(next)) setFixedOn(false);
     setKind(next);
@@ -481,7 +494,7 @@ export function EditTransactionModal({
     setIsSpecial(false);
     setFixedOn(false);
     setCardPaymentFor("");
-    setLoanId("");
+    setLoanParts({});
     // Only a payment goes into a group; money in comes out of one.
     if (next === "CREDIT") setGroupId("");
   }
@@ -553,7 +566,34 @@ export function EditTransactionModal({
   const cardWarning =
     cardForThis && (cardForThis.state === "over" || cardForThis.state === "close") ? cardForThis : null;
 
-  const loanForThis = loans.find((loan) => loan.id === loanId);
+  const pickedLoans = Object.entries(loanParts)
+    .map(([id, text]) => ({ loanId: id, amountMinor: Math.round((Number.parseFloat(text) || 0) * 100) }))
+    .filter((split) => split.amountMinor > 0 && loans.some((loan) => loan.id === split.loanId));
+  const loanForThis = pickedLoans.length === 1 ? loans.find((loan) => loan.id === pickedLoans[0].loanId) : undefined;
+
+  /** Which loans the amount repays, as the server reads it: each one's due part. */
+  function suggestLoans() {
+    if (Object.values(loanParts).some((text) => Number.parseFloat(text) > 0)) return;
+    if (loans.length === 1) {
+      setLoanParts({ [loans[0].id]: (totalMinor / 100).toString() });
+      return;
+    }
+    const own = transaction ? `&transactionId=${transaction.id}` : "";
+    api
+      .get<{ loans: { loanId: string; dueMinor: number }[]; matches: { loanIds: string[] }[] }>(
+        `/loans/split-suggestion?amountMinor=${totalMinor}&on=${date}${own}`
+      )
+      .then((suggestion) => {
+        const match = suggestion.matches[0];
+        if (!match) return;
+        setLoanParts(
+          Object.fromEntries(
+            match.loanIds.map((id) => [id, ((suggestion.loans.find((loan) => loan.loanId === id)?.dueMinor ?? 0) / 100).toString()])
+          )
+        );
+      })
+      .catch(() => undefined);
+  }
   const total = formatMoney(totalMinor);
   const counts: { text: string; tone: "debit" | "credit" | "neutral" } = (() => {
     if (type === "DEBIT") {
@@ -564,6 +604,7 @@ export function EditTransactionModal({
             tone: "debit",
           };
         case "lent":
+        case "paidFor":
           return { text: `Not spending — ${total} owed back to you`, tone: "neutral" };
         case "transfer":
           return { text: "Not spending — it only moved between your accounts", tone: "neutral" };
@@ -633,7 +674,9 @@ export function EditTransactionModal({
       if (assigned > totalMinor) return `The people add up to more than ${total}.`;
     }
     if (kind === "cardBill" && !cardPaymentFor) return "Pick which card's bill this paid.";
-    if (kind === "loan" && !loanId) return "Pick which loan this repays.";
+    if (kind === "loan" && pickedLoans.length === 0) return "Say how much went to which loan.";
+    if (kind === "loan" && pickedLoans.reduce((sum, split) => sum + split.amountMinor, 0) > totalMinor)
+      return "The loans add up to more than the payment.";
     if (type === "DEBIT" && groupId && shareMode === "custom" && shareChosen.length === 0)
       return "Tick at least one person in the group it was for.";
     return extras.problem();
@@ -677,8 +720,13 @@ export function EditTransactionModal({
       isEarmarked: !isDebit && kind === "earmark",
       cardPaymentFor: isDebit && kind === "cardBill" ? cardPaymentFor || null : null,
       commitmentId: fixedApplies && fixedOn ? commitmentId || null : null,
-      loanId: isDebit && kind === "loan" ? loanId || null : null,
+      // Every loan it repays and how much went to each; short of the whole
+      // payment is fine - the rest is saved as not put down to a loan yet.
+      loanSplits: isDebit && kind === "loan" ? pickedLoans : [],
       isSettlement: kind === "settle",
+      // Paid at a counter for them: lending, shown apart from it.
+      paidFor: isDebit && kind === "paidFor",
+      giftForContactId: isDebit && isGift ? giftForId || null : null,
       ...extras.fields(),
       ...groupFields,
       ...(groupKeepsSplit
@@ -800,6 +848,7 @@ export function EditTransactionModal({
     switch (kind) {
       case "split":
       case "lent":
+      case "paidFor":
         return (
           <SplitPanel
             type={type}
@@ -867,19 +916,31 @@ export function EditTransactionModal({
         return (
           <>
             <div className="form-row">
-              <label htmlFor="e-loan">Which loan?</label>
-              <select id="e-loan" className="filter-select" value={loanId} onChange={(e) => setLoanId(e.target.value)}>
-                <option value="">Choose a loan</option>
+              <span className="field-label">Which loans, and how much to each?</span>
+              <div className="tx-parts">
                 {loans.map((loan) => (
-                  <option key={loan.id} value={loan.id}>
-                    {loan.label} · {formatMoney(loan.monthlyAmountMinor)} a month · {loan.paidCount} of {loan.months}{" "}
-                    paid
-                  </option>
+                  <div key={loan.id} className="tx-part">
+                    <span className="tx-part-name">
+                      {loan.label}
+                      <span className="field-hint">
+                        {formatMoney(loan.monthlyAmountMinor)} a month · {loan.paidCount} of {loan.months} paid
+                      </span>
+                    </span>
+                    <input
+                      className="tx-part-amount"
+                      inputMode="decimal"
+                      placeholder="₹"
+                      aria-label={`To ${loan.label}`}
+                      value={loanParts[loan.id] ?? ""}
+                      onChange={(e) => setLoanParts({ ...loanParts, [loan.id]: e.target.value })}
+                    />
+                  </div>
                 ))}
-              </select>
+              </div>
             </div>
             <p className="field-hint">
-              Claims whichever instalment on it is next due, regardless of the exact amount here.
+              Each part claims that loan's next instalments. Short of the whole payment is fine — the rest is kept as not put down
+              to a loan yet.
             </p>
           </>
         );
@@ -953,8 +1014,10 @@ export function EditTransactionModal({
   })();
 
   const showGroup = type === "DEBIT" && (groupOptions.length > 0 || !!groupId);
+  // A gift is filed under Gifting, and can say who it was for.
+  const isGift = type === "DEBIT" && categories.some((category) => category.id === categoryId && category.name === "Gifting");
   const showFixed = fixedApplies && (commitments.length > 0 || fixedOn);
-  const hasAlso = specialApplies || showFixed || extras.anyToggle;
+  const hasAlso = specialApplies || showFixed || extras.anyToggle || isGift;
   const canConvertToEmi = !isNew && !!onConvertToEmi && type === "DEBIT" && !transaction.emiPlanId;
   const hasMore = !isNew;
 
@@ -1107,7 +1170,7 @@ export function EditTransactionModal({
               presets={presets}
               people={contacts}
               personPicked={
-                kind === "lent" || kind === "split"
+                isSplitKind
                   ? (splitDraft.people[0]?.contactId ?? null)
                   : kind === "settle"
                     ? (settlePeople[0]?.contactId ?? null)
@@ -1249,6 +1312,20 @@ export function EditTransactionModal({
                       Still counts as spending. Sending less than usual is fine — the dashboard says what went
                       short rather than treating it as unpaid.
                     </span>
+                  </div>
+                )}
+                {isGift && (
+                  <div className="form-row tx-extra">
+                    <label htmlFor="e-gift">Who was the gift for?</label>
+                    <select id="e-gift" className="filter-select" value={giftForId} onChange={(e) => setGiftForId(e.target.value)}>
+                      <option value="">Nobody in particular</option>
+                      {(contacts ?? []).map((contact) => (
+                        <option key={contact.id} value={contact.id}>
+                          {contact.name}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="field-hint">Still your spending; this only says who it was for.</span>
                   </div>
                 )}
                 {extras.panels}

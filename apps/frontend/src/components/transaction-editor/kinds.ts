@@ -16,6 +16,7 @@ export type Kind =
   | "normal"
   | "split"
   | "lent"
+  | "paidFor"
   | "transfer"
   | "cardBill"
   | "loan"
@@ -36,6 +37,12 @@ export const DEBIT_KINDS: KindOption[] = [
   { kind: "normal", label: "Normal", icon: "ic-bag", hint: "Ordinary spending, all of it mine" },
   { kind: "split", label: "Split", icon: "ic-people", hint: "Only part of it was mine; the rest is owed back" },
   { kind: "lent", label: "Lent", icon: "ic-arrow-right", hint: "None of it was mine; all of it is owed back" },
+  {
+    kind: "paidFor",
+    label: "Paid for someone",
+    icon: "ic-users",
+    hint: "Paid at the counter for someone who pays me back - what they owe, none of it mine",
+  },
   { kind: "transfer", label: "To my own account", icon: "ic-updown", hint: "Moved between my accounts or to cash" },
   { kind: "cardBill", label: "Card bill", icon: "ic-receipt", hint: "Paid a credit card's bill" },
   { kind: "loan", label: "Loan repayment", icon: "ic-bank", hint: "An instalment on a loan" },
@@ -77,7 +84,7 @@ export function initialKind(transaction: Transaction | null): Kind {
     if (t.cardPaymentFor) return "cardBill";
     if (t.isTransfer) return "transfer";
     if (t.isSettlement) return "settle";
-    if (t.split) return t.split.myShareMinor === 0 ? "lent" : "split";
+    if (t.split) return t.split.myShareMinor === 0 ? (t.paidFor ? "paidFor" : "lent") : "split";
     if (t.loanId) return "loan";
     return "normal";
   }

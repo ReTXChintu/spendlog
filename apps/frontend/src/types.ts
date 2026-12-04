@@ -781,6 +781,10 @@ export interface Transaction {
   /** Who else it was for or from. On a payment, what each owes back; on
       money in, what each paid back. */
   people?: PersonShare[];
+  /** Paid at a counter for somebody who pays it back: lending, shown apart from it. */
+  paidFor?: boolean;
+  /** For a gift: the contact it was for. */
+  giftForContactId?: string | null;
   /** The subscription this payment renewed. */
   subscriptionId?: string | null;
   /** The month's budget it counts against, YYYY-MM, when not its own. */
