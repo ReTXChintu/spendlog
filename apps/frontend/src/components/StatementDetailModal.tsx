@@ -60,7 +60,7 @@ const RESOLUTION_BADGE: Record<Line["resolution"], string> = {
   SKIPPED: "badge-neutral",
 };
 
-type Pane = "lines" | "text" | "file";
+type Pane = "lines" | "compare" | "text" | "file";
 
 /**
  * The statement's own spend beside what SpendLog already knew for the same
@@ -198,6 +198,14 @@ export function StatementDetailModal({
           >
             The PDF
           </button>
+          <button
+            role="tab"
+            aria-selected={pane === "compare"}
+            className={`tab${pane === "compare" ? " on" : ""}`}
+            onClick={() => setPane("compare")}
+          >
+            Against SpendLog
+          </button>
         </div>
 
         {!detail && !error && (
@@ -240,6 +248,7 @@ export function StatementDetailModal({
         )}
 
         {detail && pane === "file" && <FilePane statementId={statementId} hasFile={detail.hasFile} />}
+        {detail && pane === "compare" && <ComparePane statementId={statementId} />}
       </div>
     </div>
   );
@@ -337,6 +346,86 @@ function LinesPane({
  * Fetched as a blob rather than linked to: the session is a bearer token,
  * and a new tab would arrive without it and be turned away.
  */
+interface Comparison {
+  onStatementNotInApp: { lineId: string; date: string; description: string; amountMinor: number; type: string; addedTransactionId: string | null }[];
+  inAppNotOnStatement: { transactionId: string; occurredAt: string; merchant: string | null; amountMinor: number; type: string; autoLeg?: boolean }[];
+  matched: number;
+  closingBalanceMinor: number | null;
+  closingOn: string | null;
+  expectedAtClosingMinor: number | null;
+  differenceMinor: number | null;
+}
+
+/**
+ * The statement line by line against what SpendLog has for the same days:
+ * what the bank printed that SpendLog doesn't have, what SpendLog has that
+ * the statement doesn't, and - for a bank statement - its closing balance
+ * against SpendLog's.
+ */
+function ComparePane({ statementId }: { statementId: string }) {
+  const [data, setData] = useState<Comparison | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => {
+    api
+      .get<Comparison>(`/statements/${statementId}/compare`)
+      .then(setData)
+      .catch((err: unknown) => setFailed(err instanceof Error ? err.message : "Couldn't compare it."));
+  }, [statementId]);
+  if (failed) return <p className="desc">{failed}</p>;
+  if (!data) return <p className="desc">Comparing…</p>;
+  const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+  const money = (minor: number, type: string) => `${type === "CREDIT" ? "+" : "−"}${formatMoney(minor)}`;
+  return (
+    <div className="statement-compare">
+      <p className="desc">
+        {data.matched} {data.matched === 1 ? "line matches" : "lines match"} a row in SpendLog.
+        {data.differenceMinor !== null && data.closingBalanceMinor !== null && (
+          <>
+            {" "}
+            The statement closes at {formatMoney(data.closingBalanceMinor)}; SpendLog shows{" "}
+            {formatMoney(data.expectedAtClosingMinor ?? 0)} then
+            {data.differenceMinor === 0 ? " — the same." : `, ${formatMoney(Math.abs(data.differenceMinor))} ${data.differenceMinor > 0 ? "less" : "more"}.`}
+          </>
+        )}
+      </p>
+      <h4>On the statement, not in SpendLog ({data.onStatementNotInApp.length})</h4>
+      {data.onStatementNotInApp.length === 0 ? (
+        <p className="desc">Nothing.</p>
+      ) : (
+        <ul className="statement-compare-list">
+          {data.onStatementNotInApp.map((line) => (
+            <li key={line.lineId}>
+              <span>{day(line.date)}</span>
+              <span>
+                {line.description}
+                {line.addedTransactionId && <em> · added from this statement</em>}
+              </span>
+              <span className="num">{money(line.amountMinor, line.type)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <h4>In SpendLog, not on the statement ({data.inAppNotOnStatement.length})</h4>
+      {data.inAppNotOnStatement.length === 0 ? (
+        <p className="desc">Nothing.</p>
+      ) : (
+        <ul className="statement-compare-list">
+          {data.inAppNotOnStatement.map((row) => (
+            <li key={row.transactionId}>
+              <span>{day(row.occurredAt)}</span>
+              <span>
+                {row.merchant ?? "Payment"}
+                {row.autoLeg && <em> · written in for a transfer</em>}
+              </span>
+              <span className="num">{money(row.amountMinor, row.type)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function FilePane({ statementId, hasFile }: { statementId: string; hasFile: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

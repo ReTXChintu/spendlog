@@ -126,6 +126,12 @@
 .inv-bars{display:flex;align-items:flex-end;gap:6px;height:140px;padding-bottom:20px}
 .inv-bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;position:relative;min-width:0}
 .inv-bar span{display:block;background:var(--c1);border-radius:3px 3px 0 0;min-height:2px}
+/* A statement against SpendLog, in the statement's own window. */
+.statement-compare h4{font-size:14px;line-height:20px;margin:16px 0 8px}
+.statement-compare-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.statement-compare-list li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;padding:8px 0;border-top:1px solid var(--ln);font-size:14px;line-height:20px}
+.statement-compare-list em{font-style:normal;color:var(--tx3);font-size:12px}
+
 /* Passbook and flagged entries. */
 .inv-gap{margin-bottom:20px}
 .inv-amber td{background:var(--warn-soft)}
