@@ -16,8 +16,9 @@ type NavEntry = {
 };
 
 /**
- * The places reached most, as the phone app's bottom bar has them: across
- * the top on a wide screen, along the bottom on a phone.
+ * The places reached most, as the phone app's bottom bar has them: at the
+ * top of the sidebar on a wide screen, along the bottom on a phone or a
+ * tablet, where the rest of the sidebar moves behind ☰.
  */
 const TABS: NavEntry[] = [
   { to: "/", label: "Home", icon: "ic-home", match: (p) => p === "/" },
@@ -90,39 +91,83 @@ export function Layout() {
       {/* Here, not on the perks page, so "done reading" reaches you anywhere. */}
       <PerkImportWatcher />
       <div id="app-shell">
-        <header className="topbar">
-          <button
-            className="topbar-menu"
-            aria-label="Open the menu"
-            aria-expanded={menuOpen}
-            aria-controls="app-menu"
-            onClick={() => setMenuOpen(true)}
-          >
-            <Icon name="ic-menu" />
-          </button>
+        {/* A wide screen: everything in the sidebar, in the menu's order. */}
+        <aside className="sidebar">
           <Link to="/" className="brand-mark" aria-label="SpendLog home">
             <LogoMark />
             <span className="brand-word">SpendLog</span>
           </Link>
-          <nav className="tabbar" aria-label="Main">
-            {TABS.map((item) => link(item, "tabbar-item"))}
-          </nav>
-          <div className="topbar-end">
-            <Link to="/ask" className={`topbar-ask${location.pathname === "/ask" ? " active" : ""}`}>
-              <Icon name="ic-sparkles" />
-              <span>Ask AI</span>
-            </Link>
-            <ThemeToggle />
-          </div>
-        </header>
 
-        <main className="content">
-          {/* Keyed on the path, so a screen that threw does not keep its
-              error over the next one, which would have rendered fine. */}
-          <ErrorBoundary key={location.pathname}>
-            <Outlet />
-          </ErrorBoundary>
-        </main>
+          <Link to="/ask" className="side-search">
+            <Icon name="ic-search" />
+            <span>Search or ask…</span>
+          </Link>
+
+          <nav className="nav" aria-label="Main">
+            {TABS.map((item) => link(item, "nav-item"))}
+            <div className="nav-group">Money</div>
+            {MONEY.map((item) => link(item, "nav-item"))}
+            <div className="nav-group">Insights</div>
+            {INSIGHTS.map((item) => link(item, "nav-item"))}
+          </nav>
+
+          <div className="nav-foot">
+            {REST.map((item) => link(item, "nav-item"))}
+            <ThemeToggle />
+            <Link to="/profile" className={`nav-user${location.pathname === "/profile" ? " active" : ""}`}>
+              <span className="nav-avatar" aria-hidden="true">
+                {initials(user)}
+              </span>
+              <span className="nav-user-meta">
+                <span className="nav-user-name">{user?.name ?? "Your profile"}</span>
+                <span className="nav-user-email">{user?.email ?? ""}</span>
+              </span>
+            </Link>
+            <button className="nav-item nav-logout" onClick={() => setConfirmingLogout(true)}>
+              <Icon name="ic-log-out" />
+              <span>Log out</span>
+            </button>
+          </div>
+        </aside>
+
+        <div className="shell-main">
+          {/* A phone or a tablet: ☰ and the logo up top, as the app has them. */}
+          <header className="topbar">
+            <button
+              className="topbar-menu"
+              aria-label="Open the menu"
+              aria-expanded={menuOpen}
+              aria-controls="app-menu"
+              onClick={() => setMenuOpen(true)}
+            >
+              <Icon name="ic-menu" />
+            </button>
+            <Link to="/" className="brand-mark" aria-label="SpendLog home">
+              <LogoMark />
+              <span className="brand-word">SpendLog</span>
+            </Link>
+            <div className="topbar-end">
+              <Link to="/ask" className={`topbar-ask${location.pathname === "/ask" ? " active" : ""}`}>
+                <Icon name="ic-sparkles" />
+                <span>Ask AI</span>
+              </Link>
+              <ThemeToggle />
+            </div>
+          </header>
+
+          <main className="content">
+            {/* Keyed on the path, so a screen that threw does not keep its
+                error over the next one, which would have rendered fine. */}
+            <ErrorBoundary key={location.pathname}>
+              <Outlet />
+            </ErrorBoundary>
+          </main>
+        </div>
+
+        {/* A phone or a tablet: the five places along the bottom. */}
+        <nav className="tabbar" aria-label="Main">
+          {TABS.map((item) => link(item, "tabbar-item"))}
+        </nav>
       </div>
 
       <div className={`drawer-scrim${menuOpen ? " open" : ""}`} onClick={() => setMenuOpen(false)} aria-hidden="true" />

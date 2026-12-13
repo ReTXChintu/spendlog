@@ -172,31 +172,55 @@ svg.icon{width:1em;height:1em;display:inline-block;vertical-align:-0.15em;flex-s
 .hatch{background:var(--hatch-pattern)}
 
 /* ------------------------------------------------------------------- shell */
-/* As the phone app has it: a bar with ☰, the logo and the five places
-   reached most (along the bottom on a phone), and everything else in a
-   menu that slides in from the left. Content spans the full width. */
-:root{--topbar-h:60px}
-#app-shell{min-height:100vh;width:100%;display:flex;flex-direction:column;background:var(--bg)}
+/* A wide screen keeps the sidebar, sticky at 100vh; the shell paints its
+   column the rest of the way down so a long page doesn't run out of it.
+   A phone or a tablet gets the phone app's layout instead: ☰ and the logo
+   in a bar up top, the five places reached most along the bottom, and the
+   rest in a menu that slides in from the left. */
+:root{--topbar-h:0px}
+#app-shell{min-height:100vh;width:100%;display:grid;grid-template-columns:248px minmax(0,1fr);
+  background:linear-gradient(to right,var(--sf) 0 247px,var(--ln) 247px 248px,var(--bg) 248px)}
+.shell-main{min-width:0;display:flex;flex-direction:column}
 
-.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:12px;height:60px;padding:0 24px 0 16px;
+.sidebar{background:var(--sf);border-right:1px solid var(--ln);padding:20px 12px;display:flex;flex-direction:column;gap:4px;
+  position:sticky;top:0;height:100vh;overflow-y:auto;scrollbar-width:thin}
+.brand-mark{display:flex;align-items:center;gap:10px;padding:0 8px 12px;text-decoration:none;color:var(--tx);flex-shrink:0}
+.brand-mark:hover{color:var(--tx)}
+.brand-word{font-weight:700;font-size:18px;line-height:24px;letter-spacing:-.01em}
+.logo-mark{flex-shrink:0;display:block}
+
+.side-search{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;margin:0 0 12px;border-radius:var(--r-md);
+  border:1px solid var(--ln2);background:var(--sf2);color:var(--tx3);font-size:14px;text-decoration:none}
+.side-search:hover{color:var(--tx2);border-color:var(--tx3)}
+.side-search svg{width:18px;height:18px}
+
+.nav{display:flex;flex-direction:column;gap:2px;flex:1}
+.nav-foot{border-top:1px solid var(--ln);padding-top:12px;margin-top:12px;display:flex;flex-direction:column;gap:4px}
+.nav-user{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:var(--r-md);text-decoration:none;color:var(--tx)}
+.nav-user:hover,.nav-user.active{background:var(--sf2);color:var(--tx)}
+.nav-user:focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
+.nav-user-meta{min-width:0;display:flex;flex-direction:column}
+.nav-user-name{font-weight:600;font-size:14px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-user-email{color:var(--tx3);font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.topbar,.tabbar,.drawer,.drawer-scrim{display:none}
+.topbar{position:sticky;top:0;z-index:40;align-items:center;gap:8px;height:56px;padding:0 16px 0 8px;
   background:var(--sf);border-bottom:1px solid var(--ln)}
+.topbar .brand-mark{padding:0 8px 0 0}
 .topbar-menu,.drawer-close{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:none;background:none;
   border-radius:var(--r-md);color:var(--tx2);flex-shrink:0}
 .topbar-menu:hover,.drawer-close:hover{background:var(--sf2);color:var(--tx)}
 .topbar-menu svg,.drawer-close svg{width:22px;height:22px}
 .topbar-menu:focus-visible,.drawer-close:focus-visible,.tabbar-item:focus-visible,.topbar-ask:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
-.brand-mark{display:flex;align-items:center;gap:10px;padding:0 8px 0 0;text-decoration:none;color:var(--tx);flex-shrink:0}
-.brand-mark:hover{color:var(--tx)}
-.brand-word{font-weight:700;font-size:18px;line-height:24px;letter-spacing:-.01em}
-.logo-mark{flex-shrink:0;display:block}
 
-.tabbar{display:flex;align-items:stretch;gap:4px;height:100%;margin-left:16px}
-.tabbar-item{display:flex;align-items:center;gap:8px;padding:0 14px;text-decoration:none;color:var(--tx2);font-weight:500;font-size:14px;
-  line-height:20px;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;height:64px;background:var(--sf);border-top:1px solid var(--ln);
+  padding-bottom:env(safe-area-inset-bottom)}
+.tabbar-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 4px;
+  text-decoration:none;color:var(--tx2);font-weight:500;font-size:11px;line-height:14px;border-top:2px solid transparent;
   transition:color var(--dur-fast) var(--ease),border-color var(--dur-fast) var(--ease)}
-.tabbar-item svg{width:18px;height:18px;color:inherit}
+.tabbar-item svg{width:22px;height:22px;color:inherit}
 .tabbar-item:hover{color:var(--tx)}
-.tabbar-item.active{color:var(--ac);border-bottom-color:var(--ac);font-weight:600}
+.tabbar-item.active{color:var(--ac);border-top-color:var(--ac);font-weight:600}
 
 .topbar-end{margin-left:auto;display:flex;align-items:center;gap:4px}
 .topbar-ask{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:var(--r-md);border:1px solid var(--ln2);
@@ -220,11 +244,11 @@ svg.icon{width:1em;height:1em;display:inline-block;vertical-align:-0.15em;flex-s
 .nav-avatar,.avatar-ink{width:36px;height:36px;border-radius:18px;background:var(--tx);color:var(--bg);display:flex;align-items:center;
   justify-content:center;font-weight:600;font-size:13px;flex-shrink:0}
 
-.drawer-scrim{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.4);opacity:0;visibility:hidden;
+.drawer-scrim{inset:0;z-index:60;background:rgba(0,0,0,.4);opacity:0;visibility:hidden;
   transition:opacity var(--dur-fast) var(--ease),visibility 0s linear var(--dur-fast)}
 .drawer-scrim.open{opacity:1;visibility:visible;transition:opacity var(--dur-fast) var(--ease)}
-.drawer{position:fixed;top:0;bottom:0;left:0;z-index:61;width:min(320px,86vw);background:var(--sf);border-right:1px solid var(--ln);
-  display:flex;flex-direction:column;transform:translateX(-100%);visibility:hidden;box-shadow:0 12px 40px rgba(0,0,0,.18);
+.drawer{top:0;bottom:0;left:0;z-index:61;width:min(320px,86vw);background:var(--sf);border-right:1px solid var(--ln);
+  flex-direction:column;transform:translateX(-100%);visibility:hidden;box-shadow:0 12px 40px rgba(0,0,0,.18);
   transition:transform .22s var(--ease),visibility 0s linear .22s}
 .drawer.open{transform:none;visibility:visible;transition:transform .22s var(--ease)}
 .drawer-head{display:flex;align-items:center;gap:4px;padding:16px 12px 12px;border-bottom:1px solid var(--ln)}
@@ -257,30 +281,22 @@ svg.icon{width:1em;height:1em;display:inline-block;vertical-align:-0.15em;flex-s
 .screen-actions{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
 
 @media (max-width:1023px){
-  .content{padding:0 24px 40px}
-  .screen-header{margin:0 -24px 20px;padding:14px 24px}
-  .tabbar{margin-left:4px}
-  .tabbar-item{padding:0 10px}
-}
-/* A phone: the five places along the bottom, as the app has them. */
-@media (max-width:760px){
   :root{--topbar-h:56px}
-  .topbar{padding:0 12px 0 8px;gap:8px;height:56px}
+  #app-shell{grid-template-columns:minmax(0,1fr);background:var(--bg)}
+  .sidebar{display:none}
+  .topbar,.tabbar{display:flex}
+  .drawer,.drawer-scrim{display:flex;position:fixed}
+  .drawer-scrim{display:block}
+  .content{padding:0 24px 96px}
+  .screen-header{margin:0 -24px 20px;padding:14px 24px}
   .ask-composer{bottom:64px}
   .toast-dock{bottom:80px}
-  .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;height:64px;margin:0;gap:0;background:var(--sf);border-top:1px solid var(--ln);
-    padding-bottom:env(safe-area-inset-bottom)}
-  .tabbar-item{flex:1;flex-direction:column;justify-content:center;gap:2px;padding:0 4px;font-size:11px;line-height:14px;
-    border-bottom:0;border-top:2px solid transparent;margin:0}
-  .tabbar-item svg{width:22px;height:22px}
-  .tabbar-item.active{border-top-color:var(--ac)}
-  .topbar-ask span{display:none}
-  .topbar-ask{padding:0 10px}
-  .content{padding-bottom:96px}
 }
 @media (max-width:599px){
   .content{padding:0 16px 96px}
   .screen-header{margin:0 -16px 16px;padding:12px 16px}
+  .topbar-ask span{display:none}
+  .topbar-ask{padding:0 10px}
 }
 
 /* ----------------------------------------------------------------- layout */
