@@ -331,3 +331,97 @@ describe("one payment into several holdings", () => {
     assert.equal(listed.investedMinor, 500_00);
   });
 });
+
+/**
+ * A ₹1,000 gold SIP on the 5th, November and December 2026. The last rate
+ * kept is the 30th of October's - 24K at ₹14,089.10 a gram, ₹14,511.77
+ * with GST - so each instalment buys 1,000 / 14,511.77 = 0.0689 g.
+ */
+describe("a gold SIP", () => {
+  const sip = { amountMinor: 1000_00, dayOfMonth: 5, startOn: "2026-11-05", endOn: "2026-12-31" };
+
+  it("buys grams every month at the day's rate, and counts them in the holding", async () => {
+    const user = await makeUser();
+    const created = await call("/metals/holdings", user.token, {
+      body: { name: "Gold SIP", purity: "24K", kind: "DIGITAL", grams: 0, sip },
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    assert.equal(created.body.grams, 0.1378);
+    assert.equal(created.body.investedMinor, 2000_00);
+    assert.equal(created.body.purchases, 2);
+    assert.equal(created.body.sip.amountMinor, 1000_00);
+
+    const detail = (await call(`/metals/holdings/${created.body.id}`, user.token)).body;
+    assert.deepEqual(detail.entries.map((e: Json) => [e.kind, e.on, e.grams]), [
+      ["SIP_SCHEDULED", "2026-12-05", 0.0689],
+      ["SIP_SCHEDULED", "2026-11-05", 0.0689],
+    ]);
+    const months = detail.sipPlan.filter((m: Json) => m.status === "invested");
+    assert.deepEqual(months.map((m: Json) => [m.month, m.units, m.nav]), [
+      ["2026-11", 0.0689, 14511.77],
+      ["2026-12", 0.0689, 14511.77],
+    ]);
+  });
+
+  it("is skipped, stepped up and paused like a fund's", async () => {
+    const user = await makeUser();
+    const { id } = (await call("/metals/holdings", user.token, { body: { name: "Gold SIP", purity: "24K", grams: 0, sip } })).body;
+
+    const skipped = await call(`/metals/holdings/${id}/sip/skip`, user.token, { body: { month: "2026-12" } });
+    assert.equal(skipped.status, 200, JSON.stringify(skipped.body));
+    assert.equal(skipped.body.grams, 0.0689);
+    assert.deepEqual(skipped.body.sip.skips, ["2026-12"]);
+
+    await call(`/metals/holdings/${id}/sip/skip/2026-12`, user.token, { method: "DELETE" });
+    const stepped = await call(`/metals/holdings/${id}/sip/change`, user.token, { body: { fromOn: "2026-12-01", amountMinor: 2000_00 } });
+    assert.equal(stepped.body.investedMinor, 3000_00);
+    assert.equal(stepped.body.grams, 0.0689 + 0.1378);
+
+    const paused = await call(`/metals/holdings/${id}/sip/pause`, user.token, { body: { fromOn: "2026-11-01" } });
+    assert.equal(paused.body.grams, 0);
+    const before = await call(`/metals/holdings/${id}/sip/change`, user.token, { body: { fromOn: "2026-10-01", amountMinor: 500_00 } });
+    assert.equal(before.status, 400);
+  });
+
+  it("refuses a SIP that doesn't add up", async () => {
+    const user = await makeUser();
+    const refused = await call("/metals/holdings", user.token, {
+      body: { name: "Gold SIP", purity: "24K", grams: 0, sip: { ...sip, skips: ["2027-03"] } },
+    });
+    assert.equal(refused.status, 400);
+  });
+
+  it("counts a connected SIP commitment's debits as the instalments they stand for", async () => {
+    const user = await makeUser();
+    const { id } = (await call("/metals/holdings", user.token, { body: { name: "Gold SIP", purity: "24K", grams: 0, sip } })).body;
+    const commitment = await models.FixedCommitment.create({
+      userId: user.id,
+      name: "Gold SIP",
+      kind: "SIP",
+      amountMinor: 1000_00,
+      dayOfMonth: 5,
+    });
+    // November's went out a day late, and at ₹1,200.
+    const debit = (await buy(user.token, { merchant: "Jar", amountMinor: 1200_00, occurredAt: "2026-11-06T09:00:00+05:30" })).body;
+    await models.Transaction.updateOne({ _id: debit.id }, { $set: { commitmentId: commitment._id } });
+
+    const offered = (await call("/metals/holdings/commitments", user.token)).body.commitments;
+    assert.deepEqual(offered.map((c: Json) => [c.name, c.matchedDebits, c.suggestedHoldingId]), [["Gold SIP", 1, id]]);
+
+    const connected = await call(`/metals/holdings/${id}?detail=1`, user.token, {
+      method: "PATCH",
+      body: { commitmentId: commitment._id.toString() },
+    });
+    assert.equal(connected.status, 200, JSON.stringify(connected.body));
+    const november = connected.body.entries.filter((e: Json) => e.on.startsWith("2026-11"));
+    assert.deepEqual(november.map((e: Json) => [e.kind, e.via, e.amountMinor, e.grams, e.month]), [
+      ["PURCHASE", "commitment", 1200_00, 0.0827, "2026-11"],
+    ]);
+    assert.equal(connected.body.investedMinor, 2200_00);
+
+    // Not offered to a fund, nor connected to another holding.
+    const other = (await call("/metals/holdings", user.token, { body: { name: "Silver", purity: "SILVER", grams: 0 } })).body;
+    const taken = await call(`/metals/holdings/${other.id}`, user.token, { method: "PATCH", body: { commitmentId: commitment._id.toString() } });
+    assert.equal(taken.status, 409);
+  });
+});

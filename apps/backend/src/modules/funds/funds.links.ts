@@ -1,5 +1,5 @@
 import { Types } from "mongoose";
-import { FixedCommitment, FundHolding, FundHoldingDoc, FundTxn, Transaction } from "../../models";
+import { FixedCommitment, FundHolding, FundHoldingDoc, FundTxn, MetalHolding, Transaction } from "../../models";
 import { istDayKey } from "../../time";
 import { addDays } from "./funds.math";
 import { sipAmountOn, stepFor } from "./funds.sip";
@@ -120,11 +120,15 @@ export async function linkSuggestions(userId: Types.ObjectId, now = new Date()) 
   const holdings = await FundHolding.find({ userId }).lean<FundHoldingDoc[]>();
   const today = istDayKey(now);
 
-  const [linkedTxns, commitments] = await Promise.all([
+  const [linkedTxns, commitments, metals] = await Promise.all([
     FundTxn.find({ userId, transactionId: { $ne: null } }).select("transactionId").lean(),
     FixedCommitment.find({ userId, kind: "SIP" }).lean(),
+    MetalHolding.find({ userId, commitmentId: { $ne: null } }).select("commitmentId").lean(),
   ]);
-  const connected = new Set(holdings.map((holding) => holding.commitmentId?.toString()).filter(Boolean) as string[]);
+  // Connected to a fund, or to gold or silver: either way, not offered again.
+  const connected = new Set(
+    [...holdings, ...metals].map((holding) => holding.commitmentId?.toString()).filter(Boolean) as string[]
+  );
 
   const suggestions: {
     transactionId: string;

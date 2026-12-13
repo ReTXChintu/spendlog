@@ -649,13 +649,17 @@ class OpeningFields extends StatelessWidget {
 
 /// A SIP: how much, which day, since when, until when.
 class SipFields extends StatelessWidget {
-  const SipFields({super.key, required this.fields, required this.onChanged, this.showActive = false});
+  const SipFields({super.key, required this.fields, required this.onChanged, this.showActive = false, this.footnote});
 
   final FundFormFields fields;
   final VoidCallback onChanged;
 
   /// Editing one that exists: it can be stopped.
   final bool showActive;
+
+  /// What an instalment buys and how real payments stand in for it - a
+  /// fund's by default.
+  final String? footnote;
 
   @override
   Widget build(BuildContext context) {
@@ -746,8 +750,9 @@ class SipFields extends StatelessWidget {
         SipHistoryFields(fields: fields, onChanged: onChanged),
         const SizedBox(height: 10),
         Text(
-          "Each month's instalment is bought at that day's NAV. Link the bank debits too, and they replace the "
-          'scheduled ones at what was really paid.',
+          footnote ??
+              "Each month's instalment is bought at that day's NAV. Link the bank debits too, and they replace the "
+                  'scheduled ones at what was really paid.',
           style: TextStyle(fontSize: 12, height: 16 / 12, color: c.tx3),
         ),
       ],

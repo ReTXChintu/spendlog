@@ -1,6 +1,8 @@
 /// IBJA's gold and silver rates by the day, against the 30 days before.
 library;
 
+import 'fund_models.dart' show FundSip, SipPlanMonth;
+
 int? _intOrNull(Object? value) => value is int ? value : (value is num ? value.round() : null);
 double? _doubleOrNull(Object? value) => value is num ? value.toDouble() : null;
 String? _str(Object? value) => value is String && value.isNotEmpty ? value : null;
@@ -155,6 +157,21 @@ class MetalHolding {
   final int purchases;
   final double boughtThisMonthGrams;
 
+  /// The day the opening grams are as of, YYYY-MM-DD.
+  final String? openingOn;
+  final int? openingInvestedMinor;
+
+  /// A monthly SIP into it, in the same shape as a fund's.
+  final FundSip? sip;
+
+  /// The SIP commitment from Budget whose debits count as its purchases.
+  final String? commitmentId;
+
+  /// What goes in each month now; 0 while paused or stopped.
+  final int monthlySipMinor;
+  final bool sipRunning;
+  final bool sipPaused;
+
   const MetalHolding({
     required this.id,
     required this.name,
@@ -169,9 +186,19 @@ class MetalHolding {
     this.gainMinor,
     this.purchases = 0,
     this.boughtThisMonthGrams = 0,
+    this.openingOn,
+    this.openingInvestedMinor,
+    this.sip,
+    this.commitmentId,
+    this.monthlySipMinor = 0,
+    this.sipRunning = false,
+    this.sipPaused = false,
   });
 
   bool get isSilver => purity == 'SILVER';
+
+  /// "gold" or "silver", for sentences.
+  String get metal => isSilver ? 'silver' : 'gold';
 
   /// "24K gold · Digital", "Silver · Jewellery".
   String get subtitle => [
@@ -197,6 +224,105 @@ class MetalHolding {
         gainMinor: _intOrNull(json['gainMinor']),
         purchases: _intOrNull(json['purchases']) ?? 0,
         boughtThisMonthGrams: _doubleOrNull(json['boughtThisMonthGrams']) ?? 0,
+        openingOn: _str(json['openingOn']),
+        openingInvestedMinor: _intOrNull(json['openingInvestedMinor']),
+        sip: FundSip.maybe(json['sip']),
+        commitmentId: _str(json['commitmentId']),
+        monthlySipMinor: _intOrNull(json['monthlySipMinor']) ?? 0,
+        sipRunning: json['sipRunning'] == true,
+        sipPaused: json['sipPaused'] == true,
+      );
+}
+
+/// One line of a holding's history: the grams it started with, a payment
+/// that bought into it, or a scheduled SIP instalment.
+class MetalEntry {
+  /// "OPENING", "PURCHASE" or "SIP_SCHEDULED".
+  final String kind;
+  final String on;
+  final int amountMinor;
+  final double grams;
+
+  /// Per gram with GST, in paise.
+  final int? rateMinor;
+  final bool gramsTyped;
+  final bool counted;
+
+  /// No rate kept for its day, so it buys nothing yet.
+  final bool pending;
+  final String? note;
+  final String? transactionId;
+
+  /// "link" (marked as a purchase) or "commitment" (through a Budget SIP).
+  final String? via;
+  final String? merchant;
+  final String? month;
+  final int? plannedMinor;
+  final bool inSkippedMonth;
+
+  const MetalEntry({
+    required this.kind,
+    required this.on,
+    this.amountMinor = 0,
+    this.grams = 0,
+    this.rateMinor,
+    this.gramsTyped = false,
+    this.counted = true,
+    this.pending = false,
+    this.note,
+    this.transactionId,
+    this.via,
+    this.merchant,
+    this.month,
+    this.plannedMinor,
+    this.inSkippedMonth = false,
+  });
+
+  static MetalEntry? maybe(Object? value) {
+    final json = value is Map<String, dynamic> ? value : null;
+    final kind = _str(json?['kind']);
+    final on = _str(json?['on']);
+    if (json == null || kind == null || on == null) return null;
+    return MetalEntry(
+      kind: kind,
+      on: on,
+      amountMinor: _intOrNull(json['amountMinor']) ?? 0,
+      grams: _doubleOrNull(json['grams']) ?? 0,
+      rateMinor: _intOrNull(json['rateMinor']),
+      gramsTyped: json['gramsTyped'] == true,
+      counted: json['counted'] != false,
+      pending: json['pending'] == true,
+      note: _str(json['note']),
+      transactionId: _str(json['transactionId']),
+      via: _str(json['via']),
+      merchant: _str(json['merchant']),
+      month: _str(json['month']),
+      plannedMinor: _intOrNull(json['plannedMinor']),
+      inSkippedMonth: json['inSkippedMonth'] == true,
+    );
+  }
+}
+
+/// A holding with every line of its history and its SIP month by month.
+class MetalHoldingDetail {
+  final MetalHolding holding;
+
+  /// Newest first.
+  final List<MetalEntry> entries;
+
+  /// Oldest first: the last 24 months and the next 3. Grams stand in for
+  /// units, and the rate per gram (in rupees) for the NAV.
+  final List<SipPlanMonth> sipPlan;
+
+  const MetalHoldingDetail({required this.holding, this.entries = const [], this.sipPlan = const []});
+
+  factory MetalHoldingDetail.fromJson(Map<String, dynamic> json) => MetalHoldingDetail(
+        holding: MetalHolding.fromJson(json),
+        entries: (json['entries'] is List ? json['entries'] as List : const []).map(MetalEntry.maybe).whereType<MetalEntry>().toList(),
+        sipPlan: (json['sipPlan'] is List ? json['sipPlan'] as List : const [])
+            .map(SipPlanMonth.maybe)
+            .whereType<SipPlanMonth>()
+            .toList(),
       );
 }
 

@@ -23,7 +23,12 @@ class SipHistoryCard extends StatefulWidget {
     required this.onResume,
     required this.onTapMonth,
     this.busy = const {},
+    this.describe,
   });
+
+  /// How a month reads under its name. A fund's says units at a NAV; gold
+  /// and silver say grams at a rate.
+  final String Function(SipPlanMonth month)? describe;
 
   final FundSip sip;
 
@@ -115,6 +120,7 @@ class _SipHistoryCardState extends State<SipHistoryCard> {
             SipMonthRow(
               month: month,
               busy: widget.busy.contains('month-${month.month}'),
+              describeMonth: widget.describe,
               onTap: () => widget.onTapMonth(month),
               first: i == 0,
               last: i == shown.length - 1,
@@ -143,11 +149,15 @@ class SipMonthRow extends StatelessWidget {
     this.busy = false,
     this.first = false,
     this.last = false,
+    this.describeMonth,
   });
 
   final SipPlanMonth month;
   final VoidCallback onTap;
   final bool busy;
+
+  /// In place of [SipMonthRow.describe], for a holding that isn't a fund.
+  final String Function(SipPlanMonth month)? describeMonth;
 
   /// Where the connector stops, at the top and bottom of the timeline.
   final bool first;
@@ -216,7 +226,8 @@ class SipMonthRow extends StatelessWidget {
                         sipMonthLabel(month.month),
                         style: TextStyle(fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w500, color: c.tx),
                       ),
-                      Text(describe(month), style: kNum.copyWith(fontSize: 12, height: 16 / 12, color: c.tx3)),
+                      Text((describeMonth ?? SipMonthRow.describe)(month),
+                          style: kNum.copyWith(fontSize: 12, height: 16 / 12, color: c.tx3)),
                     ],
                   ),
                 ),

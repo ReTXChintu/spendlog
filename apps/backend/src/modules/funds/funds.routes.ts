@@ -12,6 +12,7 @@ import {
   FundNav,
   FundTxn,
   Goal,
+  MetalHolding,
   Transaction,
   User,
 } from "../../models";
@@ -26,7 +27,6 @@ import { FLAG_RULES } from "./funds.math";
 import { holdingJson, ledgerJson, loadPortfolio, planJson, portfolioTotals, sparkline } from "./funds.portfolio";
 import {
   isMonth,
-  MIN_SIP_MINOR,
   monthOf,
   resumedFrom,
   SipInput,
@@ -37,6 +37,16 @@ import {
   withPause,
   withSkip,
 } from "./funds.sip";
+import {
+  changeSchema,
+  day,
+  firstProblem,
+  pauseRequestSchema,
+  resumeSchema,
+  sipSchema,
+  skipSchema,
+  storeSip,
+} from "./funds.sip.schema";
 import { FundSourceError, isDirectPlan, isGrowthOption, isRegularPlan, searchSchemes } from "./funds.sources";
 
 export const fundsRouter = Router();
@@ -55,35 +65,7 @@ fundsRouter.use(requireAuth);
  * as before.
  */
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/);
-
-const sipAmount = z.number().int().min(MIN_SIP_MINOR, "Each SIP amount has to be at least ₹1.");
-const sipDay = z.number().int().min(1).max(31);
-const month = z.string().refine(isMonth, "Use YYYY-MM");
-
-const stepSchema = z.object({ fromOn: day, amountMinor: sipAmount, dayOfMonth: sipDay.nullable().optional() });
-const pauseSchema = z
-  .object({ fromOn: day, toOn: day.nullable().optional() })
-  .refine((pause) => !pause.toOn || pause.toOn >= pause.fromOn, { message: "A pause can't end before it starts." });
-
-/**
- * A SIP: what it started at (`amountMinor`), and its history - every
- * change of amount (`steps`, all of them or only those after the start),
- * months skipped and runs paused. funds.sip.ts says how each is read.
- */
-const sipSchema = z
-  .object({
-    amountMinor: sipAmount.optional(),
-    dayOfMonth: sipDay,
-    startOn: day,
-    endOn: day.nullable().optional(),
-    active: z.boolean().optional(),
-    steps: z.array(stepSchema).max(240).optional(),
-    skips: z.array(month).max(600).optional(),
-    pauses: z.array(pauseSchema).max(120).optional(),
-  })
-  .refine((sip) => !sip.endOn || sip.endOn >= sip.startOn, { message: "The SIP can't end before it starts." });
 
 const openingSchema = z
   .object({
@@ -122,13 +104,6 @@ const updateSchema = z.object({
   /// A fixed commitment of kind SIP whose debits count as this holding's instalments.
   commitmentId: objectId.nullable().optional(),
 });
-
-/** A request's SIP as stored, or what's wrong with it. null clears it. */
-function storeSip(sip: z.infer<typeof sipSchema> | null, today: string, stored?: SipPlan | null) {
-  if (!sip) return { sip: null };
-  const result = sipToStore(sip, today, stored);
-  return "error" in result ? { error: result.error } : { sip: result };
-}
 
 function futureCheck(input: { opening?: { asOf: string } | null }, today: string) {
   if (input.opening && input.opening.asOf > today) return "The snapshot can't be from the future.";
@@ -305,6 +280,9 @@ fundsRouter.patch("/holdings/:id", validObjectIdParam("id"), async (req, res) =>
     if (commitment.kind !== "SIP") return res.status(400).json({ error: "Only a SIP commitment can be connected to a fund." });
     const taken = await FundHolding.exists({ userId, commitmentId: commitment._id, _id: { $ne: holding._id } });
     if (taken) return res.status(409).json({ error: "That SIP is already connected to another fund." });
+    if (await MetalHolding.exists({ userId, commitmentId: commitment._id })) {
+      return res.status(409).json({ error: "That SIP is already connected to your gold or silver." });
+    }
   }
 
   const update: Record<string, unknown> = {};
@@ -334,9 +312,6 @@ fundsRouter.patch("/holdings/:id", validObjectIdParam("id"), async (req, res) =>
   res.json(await holdingDetail(userId, holding._id.toString()));
 });
 
-/** The first thing wrong with a request, in words. */
-const firstProblem = (error: z.ZodError) => error.issues[0]?.message ?? "That doesn't look right.";
-
 /**
  * Changes a holding's SIP history with `change` - which gives the SIP as
  * it should be, or what's wrong - and answers with the holding, every
@@ -359,8 +334,6 @@ async function changeSip(req: Request, res: Response, change: (sip: SipPlan, tod
   res.json(await holdingDetail(userId, holding._id.toString()));
 }
 
-const changeSchema = z.object({ fromOn: day, amountMinor: sipAmount, dayOfMonth: sipDay.nullable().optional() });
-
 // POST /funds/holdings/:id/sip/change — the SIP's amount from a month on:
 // a step-up or a step-down, until the next change already there. In the
 // month it started, it's what it started at. A new dayOfMonth moves the
@@ -375,8 +348,6 @@ fundsRouter.post("/holdings/:id/sip/change", validObjectIdParam("id"), async (re
       : withAmountFrom(sip, monthOf(fromOn), amountMinor, dayOfMonth)
   );
 });
-
-const skipSchema = z.object({ month });
 
 // POST /funds/holdings/:id/sip/skip — no instalment that month: missed,
 // bounced, or paused for just the one. Skipping it again changes nothing.
@@ -394,10 +365,6 @@ fundsRouter.delete("/holdings/:id/sip/skip/:month", validObjectIdParam("id"), as
   await changeSip(req, res, (sip) => withoutSkip(sip, target));
 });
 
-const pauseRequestSchema = z
-  .object({ fromOn: day, toOn: day.nullable().optional() })
-  .refine((pause) => !pause.toOn || pause.toOn >= pause.fromOn, { message: "A pause can't end before it starts." });
-
 // POST /funds/holdings/:id/sip/pause — nothing going in from a month,
 // to a month or until resumed. Joined with a pause it touches.
 fundsRouter.post("/holdings/:id/sip/pause", validObjectIdParam("id"), async (req, res) => {
@@ -406,8 +373,6 @@ fundsRouter.post("/holdings/:id/sip/pause", validObjectIdParam("id"), async (req
   const { fromOn, toOn } = parsed.data;
   await changeSip(req, res, (sip) => withPause(sip, monthOf(fromOn), toOn ? monthOf(toOn) : null));
 });
-
-const resumeSchema = z.object({ fromOn: day.optional() });
 
 // POST /funds/holdings/:id/sip/resume — going in again from a month (this
 // one when not given): any pause ends the month before, and one that

@@ -3,7 +3,9 @@ import '../../models/metal_models.dart';
 import '../../services/api_client.dart';
 import '../../utils/format.dart';
 import '../../widgets/ds/ds.dart';
+import '../../widgets/funds/fund_form.dart';
 import '../../widgets/state_block.dart';
+import 'metal_holding_screen.dart';
 
 /// Everything the user has invested, in one total: mutual funds at today's
 /// NAV, RDs and FDs, gold and silver at today's rate - and the gold and
@@ -44,18 +46,16 @@ class MineTabState extends State<MineTab> {
   }
 
   /// Add gold or silver held today; reloads when one was saved.
-  Future<void> addHolding() => _edit(null);
+  Future<void> addHolding() async {
+    if (await editMetalHolding(context, null)) await load();
+  }
 
-  Future<void> _edit(MetalHolding? holding) async {
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: context.c.sf,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Ds.r3xl))),
-      builder: (_) => _HoldingEditor(holding: holding),
+  /// A holding's own page: its SIP, its history. Reloads on the way back.
+  Future<void> _open(MetalHolding holding) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => MetalHoldingScreen(holdingId: holding.id, initial: holding)),
     );
-    if (saved == true) await load();
+    if (mounted) await load();
   }
 
   @override
@@ -154,15 +154,15 @@ class MineTabState extends State<MineTab> {
               dashed: true,
               onTap: addHolding,
               child: Text(
-                'Add what you hold today - digital gold, jewellery, coins - in grams. Each gold buy after that adds '
-                'its grams, worked out from that day\'s rate.',
+                'Add what you hold today - digital gold, jewellery, coins - in grams, and any monthly SIP into it. '
+                'Each buy after that adds its grams, worked out from that day\'s rate.',
                 style: TextStyle(fontSize: 14, height: 20 / 14, color: c.tx2),
               ),
             )
           else
             for (final (i, holding) in overview.holdings.indexed) ...[
               if (i > 0) const SizedBox(height: kCardGap),
-              MetalHoldingCard(holding: holding, onTap: () => _edit(holding)),
+              MetalHoldingCard(holding: holding, onTap: () => _open(holding)),
             ],
           const SizedBox(height: 16),
           Text(
@@ -237,6 +237,8 @@ class MetalHoldingCard extends StatelessWidget {
     final foot = [
       formatGrams(holding.grams),
       if (holding.boughtThisMonthGrams > 0) '+${formatGrams(holding.boughtThisMonthGrams)} this month',
+      if (holding.monthlySipMinor > 0) 'SIP ${formatMoneyShort(holding.monthlySipMinor)}/mo'
+      else if (holding.sipPaused) 'SIP paused',
       if (gain != null && gain != 0) '${gain > 0 ? '+' : '−'}${formatMoneyShort(gain.abs())}',
       if (!holding.isActive) 'Closed',
     ].join(' · ');
@@ -271,17 +273,34 @@ class MetalHoldingCard extends StatelessWidget {
   }
 }
 
-/// Add gold or silver held today, or change one.
-class _HoldingEditor extends StatefulWidget {
-  const _HoldingEditor({this.holding});
+/// Opens the editor for a holding, or a new one when null. True when one
+/// was saved or deleted.
+Future<bool> editMetalHolding(BuildContext context, MetalHolding? holding) async {
+  final saved = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: context.c.sf,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Ds.r3xl))),
+    builder: (_) => MetalHoldingEditor(holding: holding),
+  );
+  return saved == true;
+}
+
+/// Add gold or silver held today, or change one. A new one can bring its
+/// monthly SIP along; an existing one's SIP is changed on its own page.
+class MetalHoldingEditor extends StatefulWidget {
+  const MetalHoldingEditor({super.key, this.holding});
 
   final MetalHolding? holding;
 
   @override
-  State<_HoldingEditor> createState() => _HoldingEditorState();
+  State<MetalHoldingEditor> createState() => _MetalHoldingEditorState();
 }
 
-class _HoldingEditorState extends State<_HoldingEditor> {
+class _MetalHoldingEditorState extends State<MetalHoldingEditor> {
+  /// The SIP fields, for a new holding.
+  final _sip = FundFormFields()..runsSip = false;
   late final TextEditingController _name = TextEditingController(text: widget.holding?.name ?? '');
   late final TextEditingController _grams = TextEditingController(
     text: widget.holding == null ? '' : _trim(widget.holding!.openingGrams),
@@ -301,6 +320,7 @@ class _HoldingEditorState extends State<_HoldingEditor> {
     _grams.dispose();
     _invested.dispose();
     _payee.dispose();
+    _sip.dispose();
     super.dispose();
   }
 
@@ -310,6 +330,12 @@ class _HoldingEditorState extends State<_HoldingEditor> {
     if (name.isEmpty) return setState(() => _error = 'Give it a name, like "Digital gold" or "Wedding jewellery".');
     if (grams == null || grams < 0) return setState(() => _error = 'Enter the grams you hold today, 0 if none yet.');
     final invested = _invested.text.trim().isEmpty ? null : parseRupees(_invested.text);
+    Map<String, dynamic>? sip;
+    if (widget.holding == null && _sip.runsSip) {
+      final check = _sip.data.check(istToday());
+      if (!check.ok) return setState(() => _error = check.error);
+      sip = check.sip;
+    }
 
     setState(() {
       _saving = true;
@@ -327,6 +353,7 @@ class _HoldingEditorState extends State<_HoldingEditor> {
           'grams': grams,
           'investedMinor': invested,
           'payee': payee,
+          if (sip != null) 'sip': sip,
         });
       } else {
         await ApiClient.instance.patch('/metals/holdings/${existing.id}', {
@@ -435,6 +462,21 @@ class _HoldingEditorState extends State<_HoldingEditor> {
                 ),
               ),
             ),
+            if (existing == null) ...[
+              const SizedBox(height: 16),
+              ToggleSection(
+                key: const ValueKey('holding-sip'),
+                icon: DsIcons.repeat,
+                title: 'I run a SIP into it',
+                subtitle: 'An amount each month on the same day, like a fund SIP.',
+                on: _sip.runsSip,
+                onChanged: (on) => setState(() {
+                  _sip.runsSip = on;
+                  _sip.sipStart ??= istToday();
+                }),
+                child: SipFields(fields: _sip, footnote: metalSipFootnote, onChanged: () => setState(() {})),
+              ),
+            ],
             if (_error != null) ...[
               const SizedBox(height: 12),
               Text(_error!, style: TextStyle(fontSize: 13, height: 18 / 13, fontWeight: FontWeight.w600, color: c.crit)),

@@ -3178,6 +3178,13 @@ export interface MetalHoldingDoc {
   /// Who a purchase is paid to ("SafeGold", the jeweller), as the bank
   /// names them: a payment to them is put down as a purchase by itself.
   payee: string | null;
+  /// A monthly SIP into it, kept exactly as a fund's is (funds.sip.ts):
+  /// each month's instalment buys grams at that day's rate with GST, and a
+  /// real payment for it replaces it. See modules/metals/metals.sip.ts.
+  sip?: FundSip | null;
+  /// A fixed commitment of kind SIP whose matched debits count as this
+  /// holding's purchases - connected by the user, never guessed.
+  commitmentId?: Types.ObjectId | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -3193,6 +3200,8 @@ const metalHoldingSchema = new Schema<MetalHoldingDoc>(
     openingInvestedMinor: { type: Number, default: null, min: 0 },
     openingAt: { type: Date, required: true },
     payee: { type: String, default: null, trim: true },
+    sip: { type: fundSipSchema, default: null },
+    commitmentId: { type: Schema.Types.ObjectId, ref: "FixedCommitment", default: null },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true, ...serialization }

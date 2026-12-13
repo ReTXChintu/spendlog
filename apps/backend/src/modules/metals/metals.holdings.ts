@@ -1,8 +1,31 @@
 import { HydratedDocument, Types } from "mongoose";
-import { MetalBuy, MetalHolding, MetalHoldingDoc, MetalPurity, MetalRate, MetalRateDoc, Transaction, TransactionDoc } from "../../models";
+import {
+  FixedCommitment,
+  FundHolding,
+  MetalBuy,
+  MetalHolding,
+  MetalHoldingDoc,
+  MetalPurity,
+  MetalRate,
+  MetalRateDoc,
+  Transaction,
+  TransactionDoc,
+} from "../../models";
 import { istDayKey } from "../../time";
 import { runOncePerUser } from "../../backfill";
+import { PLAN_AHEAD_MONTHS, PLAN_PAST_MONTHS, sipJson } from "../funds/funds.portfolio";
+import { addMonths, isPaused, monthOf, stepFor } from "../funds/funds.sip";
 import { GST_PERCENT } from "./metals.service";
+import {
+  buildMetalLedger,
+  MetalEntry,
+  MetalLedgerInput,
+  metalMonthPlan,
+  MetalPurchaseInput,
+  monthlySipMinor,
+  sipRunning,
+  summariseMetal,
+} from "./metals.sip";
 
 /**
  * Gold and silver the user owns, in grams.
@@ -191,61 +214,271 @@ export interface HoldingView {
   isActive: boolean;
   grams: number;
   openingGrams: number;
+  /// The day the opening grams are as of, YYYY-MM-DD.
+  openingOn: string;
+  openingInvestedMinor: number | null;
   /// What it all cost: the opening figure (when given) and every purchase.
   investedMinor: number | null;
   /// At today's rate for its purity, before GST.
   valueMinor: number | null;
   gainMinor: number | null;
+  /// Purchases and SIP instalments counted.
   purchases: number;
   boughtThisMonthGrams: number;
+  sip: ReturnType<typeof sipJson> | null;
+  commitmentId: string | null;
+  /// What goes in each month now: the SIP step in force, nothing while paused.
+  monthlySipMinor: number;
+  sipRunning: boolean;
+  sipPaused: boolean;
 }
 
-/** Every holding with its grams, cost and today's value. */
-export async function holdingsOf(userId: Types.ObjectId, now = new Date()): Promise<HoldingView[]> {
-  const holdings = await MetalHolding.find({ userId }).sort({ isActive: -1, createdAt: 1 }).lean();
+interface LoadedHolding {
+  holding: MetalHoldingDoc;
+  input: MetalLedgerInput;
+  entries: MetalEntry[];
+  view: HoldingView;
+}
+
+/** The rates kept from `since`, oldest first, read as "what a gram cost that day, with GST". */
+async function rateBook(since: string | null) {
+  const rows = await MetalRate.find(since ? { day: { $gte: since } } : {})
+    .sort({ day: 1 })
+    .select("day gold999 gold916 gold750 silver999")
+    .lean();
+  // One day before `since` too, for an instalment on a day with no rate of its own.
+  const before = since ? await MetalRate.findOne({ day: { $lt: since } }).sort({ day: -1 }).lean() : null;
+  const all = before ? [before, ...rows] : rows;
+  const days = all.map((row) => row.day);
+  return (purity: MetalPurity) => (day: string) => {
+    // The last kept on or before the day, stepping back past a day that
+    // had no quote for this purity.
+    let low = 0;
+    let high = days.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (days[mid] <= day) low = mid + 1;
+      else high = mid;
+    }
+    for (let index = low - 1; index >= 0 && index >= low - 10; index -= 1) {
+      const perGram = perGramFor(all[index], purity);
+      if (perGram) return Math.round(perGram * (1 + GST_PERCENT / 100));
+    }
+    return null;
+  };
+}
+
+/** Every holding read: its ledger, and what it comes to. */
+async function loadHoldings(userId: Types.ObjectId, now: Date, only?: Types.ObjectId): Promise<LoadedHolding[]> {
+  const holdings = await MetalHolding.find(only ? { userId, _id: only } : { userId })
+    .sort({ isActive: -1, createdAt: 1 })
+    .lean<MetalHoldingDoc[]>();
   if (holdings.length === 0) return [];
-  const [buys, latest] = await Promise.all([
+  const today = istDayKey(now);
+  const commitmentIds = holdings.map((h) => h.commitmentId).filter((id): id is Types.ObjectId => !!id);
+
+  const [buys, viaCommitment, latest] = await Promise.all([
     Transaction.find({ userId, type: "DEBIT", "metalBuys.holdingId": { $in: holdings.map((h) => h._id) } })
-      .select("amountMinor occurredAt metalBuys")
+      .select("amountMinor occurredAt merchant metalBuys")
       .lean(),
+    commitmentIds.length
+      ? Transaction.find({ userId, type: "DEBIT", commitmentId: { $in: commitmentIds } })
+          .select("amountMinor occurredAt merchant commitmentId metalBuys")
+          .lean()
+      : Promise.resolve([]),
     MetalRate.findOne({}).sort({ day: -1 }).lean(),
   ]);
-  const monthStart = istDayKey(now).slice(0, 7);
+
+  // Rates back to the oldest day anything needs one for.
+  const needed = [
+    ...holdings.flatMap((h) => (h.sip ? [h.sip.startOn] : [])),
+    ...viaCommitment.map((row) => istDayKey(row.occurredAt)),
+  ].sort()[0];
+  const book = needed ? await rateBook(needed) : null;
 
   return holdings.map((holding) => {
+    const purchases: MetalPurchaseInput[] = [];
     // Each payment's part for this holding: one payment can buy into several.
-    const mine = buys.flatMap((row) =>
-      (row.metalBuys ?? [])
-        .filter((buy) => buy.holdingId.equals(holding._id))
-        .map((buy) => ({ occurredAt: row.occurredAt, grams: buy.grams, amountMinor: buyMinor(buy, row.amountMinor) }))
-    );
-    const boughtGrams = mine.reduce((sum, buy) => sum + buy.grams, 0);
-    const spent = mine.reduce((sum, buy) => sum + buy.amountMinor, 0);
-    const grams = fourPlaces(holding.openingGrams + boughtGrams);
-    // The opening grams' cost unknown, the gain is only known when there
-    // were none.
-    const investedMinor =
-      holding.openingInvestedMinor !== null ? holding.openingInvestedMinor + spent : holding.openingGrams === 0 ? spent : null;
+    for (const row of buys) {
+      for (const buy of row.metalBuys ?? []) {
+        if (!buy.holdingId.equals(holding._id)) continue;
+        purchases.push({
+          transactionId: row._id.toString(),
+          on: istDayKey(row.occurredAt),
+          amountMinor: buyMinor(buy, row.amountMinor),
+          grams: buy.grams,
+          rateMinor: buy.rateMinor,
+          gramsTyped: buy.gramsTyped,
+          via: "link",
+          merchant: row.merchant ?? null,
+        });
+      }
+    }
+    if (holding.commitmentId) {
+      for (const row of viaCommitment) {
+        // One already marked as a purchase - here or for another holding - is that.
+        if (!row.commitmentId?.equals(holding.commitmentId) || (row.metalBuys ?? []).length > 0) continue;
+        purchases.push({
+          transactionId: row._id.toString(),
+          on: istDayKey(row.occurredAt),
+          amountMinor: row.amountMinor,
+          grams: null,
+          rateMinor: null,
+          gramsTyped: false,
+          via: "commitment",
+          merchant: row.merchant ?? null,
+        });
+      }
+    }
+
+    const input: MetalLedgerInput = {
+      sip: holding.sip ?? null,
+      openingGrams: holding.openingGrams,
+      openingInvestedMinor: holding.openingInvestedMinor,
+      openingOn: istDayKey(holding.openingAt),
+      purchases,
+      rateOn: book ? book(holding.purity) : () => null,
+      today,
+    };
+    const entries = buildMetalLedger(input);
+    const summary = summariseMetal(entries, input);
     const perGram = perGramFor(latest, holding.purity);
-    const valueMinor = perGram === null ? null : Math.round(grams * perGram);
-    return {
+    const valueMinor = perGram === null ? null : Math.round(summary.grams * perGram);
+    const running = sipRunning(holding.sip, today);
+    const view: HoldingView = {
       id: holding._id.toString(),
       name: holding.name,
       purity: holding.purity,
       kind: holding.kind,
       payee: holding.payee,
       isActive: holding.isActive,
-      grams,
+      grams: summary.grams,
       openingGrams: holding.openingGrams,
-      investedMinor,
+      openingOn: input.openingOn,
+      openingInvestedMinor: holding.openingInvestedMinor,
+      investedMinor: summary.investedMinor,
       valueMinor,
-      gainMinor: valueMinor !== null && investedMinor !== null ? valueMinor - investedMinor : null,
-      purchases: mine.length,
-      boughtThisMonthGrams: fourPlaces(
-        mine.filter((buy) => istDayKey(buy.occurredAt).startsWith(monthStart)).reduce((sum, buy) => sum + buy.grams, 0)
-      ),
+      gainMinor: valueMinor !== null && summary.investedMinor !== null ? valueMinor - summary.investedMinor : null,
+      purchases: summary.purchases,
+      boughtThisMonthGrams: summary.boughtThisMonthGrams,
+      sip: holding.sip ? sipJson(holding.sip, today) : null,
+      commitmentId: holding.commitmentId?.toString() ?? null,
+      monthlySipMinor: monthlySipMinor(holding.sip, today),
+      sipRunning: running,
+      sipPaused: running && isPaused(holding.sip!, monthOf(today)),
+    };
+    return { holding, input, entries, view };
+  });
+}
+
+/** Every holding with its grams, cost and today's value. */
+export async function holdingsOf(userId: Types.ObjectId, now = new Date()): Promise<HoldingView[]> {
+  return (await loadHoldings(userId, now)).map((loaded) => loaded.view);
+}
+
+/**
+ * SIP commitments that could be connected to gold or silver: every one not
+ * already connected to a fund, or to another holding. Each says which
+ * holding it most likely is - the same amount, gold or silver or the
+ * seller in its name, the same day - in the shape a fund's come in.
+ */
+export async function sipCommitments(userId: Types.ObjectId, now = new Date()) {
+  const today = istDayKey(now);
+  const [commitments, funds, holdings] = await Promise.all([
+    FixedCommitment.find({ userId, kind: "SIP" }).lean(),
+    FundHolding.find({ userId, commitmentId: { $ne: null } }).select("commitmentId").lean(),
+    MetalHolding.find({ userId }).lean<MetalHoldingDoc[]>(),
+  ]);
+  const toFunds = new Set(funds.map((fund) => fund.commitmentId!.toString()));
+  const toMetal = new Map(holdings.filter((h) => h.commitmentId).map((h) => [h.commitmentId!.toString(), h._id.toString()]));
+  const open = commitments.filter((commitment) => !toFunds.has(commitment._id.toString()));
+
+  const counts = await Transaction.aggregate<{ _id: Types.ObjectId; count: number }>([
+    { $match: { userId, type: "DEBIT", commitmentId: { $in: open.map((commitment) => commitment._id) } } },
+    { $group: { _id: "$commitmentId", count: { $sum: 1 } } },
+  ]);
+  const debitCount = new Map(counts.map((row) => [row._id.toString(), row.count]));
+
+  return open.map((commitment) => {
+    const text = `${commitment.name} ${commitment.merchant ?? ""}`.toLowerCase();
+    let suggested: { id: string; score: number } | null = null;
+    for (const holding of holdings) {
+      if (holding.commitmentId && !holding.commitmentId.equals(commitment._id)) continue;
+      let score = 0;
+      const step = holding.sip ? stepFor(holding.sip, monthOf(today)) : null;
+      if (step && Math.abs(step.amountMinor - commitment.amountMinor) <= step.amountMinor * 0.01) score += 3;
+      const words = [holding.purity === "SILVER" ? "silver" : "gold", holding.payee?.toLowerCase()].filter(Boolean) as string[];
+      if (words.some((word) => word.length >= 3 && text.includes(word))) score += 2;
+      if (step && Math.abs(step.dayOfMonth - commitment.dayOfMonth) <= 3) score += 1;
+      if (score >= 2 && (!suggested || score > suggested.score)) suggested = { id: holding._id.toString(), score };
+    }
+    return {
+      commitmentId: commitment._id.toString(),
+      name: commitment.name,
+      amountMinor: commitment.amountMinor,
+      dayOfMonth: commitment.dayOfMonth,
+      isActive: commitment.isActive,
+      matchedDebits: debitCount.get(commitment._id.toString()) ?? 0,
+      suggestedHoldingId: toMetal.get(commitment._id.toString()) ?? suggested?.id ?? null,
+      connectedHoldingId: toMetal.get(commitment._id.toString()) ?? null,
     };
   });
+}
+
+/** One ledger line as the app gets it. */
+function entryJson(entry: MetalEntry) {
+  return {
+    kind: entry.kind,
+    on: entry.on,
+    amountMinor: entry.amountMinor,
+    grams: entry.grams,
+    rateMinor: entry.rateMinor,
+    gramsTyped: entry.gramsTyped,
+    counted: entry.counted,
+    pending: entry.pending,
+    note: entry.note,
+    transactionId: entry.transactionId,
+    via: entry.via,
+    merchant: entry.merchant,
+    month: entry.month,
+    plannedMinor: entry.plannedMinor,
+    inSkippedMonth: entry.inSkippedMonth,
+  };
+}
+
+/**
+ * One holding with every line of its history (newest first) and its SIP
+ * month by month (the last 24 months and the next 3, oldest first), in
+ * the shape a fund's comes in: grams for units, the rate per gram in
+ * rupees for the NAV.
+ */
+export async function holdingDetail(userId: Types.ObjectId, holdingId: Types.ObjectId, now = new Date()) {
+  const [loaded] = await loadHoldings(userId, now, holdingId);
+  if (!loaded) return null;
+  const thisMonth = monthOf(loaded.input.today);
+  const plan = metalMonthPlan(
+    loaded.input,
+    loaded.entries,
+    addMonths(thisMonth, -(PLAN_PAST_MONTHS - 1)),
+    addMonths(thisMonth, PLAN_AHEAD_MONTHS)
+  );
+  return {
+    ...loaded.view,
+    entries: loaded.entries.map(entryJson).reverse(),
+    sipPlan: plan.map((month) => ({
+      month: month.month,
+      due: month.due,
+      plannedMinor: month.plannedMinor,
+      status: month.status,
+      linkedTransactionId: month.linkedTransactionId,
+      actualMinor: month.actualMinor,
+      units: month.units === null ? null : fourPlaces(month.units),
+      nav: month.nav,
+      navDay: month.navDay,
+      covered: month.covered,
+      markedSkipped: month.markedSkipped,
+    })),
+  };
 }
 
 /** One holding's purchases, newest first. */
