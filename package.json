@@ -1,6 +1,6 @@
 {
   "name": "spendlog",
-  "version": "0.6.29",
+  "version": "0.6.30",
   "private": true,
   "workspaces": [
     "apps/backend",
