@@ -113,7 +113,7 @@ export function FamilyTab() {
         {pocketAccounts.length === 0 ? (
           <p className="desc">
             You don't have a pocket money account yet, so there's nothing to give a kid.{" "}
-            <Link to="/settings?tab=accounts">Make an account pocket money first</Link>.
+            <Link to="/accounts">Make an account pocket money first</Link>.
           </p>
         ) : (
           <AddKidForm kids={kids} pocketAccounts={pocketAccounts} onAdded={reload} />

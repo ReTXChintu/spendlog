@@ -240,7 +240,7 @@ export function DashboardTab() {
                 {paidCount} of {commitments.length} settled
               </span>
               <span className="spacer" />
-              <Link className="btn-link" to="/settings?tab=budget">
+              <Link className="btn-link" to="/budget">
                 Change fixed costs <Icon name="ic-chevron-right" />
               </Link>
             </div>
@@ -481,7 +481,7 @@ function NeedsYou({
   for (const pocket of pocketMoney) {
     if (!pocket.renewsToday || pocket.toppedUpMinor > 0 || pocket.lastMonthSpentMinor <= 0) continue;
     jobs.push({
-      to: `/settings?tab=accounts&account=${pocket.accountId}`,
+      to: `/accounts?account=${pocket.accountId}`,
       icon: "ic-wallet",
       tone: "warn",
       text: `Top up ${possessive(pocket.holder)} pocket money ${formatMoneyShort(pocket.lastMonthSpentMinor)} today`,
@@ -492,7 +492,7 @@ function NeedsYou({
 
   if (stuckStatements > 0) {
     jobs.push({
-      to: "/settings?tab=accounts",
+      to: "/accounts",
       icon: "ic-mail",
       tone: "crit",
       text: `${stuckStatements} ${stuckStatements === 1 ? "statement" : "statements"} could not be read`,

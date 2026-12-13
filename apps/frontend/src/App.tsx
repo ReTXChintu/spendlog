@@ -7,15 +7,16 @@ import { HomePage } from "./pages/HomePage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { PerksPage } from "./pages/PerksPage";
 import { LoginPage } from "./pages/LoginPage";
-import { SettingsPage } from "./pages/SettingsPage";
+import { AboutPage, AccountsPage, BudgetPage, ProfilePage, SettingsPage } from "./pages/SettingsPage";
+import { LoansPage } from "./pages/LoansPage";
 import { GroupsPage, LegacyTripsRedirect } from "./pages/GroupsPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
 import { FundPage } from "./pages/investments/FundPage";
 import { InvestmentsPage } from "./pages/investments/InvestmentsPage";
+import { MetalPage } from "./pages/investments/MetalPage";
 import { SavingsGoalsPage } from "./pages/SavingsGoalsPage";
 import { SubscriptionsPage } from "./pages/SubscriptionsPage";
 import { MerchantsPage } from "./pages/MerchantsPage";
-import { EmiPage } from "./pages/EmiPage";
 import { FlaggedPage } from "./pages/FlaggedPage";
 import { PassbookPage } from "./pages/PassbookPage";
 
@@ -43,14 +44,22 @@ export default function App() {
         {/* Old links and bookmarks still land on the analytics. */}
         <Route path="/analytics" element={<Navigate to="/?tab=analytics" replace />} />
         <Route path="/settings" element={<SettingsPage />} />
+        {/* The menu's places, as on the phone: each its own page. */}
+        <Route path="/accounts" element={<AccountsPage />} />
+        <Route path="/budget" element={<BudgetPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/loans" element={<LoansPage />} />
         <Route path="/ask" element={<AskPage />} />
         <Route path="/people" element={<PeoplePage />} />
         <Route path="/investments" element={<InvestmentsPage />} />
         <Route path="/investments/funds/:id" element={<FundPage />} />
+        <Route path="/investments/gold/:id" element={<MetalPage />} />
         <Route path="/savings-goals" element={<SavingsGoalsPage />} />
         <Route path="/subscriptions" element={<SubscriptionsPage />} />
         <Route path="/merchants" element={<MerchantsPage />} />
-        <Route path="/emi" element={<EmiPage />} />
+        {/* Card EMIs are part of Loans & EMIs now. */}
+        <Route path="/emi" element={<Navigate to="/loans" replace />} />
         <Route path="/flagged" element={<FlaggedPage />} />
         <Route path="/accounts/:id/passbook" element={<PassbookPage />} />
       </Route>

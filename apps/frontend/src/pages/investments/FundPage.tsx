@@ -17,6 +17,7 @@ import {
   useAction,
   useLoad,
 } from "./kit";
+import { SipCard, SipDialogs, SipTarget } from "./SipControls";
 import { FundDetail, FundLedgerEntry, LinkSuggestions, shortSchemeName, signedPercent } from "./types";
 import "../../styles/investments.css";
 
@@ -69,6 +70,12 @@ export function FundPage() {
       setData(next);
       close();
     }
+  };
+  const sipTarget: SipTarget = {
+    sip: h.sip,
+    sipPaused: h.sipPaused,
+    path: `/funds/holdings/${h.id}`,
+    emptyHint: "No SIP on this fund. Add one and an instalment is counted on its day each month.",
   };
   const charge = h.purchaseCharge;
   const chargeLabel = charge
@@ -221,7 +228,7 @@ export function FundPage() {
         </div>
 
         <div className="stack inv-side">
-          <SipCard detail={h} onOpen={setDialog} busy={busy} apply={apply} />
+          <SipCard target={sipTarget} onOpen={setDialog} busy={busy} apply={apply} />
 
           <div className="card">
             <div className="card-head">
@@ -266,10 +273,7 @@ export function FundPage() {
 
       {error && !dialog && <p className="modal-error">{error}</p>}
 
-      {dialog === "sip" && <SipModal detail={h} onClose={close} apply={apply} busy={busy} error={error} />}
-      {dialog === "change" && <ChangeModal detail={h} onClose={close} apply={apply} busy={busy} error={error} />}
-      {dialog === "skip" && <SkipModal detail={h} onClose={close} apply={apply} busy={busy} error={error} />}
-      {dialog === "pause" && <PauseModal detail={h} onClose={close} apply={apply} busy={busy} error={error} />}
+      <SipDialogs dialog={dialog} target={sipTarget} onClose={close} apply={apply} busy={busy} error={error} />
       {dialog === "settings" && <SettingsModal detail={h} onClose={close} apply={apply} busy={busy} error={error} />}
       {dialog === "opening" && <OpeningModal detail={h} onClose={close} apply={apply} busy={busy} error={error} />}
       {dialog === "manual" && <ManualModal detail={h} onClose={close} apply={apply} busy={busy} error={error} />}
@@ -359,273 +363,6 @@ function LedgerRow({
         </button>
       )}
     </div>
-  );
-}
-
-/** The SIP as it stands, and what can be done to it. */
-function SipCard({ detail, onOpen, busy, apply }: { detail: FundDetail; onOpen: (dialog: Dialog) => void; busy: boolean; apply: Apply }) {
-  const sip = detail.sip;
-  const thisMonth = istToday().slice(0, 7);
-  if (!sip) {
-    return (
-      <div className="card">
-        <div className="card-head">
-          <h2>SIP</h2>
-        </div>
-        <p className="field-hint">No SIP on this fund. Add one and an instalment is counted on its day each month.</p>
-        <button className="btn btn-primary btn-sm" onClick={() => onOpen("sip")}>
-          <Icon name="ic-plus" /> Add a SIP
-        </button>
-      </div>
-    );
-  }
-  const status = detail.sipPaused ? "Paused" : sip.active && (!sip.endOn || sip.endOn >= istToday()) ? "Running" : "Stopped";
-  return (
-    <div className="card">
-      <div className="card-head">
-        <h2>SIP</h2>
-        <span className={`badge ${status === "Running" ? "badge-good" : "badge-warn"}`}>{status}</span>
-        <span className="spacer" />
-        <button className="btn btn-sm" onClick={() => onOpen("sip")}>
-          <Icon name="ic-pencil" /> Edit
-        </button>
-      </div>
-      <div className="inv-sip-amount num">
-        {formatMoneyShort(sip.currentAmountMinor)} <span>on day {sip.currentDayOfMonth}</span>
-      </div>
-      <p className="field-hint">
-        Since {formatIsoDay(sip.startOn)}
-        {sip.endOn ? `, until ${formatIsoDay(sip.endOn)}` : ""}
-        {sip.steps.length > 1 &&
-          ` · ${sip.steps.map((s) => `${formatMoneyShort(s.amountMinor)} from ${formatMonthShort(s.fromOn.slice(0, 7))}`).join(", ")}`}
-      </p>
-      {sip.skips.length > 0 && (
-        <div className="chip-row inv-skips">
-          {sip.skips.map((month) => (
-            <span key={month} className="chip inv-skip">
-              Skipped {formatMonthShort(month)}
-              <button
-                aria-label={`Take back the skip of ${formatMonthShort(month)}`}
-                disabled={busy}
-                onClick={() => apply(() => api.delete<FundDetail>(`/funds/holdings/${detail.id}/sip/skip/${month}`))}
-              >
-                <Icon name="ic-x" />
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
-      <div className="chip-row">
-        <button className="btn btn-sm" onClick={() => onOpen("change")}>
-          Change amount
-        </button>
-        <button className="btn btn-sm" onClick={() => onOpen("skip")}>
-          Skip a month
-        </button>
-        {detail.sipPaused ? (
-          <button
-            className="btn btn-sm"
-            disabled={busy}
-            onClick={() => apply(() => api.post<FundDetail>(`/funds/holdings/${detail.id}/sip/resume`, { fromOn: `${thisMonth}-01` }))}
-          >
-            Resume
-          </button>
-        ) : (
-          <button className="btn btn-sm" onClick={() => onOpen("pause")}>
-            Pause
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function SipModal({ detail, onClose, apply, busy, error }: DialogProps) {
-  const sip = detail.sip;
-  const [amount, setAmount] = useState(rupeesText(sip?.amountMinor));
-  const [day, setDay] = useState(sip ? String(sip.dayOfMonth) : "");
-  const [startOn, setStartOn] = useState(sip?.startOn ?? istToday());
-  const [endOn, setEndOn] = useState(sip?.endOn ?? "");
-  const [active, setActive] = useState(sip?.active ?? true);
-  const body = () => ({
-    sip: {
-      amountMinor: toMinor(amount),
-      dayOfMonth: Number.parseInt(day, 10),
-      startOn,
-      endOn: endOn || null,
-      active,
-      // Steps, skips and pauses left out: the server keeps the ones stored,
-      // so a SIP edited here keeps its history.
-    },
-  });
-  return (
-    <Modal
-      title={sip ? "Edit SIP" : "Add a SIP"}
-      icon="ic-repeat"
-      onClose={onClose}
-      error={error}
-      sub={sip ? "For a change from a given month, use Change amount instead: this rewrites what the SIP started at." : "An amount each month on the same day."}
-      actions={
-        <>
-          {sip && (
-            <button className="btn btn-danger-text" disabled={busy} onClick={() => apply(() => api.patch<FundDetail>(`/funds/holdings/${detail.id}`, { sip: null }))}>
-              Remove SIP
-            </button>
-          )}
-          <span className="spacer" />
-          <button className="btn btn-ghost" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="btn btn-primary" disabled={busy} onClick={() => apply(() => api.patch<FundDetail>(`/funds/holdings/${detail.id}`, body()))}>
-            Save
-          </button>
-        </>
-      }
-    >
-      <div className="form-grid">
-        <label className="field">
-          <span>Amount (₹)</span>
-          <input autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
-        </label>
-        <label className="field">
-          <span>Day of the month</span>
-          <input value={day} onChange={(e) => setDay(e.target.value)} inputMode="numeric" />
-        </label>
-        <label className="field">
-          <span>Started on</span>
-          <input type="date" value={startOn} onChange={(e) => setStartOn(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Ends on (optional)</span>
-          <input type="date" value={endOn} onChange={(e) => setEndOn(e.target.value)} />
-        </label>
-        {sip && (
-          <label className="field field-wide inv-check">
-            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
-            <span>Still running — turn off to stop it while keeping what went in</span>
-          </label>
-        )}
-      </div>
-    </Modal>
-  );
-}
-
-function ChangeModal({ detail, onClose, apply, busy, error }: DialogProps) {
-  const [month, setMonth] = useState(istToday().slice(0, 7));
-  const [amount, setAmount] = useState(rupeesText(detail.sip?.currentAmountMinor));
-  const [day, setDay] = useState("");
-  return (
-    <Modal
-      title="Change the SIP amount"
-      icon="ic-repeat"
-      onClose={onClose}
-      error={error}
-      sub="A step-up or a step-down from a month on, until the next change already there. The months before keep what they were."
-      actions={
-        <>
-          <button className="btn btn-ghost" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            className="btn btn-primary"
-            disabled={busy}
-            onClick={() =>
-              apply(() =>
-                api.post<FundDetail>(`/funds/holdings/${detail.id}/sip/change`, {
-                  fromOn: `${month}-01`,
-                  amountMinor: toMinor(amount),
-                  dayOfMonth: day ? Number.parseInt(day, 10) : null,
-                })
-              )
-            }
-          >
-            Save
-          </button>
-        </>
-      }
-    >
-      <div className="form-grid">
-        <label className="field">
-          <span>From</span>
-          <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>New amount (₹)</span>
-          <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
-        </label>
-        <label className="field">
-          <span>New day (optional)</span>
-          <input value={day} onChange={(e) => setDay(e.target.value)} inputMode="numeric" placeholder={String(detail.sip?.currentDayOfMonth ?? "")} />
-        </label>
-      </div>
-    </Modal>
-  );
-}
-
-function SkipModal({ detail, onClose, apply, busy, error }: DialogProps) {
-  const [month, setMonth] = useState(istToday().slice(0, 7));
-  return (
-    <Modal
-      title="Skip a month"
-      icon="ic-calendar"
-      onClose={onClose}
-      error={error}
-      sub="That month's instalment is left out. A payment made in it anyway still counts."
-      actions={
-        <>
-          <button className="btn btn-ghost" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="btn btn-primary" disabled={busy} onClick={() => apply(() => api.post<FundDetail>(`/funds/holdings/${detail.id}/sip/skip`, { month }))}>
-            Skip it
-          </button>
-        </>
-      }
-    >
-      <label className="field">
-        <span>Month</span>
-        <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
-      </label>
-    </Modal>
-  );
-}
-
-function PauseModal({ detail, onClose, apply, busy, error }: DialogProps) {
-  const [from, setFrom] = useState(istToday().slice(0, 7));
-  const [to, setTo] = useState("");
-  return (
-    <Modal
-      title="Pause the SIP"
-      icon="ic-calendar"
-      onClose={onClose}
-      error={error}
-      sub="Nothing goes in from a month, until a month or until you resume it."
-      actions={
-        <>
-          <button className="btn btn-ghost" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            className="btn btn-primary"
-            disabled={busy}
-            onClick={() => apply(() => api.post<FundDetail>(`/funds/holdings/${detail.id}/sip/pause`, { fromOn: `${from}-01`, toOn: to ? `${to}-01` : null }))}
-          >
-            Pause
-          </button>
-        </>
-      }
-    >
-      <div className="form-grid">
-        <label className="field">
-          <span>From</span>
-          <input type="month" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Until (optional)</span>
-          <input type="month" value={to} onChange={(e) => setTo(e.target.value)} />
-        </label>
-      </div>
-    </Modal>
   );
 }
 

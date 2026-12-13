@@ -1,9 +1,10 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { api } from "../../lib/api";
-import { formatMoney, formatMoneyShort, formatShortDate } from "../../lib/format";
+import { formatMoney, formatMoneyShort, istToday } from "../../lib/format";
 import { Gain, Loading, Modal, Sparkline, formatIsoDay, rupeesText, toMinor, useAction, useLoad } from "./kit";
-import { MetalHolding, MetalPurchase, MetalPurity, MetalSignal, MetalsView, signedPercent } from "./types";
+import { MetalHolding, MetalPurity, MetalSignal, MetalsView, signedPercent } from "./types";
 
 const PURITY_LABEL: Record<MetalPurity, string> = { "24K": "24K gold", "22K": "22K gold", "18K": "18K gold", SILVER: "Silver" };
 const KIND_LABEL: Record<MetalHolding["kind"], string> = { DIGITAL: "Digital", JEWELLERY: "Jewellery", OTHER: "Coins, bars, other" };
@@ -15,7 +16,7 @@ export function GoldSection() {
   const rates = useLoad<MetalsView>("/metals");
   const holdings = useLoad<MetalHolding[]>("/metals/holdings");
   const [editing, setEditing] = useState<MetalHolding | "new" | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const navigate = useNavigate();
   const { busy, run } = useAction();
 
   if (!rates.data || !holdings.data) {
@@ -84,15 +85,15 @@ export function GoldSection() {
             </div>
             {list.length === 0 ? (
               <p className="inv-empty">
-                Nothing yet. Add what you hold — digital gold, jewellery, coins — and payments marked as buying it add grams at
-                that day's rate.
+                Nothing yet. Add what you hold — digital gold, jewellery, coins — and any monthly SIP into it. Payments marked as
+                buying it add grams at that day's rate.
               </p>
             ) : (
               <div className="inv-rows">
                 {list.map((h) => (
                   <div key={h.id}>
                     <div className={`inv-row is-static${h.isActive ? "" : " is-faint"}`}>
-                      <button className="inv-row-main inv-plain" onClick={() => setOpen(open === h.id ? null : h.id)}>
+                      <button className="inv-row-main inv-plain" onClick={() => navigate(`/investments/gold/${h.id}`)}>
                         <span className="inv-row-title">
                           {h.name}
                           {!h.isActive && <span className="badge badge-neutral inv-inline">Closed</span>}
@@ -101,6 +102,7 @@ export function GoldSection() {
                           {PURITY_LABEL[h.purity]} · {KIND_LABEL[h.kind]} · {grams(h.grams)}
                           {h.purchases > 0 && ` · ${h.purchases} purchases`}
                           {h.boughtThisMonthGrams > 0 && ` · ${grams(h.boughtThisMonthGrams)} this month`}
+                          {h.monthlySipMinor ? ` · SIP ${formatMoneyShort(h.monthlySipMinor)} a month` : h.sipPaused ? " · SIP paused" : ""}
                         </span>
                       </button>
                       <span className="inv-row-end">
@@ -113,7 +115,6 @@ export function GoldSection() {
                         <Icon name="ic-pencil" />
                       </button>
                     </div>
-                    {open === h.id && <Purchases holdingId={h.id} />}
                   </div>
                 ))}
               </div>
@@ -130,6 +131,10 @@ export function GoldSection() {
               A purchase adds grams at that day's IBJA rate for its purity, with 3% GST — ₹500 of digital gold on a day 24K is
               ₹14,089 a gram comes to 0.0345 g. A jeweller's making charges mean fewer grams, so type them for a piece.
               Everything is valued at today's rate before GST: about what it would sell for.
+            </p>
+            <p className="field-hint">
+              A SIP buys grams the same way each month, and a real payment for it takes the instalment's place. Open a holding
+              to change its SIP, skip a month or pause it.
             </p>
             <p className="field-hint">Mark a payment from its editor: Investment, then Gold.</p>
           </div>
@@ -182,28 +187,6 @@ function Rate({
   );
 }
 
-function Purchases({ holdingId }: { holdingId: string }) {
-  const { data, failed, reload } = useLoad<MetalPurchase[]>(`/metals/holdings/${holdingId}/purchases`);
-  if (!data) return <Loading failed={failed} onRetry={reload} />;
-  if (data.length === 0) return <p className="inv-empty inv-nested">No purchases since it was added.</p>;
-  return (
-    <div className="inv-nested">
-      {data.map((p) => (
-        <div key={p.transactionId} className="inv-row is-static">
-          <span className="inv-row-main">
-            <span className="inv-row-title">{p.merchant ?? "Purchase"}</span>
-            <span className="inv-row-sub">
-              {formatShortDate(p.occurredAt)} · {grams(p.grams)}
-              {p.gramsTyped ? " (typed)" : p.rateMinor ? ` at ${formatMoney(p.rateMinor)}/g with GST` : ""}
-            </span>
-          </span>
-          <span className="num inv-row-value">{formatMoney(p.amountMinor)}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function HoldingModal({ holding, onClose, onSaved }: { holding: MetalHolding | null; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(holding?.name ?? "");
   const [purity, setPurity] = useState<MetalPurity>(holding?.purity ?? "24K");
@@ -212,13 +195,25 @@ function HoldingModal({ holding, onClose, onSaved }: { holding: MetalHolding | n
   const [invested, setInvested] = useState(rupeesText(holding?.investedMinor ?? null));
   const [payee, setPayee] = useState(holding?.payee ?? "");
   const [active, setActive] = useState(holding?.isActive ?? true);
-  const { busy, error, run } = useAction();
+  const [runsSip, setRunsSip] = useState(false);
+  const [sipAmount, setSipAmount] = useState("");
+  const [sipDay, setSipDay] = useState("");
+  const [sipStart, setSipStart] = useState(istToday());
+  const { busy, error, setError, run } = useAction();
 
   async function save() {
     const gramsValue = Number.parseFloat(gramsText || "0");
+    let sip: { amountMinor: number; dayOfMonth: number; startOn: string } | undefined;
+    if (!holding && runsSip) {
+      const amountMinor = toMinor(sipAmount);
+      const dayOfMonth = Number.parseInt(sipDay, 10);
+      if (!amountMinor || amountMinor < 100) return setError("Enter the SIP amount.");
+      if (!(dayOfMonth >= 1 && dayOfMonth <= 31)) return setError("The SIP day is a date of the month, 1 to 31.");
+      sip = { amountMinor, dayOfMonth, startOn: sipStart };
+    }
     const body = holding
       ? { name: name.trim(), kind, openingGrams: gramsValue, payee: payee.trim() || null, isActive: active }
-      : { name: name.trim(), purity, kind, grams: gramsValue, investedMinor: toMinor(invested), payee: payee.trim() || null };
+      : { name: name.trim(), purity, kind, grams: gramsValue, investedMinor: toMinor(invested), payee: payee.trim() || null, ...(sip ? { sip } : {}) };
     const done = await run(() => (holding ? api.patch(`/metals/holdings/${holding.id}`, body) : api.post("/metals/holdings", body)));
     if (done !== null) onSaved();
   }
@@ -301,6 +296,32 @@ function HoldingModal({ holding, onClose, onSaved }: { holding: MetalHolding | n
             <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
             <span>Still held</span>
           </label>
+        )}
+        {!holding && (
+          <label className="field field-wide inv-check">
+            <input type="checkbox" checked={runsSip} onChange={(e) => setRunsSip(e.target.checked)} />
+            <span>I run a SIP into it — an amount each month on the same day</span>
+          </label>
+        )}
+        {!holding && runsSip && (
+          <>
+            <label className="field">
+              <span>SIP amount (₹)</span>
+              <input value={sipAmount} onChange={(e) => setSipAmount(e.target.value)} inputMode="decimal" placeholder="1000" />
+            </label>
+            <label className="field">
+              <span>Day of the month</span>
+              <input value={sipDay} onChange={(e) => setSipDay(e.target.value)} inputMode="numeric" placeholder="5" />
+            </label>
+            <label className="field">
+              <span>Started on</span>
+              <input type="date" value={sipStart} onChange={(e) => setSipStart(e.target.value)} />
+            </label>
+            <p className="field-hint field-wide">
+              Each instalment buys grams at that day's IBJA rate with 3% GST. With grams held today above, the instalments up
+              to today are taken as inside them; with 0, every instalment since it started counts.
+            </p>
+          </>
         )}
       </div>
     </Modal>

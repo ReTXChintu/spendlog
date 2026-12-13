@@ -5,8 +5,11 @@
 
 /* ------------------------------------------------------------ settings shell */
 .settings-layout{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
-.settings-nav{flex:1 1 240px;max-width:300px;padding:12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:24px}
-.settings-nav-profile{display:flex;align-items:center;gap:12px;padding:8px 8px 16px;margin-bottom:8px;border-bottom:1px solid var(--ln)}
+.settings-nav{flex:1 1 240px;max-width:300px;padding:12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:calc(var(--topbar-h) + 24px)}
+.settings-nav-profile{display:flex;align-items:center;gap:12px;padding:8px 8px 16px;margin-bottom:8px;border-bottom:1px solid var(--ln);
+  text-decoration:none;color:var(--tx);border-radius:var(--r-md) var(--r-md) 0 0}
+.settings-nav-profile:hover{background:var(--sf2);color:var(--tx)}
+.profile-family-title{margin:32px 0 16px}
 .settings-nav-who{display:flex;flex-direction:column;min-width:0}
 .settings-nav-name{font-size:15px;line-height:20px;font-weight:600;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .settings-nav-email{font-size:12px;line-height:16px;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

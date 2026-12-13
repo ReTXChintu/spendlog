@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { ReactNode, useCallback, useEffect, useState } from "react";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { AccountModal } from "../components/AccountModal";
 import { AccountPanel } from "../components/AccountPanel";
 import { BudgetEditor } from "../components/budget/BudgetEditor";
@@ -7,7 +7,6 @@ import { CommitmentModal } from "../components/CommitmentModal";
 import { FamilyTab } from "../components/FamilyTab";
 import { Icon } from "../components/Icon";
 import { LedgerStartCard } from "../components/LedgerStartCard";
-import { LoanModal } from "../components/LoanModal";
 import { StatementShelf } from "../components/StatementShelf";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -23,7 +22,6 @@ import {
   Category,
   EmailConnectionStatus,
   FixedCommitment,
-  Loan,
   MerchantPreset,
   MonthlyBudgetStatus,
   NETWORK_LABELS,
@@ -41,65 +39,52 @@ function networkLabel(raw: string | null): string | null {
 
 const TABS = [
   { id: "connections", label: "Connections", icon: "ic-mail" },
-  { id: "accounts", label: "Accounts and cards", icon: "ic-wallet" },
-  { id: "budget", label: "Budget", icon: "ic-calendar" },
-  { id: "presets", label: "Presets", icon: "ic-bolt" },
-  { id: "family", label: "Family", icon: "ic-people" },
   { id: "ai", label: "AI assistant", icon: "ic-spark" },
-  { id: "you", label: "You", icon: "ic-lock" },
-  { id: "about", label: "About", icon: "ic-info" },
+  { id: "appearance", label: "Appearance", icon: "ic-sliders" },
+  { id: "presets", label: "Presets", icon: "ic-bolt" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
 
 /**
- * Settings, in tabs, each of which answers one question completely.
+ * Where an old Settings tab lives now. Accounts, Budget, Profile (with
+ * Family) and About are places of their own in the menu, as on the phone,
+ * so a link or bookmark from before lands on the page that took it over.
+ */
+const MOVED: Record<string, string> = {
+  accounts: "/accounts",
+  budget: "/budget",
+  family: "/profile",
+  you: "/profile",
+  about: "/about",
+};
+
+/**
+ * Settings, and only settings: where payments are read from, the AI key,
+ * how this browser looks, and shortcuts for typing payments in. The
+ * phone app's Settings holds the same. Everything about your money -
+ * accounts, the budget, loans - has its own place in the menu.
  *
- * It was five, and every one of them touched everything. Statements — the
- * paperwork of a particular card — sat under Connections because that is
- * where they are fetched from. "You" held a salary, a set of monthly
- * commitments, an email address and a logout button, which is a budget and
- * an identity in one drawer. The Android app was offered under Connections
- * and again under About.
- *
- * Now: where data comes from, what it lands in and the statements that
- * prove it, what is already spoken for each month, shortcuts for typing
- * things by hand, who you are, and what this app is. Nothing appears
- * twice, and nothing needs a second tab to finish.
- *
- * The tab lives in the query string so a link can point straight at one —
- * the dashboard sends you here to set a card's network.
+ * The tab lives in the query string so a link can point straight at one.
  */
 export function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const requested = searchParams.get("tab");
-  const tab: TabId = TABS.some((candidate) => candidate.id === requested)
-    ? (requested as TabId)
-    : "connections";
 
-  function selectTab(next: TabId) {
-    // Replace rather than push: six tabs would otherwise fill the back
-    // button with places nobody meant to travel through.
-    setSearchParams(next === "connections" ? {} : { tab: next }, { replace: true });
+  const moved = requested ? MOVED[requested] : undefined;
+  if (moved) {
+    const rest = new URLSearchParams(searchParams);
+    rest.delete("tab");
+    const query = rest.toString();
+    return <Navigate to={`${moved}${query ? `?${query}` : ""}`} replace />;
   }
 
-  // Accounts, Budget and Family have places of their own in the sidebar, so
-  // they read as pages of their own: their own title, no settings list
-  // beside them. The rest share the settings list on the left.
-  const standalone = STANDALONE[tab as keyof typeof STANDALONE];
+  const tab: TabId = TABS.some((candidate) => candidate.id === requested) ? (requested as TabId) : "connections";
 
-  if (standalone) {
-    return (
-      <section className="screen settings-screen">
-        <div className="screen-header">
-          <h1 className="screen-title">{standalone.title}</h1>
-          <span className="screen-header-note">{standalone.note}</span>
-        </div>
-        {tab === "accounts" && <AccountsTab />}
-        {tab === "budget" && <BudgetTab />}
-        {tab === "family" && <FamilyTab />}
-      </section>
-    );
+  function selectTab(next: TabId) {
+    // Replace rather than push: the tabs would otherwise fill the back
+    // button with places nobody meant to travel through.
+    setSearchParams(next === "connections" ? {} : { tab: next }, { replace: true });
   }
 
   const current = TABS.find((candidate) => candidate.id === tab)!;
@@ -121,45 +106,83 @@ export function SettingsPage() {
           {tab === "connections" && <ConnectionsTab />}
           {tab === "presets" && <PresetsTab />}
           {tab === "ai" && <AiTab />}
-          {tab === "you" && <YouTab />}
-          {tab === "about" && <AboutTab />}
+          {tab === "appearance" && <AppearanceTab />}
         </div>
       </div>
     </section>
   );
 }
 
-const STANDALONE = {
-  accounts: { title: "Accounts & cards", note: "Every account, its passbook and its statements" },
-  budget: { title: "Budget", note: "Pay day, the monthly budget, fixed costs and loans" },
-  family: { title: "Family", note: "Kids' logins for the phone app" },
-} as const;
+/** A page of its own in the menu: its title and one line under it. */
+function MenuPage({ title, note, children }: { title: string; note: string; children: ReactNode }) {
+  return (
+    <section className="screen settings-screen">
+      <div className="screen-header">
+        <h1 className="screen-title">{title}</h1>
+        <span className="screen-header-note">{note}</span>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Accounts & cards: every account, its passbook and its statements. */
+export function AccountsPage() {
+  return (
+    <MenuPage title="Accounts & cards" note="Every account, its passbook and its statements">
+      <AccountsTab />
+    </MenuPage>
+  );
+}
+
+/** Budget: pay day, the monthly budget and what is fixed each month. */
+export function BudgetPage() {
+  return (
+    <MenuPage title="Budget" note="Pay day, the monthly budget and fixed costs">
+      <BudgetTab />
+    </MenuPage>
+  );
+}
+
+/** Profile: who you're signed in as, and the kids' logins. */
+export function ProfilePage() {
+  return (
+    <MenuPage title="Profile" note="Your account and your family">
+      <YouTab />
+      <h2 className="section-title profile-family-title">Family</h2>
+      <FamilyTab />
+    </MenuPage>
+  );
+}
+
+/** About: what this app is, and what it can and can't know. */
+export function AboutPage() {
+  return (
+    <MenuPage title="About" note={`SpendLog ${__APP_VERSION__}`}>
+      <AboutTab />
+    </MenuPage>
+  );
+}
 
 /** The one line under each section's heading. */
 const SECTION_SUB: Record<TabId, string> = {
   connections: "Where SpendLog reads your payments from.",
-  accounts: "",
-  budget: "",
   presets: "Shortcuts for the payments you type in by hand.",
-  family: "",
   ai: "Ask AI and daily insights use your own Gemini key.",
-  you: "Who you're signed in as, and how this browser looks.",
-  about: "What this app is, and what it can and can't know.",
+  appearance: "How SpendLog looks in this browser.",
 };
 
 /** The second line of each entry in the settings list. */
-const NAV_SUB: Partial<Record<TabId, string>> = {
-  you: "Account and appearance",
+const NAV_SUB: Record<TabId, string> = {
   connections: "Gmail and the phone app",
-  presets: "Merchant shortcuts",
   ai: "Gemini key and model",
-  about: `SpendLog ${__APP_VERSION__}`,
+  appearance: "Light, dark or the system's",
+  presets: "Merchant shortcuts",
 };
 
-/** The settings list: who you are on top, then each section, then Sign out. */
+/** The settings list: who you are on top (to your profile), then each section. */
 function SettingsNav({ tab, onSelect }: { tab: TabId; onSelect: (next: TabId) => void }) {
-  const { user, logout } = useAuth();
-  const order: TabId[] = ["you", "connections", "presets", "ai", "about"];
+  const { user } = useAuth();
   const name = user?.name?.trim() || user?.email?.split("@")[0] || "You";
   const initials = name
     .split(/[\s._-]+/)
@@ -171,7 +194,7 @@ function SettingsNav({ tab, onSelect }: { tab: TabId; onSelect: (next: TabId) =>
 
   return (
     <nav className="card settings-nav" aria-label="Settings">
-      <div className="settings-nav-profile">
+      <Link to="/profile" className="settings-nav-profile">
         <span className="avatar lg" aria-hidden="true">
           {initials || "?"}
         </span>
@@ -179,29 +202,22 @@ function SettingsNav({ tab, onSelect }: { tab: TabId; onSelect: (next: TabId) =>
           <span className="settings-nav-name">{name}</span>
           <span className="settings-nav-email">{user?.email ?? ""}</span>
         </div>
-      </div>
+      </Link>
 
       <div className="settings-nav-list" role="tablist" aria-orientation="vertical">
-        {order.map((id) => {
-          const entry = TABS.find((candidate) => candidate.id === id)!;
-          return (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={tab === id}
-              className={`settings-nav-item${tab === id ? " on" : ""}`}
-              onClick={() => onSelect(id)}
-            >
-              <span className="settings-nav-title">{entry.label}</span>
-              <span className="settings-nav-sub">{NAV_SUB[id]}</span>
-            </button>
-          );
-        })}
+        {TABS.map((entry) => (
+          <button
+            key={entry.id}
+            role="tab"
+            aria-selected={tab === entry.id}
+            className={`settings-nav-item${tab === entry.id ? " on" : ""}`}
+            onClick={() => onSelect(entry.id)}
+          >
+            <span className="settings-nav-title">{entry.label}</span>
+            <span className="settings-nav-sub">{NAV_SUB[entry.id]}</span>
+          </button>
+        ))}
       </div>
-
-      <button className="btn btn-danger-text btn-block settings-nav-signout" onClick={logout}>
-        Sign out
-      </button>
       <p className="settings-nav-foot">SpendLog {__APP_VERSION__}</p>
     </nav>
   );
@@ -489,7 +505,7 @@ function AccountsTab() {
 
   function select(accountId: string) {
     const next = new URLSearchParams(searchParams);
-    next.set("tab", "accounts");
+    next.delete("tab");
     next.set("account", accountId);
     setSearchParams(next, { replace: true });
   }
@@ -927,15 +943,8 @@ function BudgetTab() {
     null
   );
 
-  const [loans, setLoans] = useState<Loan[]>([]);
-  const [editingLoan, setEditingLoan] = useState<{ loan: Loan | null } | null>(null);
-
   const reloadCommitments = useCallback(() => {
     api.get<FixedCommitment[]>("/budget/commitments").then(setCommitments).catch(() => setCommitments([]));
-  }, []);
-
-  const reloadLoans = useCallback(() => {
-    api.get<Loan[]>("/loans").then(setLoans).catch(() => setLoans([]));
   }, []);
 
   const reloadBudget = useCallback(() => {
@@ -944,7 +953,6 @@ function BudgetTab() {
   }, []);
 
   useEffect(reloadCommitments, [reloadCommitments]);
-  useEffect(reloadLoans, [reloadLoans]);
   useEffect(reloadBudget, [reloadBudget]);
   useEffect(() => {
     api.get<Category[]>("/categories").then(setCategories).catch(() => setCategories([]));
@@ -1087,61 +1095,6 @@ function BudgetTab() {
         </p>
       </div>
 
-      <div className="card set-card">
-        <div className="set-card-head">
-          <div className="set-card-icon">
-            <Icon name="ic-wallet" />
-          </div>
-          <div>
-            <h4>Loans</h4>
-            <p className="set-card-sub">
-              {loans.filter((loan) => loan.status === "ACTIVE").length === 0
-                ? "None yet"
-                : `${formatMoneyShort(
-                    loans
-                      .filter((loan) => loan.status === "ACTIVE")
-                      .reduce((sum, loan) => sum + loan.monthlyAmountMinor, 0)
-                  )} a month`}
-            </p>
-          </div>
-        </div>
-
-        <p className="desc">
-          A bank's personal loan, an employer advance, money from a relative — anything with a fixed
-          term and a monthly repayment. Mark a payment against one from the transaction it shows up
-          as, or from here if it never produced a message to match.
-        </p>
-
-        {loans.length > 0 && (
-          <div className="item-list">
-            {loans.map((loan) => (
-              <button className="item-row" key={loan.id} onClick={() => setEditingLoan({ loan })}>
-                <span className="icon-tile sm tile-neutral">
-                  <Icon name="ic-wallet" />
-                </span>
-                <span className="item-row-main">
-                  <span className="item-row-name">{loan.label}</span>
-                  <span className="item-row-sub">
-                    {loan.status !== "ACTIVE"
-                      ? loan.status === "CLOSED"
-                        ? "Closed"
-                        : "Cancelled"
-                      : `${formatMoneyShort(loan.monthlyAmountMinor)} a month · ${loan.paidCount} of ${loan.months} paid · ${formatMoneyShort(loan.remainingMinor)} left`}
-                  </span>
-                </span>
-                <span className="item-row-action">Edit</span>
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div className="set-card-actions" style={{ marginTop: 12 }}>
-          <button className="btn btn-sm" onClick={() => setEditingLoan({ loan: null })}>
-            <Icon name="ic-plus" /> Add a loan
-          </button>
-        </div>
-      </div>
-
       {editingCommitment && (
         <CommitmentModal
           commitment={editingCommitment.commitment}
@@ -1151,17 +1104,6 @@ function BudgetTab() {
             reloadCommitments();
           }}
           onClose={() => setEditingCommitment(null)}
-        />
-      )}
-
-      {editingLoan && (
-        <LoanModal
-          loan={editingLoan.loan}
-          onSaved={() => {
-            setEditingLoan(null);
-            reloadLoans();
-          }}
-          onClose={() => setEditingLoan(null)}
         />
       )}
 
@@ -1466,16 +1408,23 @@ function YouTab() {
           </div>
         </div>
         <p className="desc">
-          Signed in with your account — the same one as Trippin and InFrame. Signing out doesn't remove any
+          Signed in with your account — the same one as Trippin and InFrame. Logging out doesn't remove any
           imported transactions — they are on the server, not in this browser.
         </p>
         <div className="set-card-actions">
           <button className="btn btn-sm btn-ghost btn-danger-text" onClick={logout}>
-            Sign out
+            Log out
           </button>
         </div>
       </div>
+    </div>
+  );
+}
 
+/** How this browser looks. */
+function AppearanceTab() {
+  return (
+    <div className="settings-grid">
       <div className="card set-card">
         <div className="set-card-head">
           <div className="set-card-icon tile-neutral">

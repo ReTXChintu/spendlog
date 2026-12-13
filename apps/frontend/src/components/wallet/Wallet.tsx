@@ -51,7 +51,7 @@ export function Wallet({
           {banks.length === 1 ? "account" : "accounts"}
         </span>
         <span className="spacer" />
-        <Link className="btn-link" to="/settings?tab=accounts">
+        <Link className="btn-link" to="/accounts">
           All accounts
         </Link>
       </div>
@@ -118,7 +118,7 @@ export function Wallet({
           </div>
         ))}
         {/* Always there, and the only tile when there is nothing yet. */}
-        <Link className="btile-add" to="/settings?tab=accounts" role="listitem">
+        <Link className="btile-add" to="/accounts" role="listitem">
           <Icon name="ic-plus" /> Add an account or card
         </Link>
       </div>

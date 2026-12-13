@@ -2,7 +2,7 @@
    §7.7), floating over the list on a narrow screen. Header and footer stay
    put; the body scrolls. Tokens only, so both themes work. */
 
-.txn-editor-pane{flex:4 1 380px;min-width:360px;max-width:520px;position:sticky;top:16px;align-self:flex-start;
+.txn-editor-pane{flex:4 1 380px;min-width:360px;max-width:520px;position:sticky;top:calc(var(--topbar-h) + 16px);align-self:flex-start;
   display:flex;flex-direction:column;gap:8px}
 .txn-editor{display:flex;flex-direction:column;max-height:calc(100vh - 64px);overflow:hidden;background:var(--sf);
   border:1px solid var(--ln);border-radius:var(--r-xl)}

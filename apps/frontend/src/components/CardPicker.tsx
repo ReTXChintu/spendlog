@@ -18,7 +18,7 @@ export function CardPicker({ picks }: { picks: CardPicks }) {
     return (
       <div className="pick-empty">
         No card has a statement day set, so there is nothing to work out yet.{" "}
-        <Link to="/settings?tab=accounts">Add one on the card</Link> and this fills in.
+        <Link to="/accounts">Add one on the card</Link> and this fills in.
       </div>
     );
   }
@@ -45,7 +45,7 @@ export function CardPicker({ picks }: { picks: CardPicks }) {
           {picks.unknownNetwork.length === 1
             ? `${picks.unknownNetwork[0].name} has no network set, so it is missing from the list above.`
             : `${picks.unknownNetwork.length} cards have no network set, so they are missing above.`}{" "}
-          <Link to="/settings?tab=accounts">Set it</Link>.
+          <Link to="/accounts">Set it</Link>.
         </p>
       )}
     </div>

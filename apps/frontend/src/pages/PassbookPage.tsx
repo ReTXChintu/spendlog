@@ -124,7 +124,7 @@ export function PassbookPage() {
   };
 
   const back = (
-    <Link to="/settings?tab=accounts" className="btn-link">
+    <Link to="/accounts" className="btn-link">
       <Icon name="ic-chevron-left" /> Accounts
     </Link>
   );

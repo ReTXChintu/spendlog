@@ -950,7 +950,7 @@ export function EditTransactionModal({
         // is smaller than the figure in the profile.
         return (
           <p className="field-hint">
-            Starts the spending period here, and uses this amount rather than the one in Settings.
+            Starts the spending period here, and uses this amount rather than the one in Budget.
           </p>
         );
       case "refund":

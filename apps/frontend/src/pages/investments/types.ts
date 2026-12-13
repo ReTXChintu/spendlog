@@ -241,6 +241,50 @@ export interface MetalHolding {
   gainMinor: number | null;
   purchases: number;
   boughtThisMonthGrams: number;
+  /// The day the opening grams are as of.
+  openingOn?: string;
+  openingInvestedMinor?: number | null;
+  /// A monthly SIP, in the same shape as a fund's.
+  sip?: FundSip | null;
+  commitmentId?: string | null;
+  monthlySipMinor?: number;
+  sipRunning?: boolean;
+  sipPaused?: boolean;
+}
+
+/** One line of a gold or silver holding's history. */
+export interface MetalEntry {
+  kind: "OPENING" | "PURCHASE" | "SIP_SCHEDULED";
+  on: string;
+  amountMinor: number;
+  grams: number;
+  /// Per gram with GST, in paise.
+  rateMinor: number | null;
+  gramsTyped: boolean;
+  counted: boolean;
+  /// No rate kept for its day.
+  pending: boolean;
+  note: string | null;
+  transactionId: string | null;
+  via: "link" | "commitment" | null;
+  merchant: string | null;
+  month: string | null;
+  plannedMinor: number | null;
+  inSkippedMonth: boolean;
+}
+
+/**
+ * A holding with its history (newest first) and its SIP month by month -
+ * grams in `units`, the rate per gram in rupees in `nav`.
+ */
+export interface MetalDetail extends MetalHolding {
+  entries: MetalEntry[];
+  sipPlan: FundPlanMonth[];
+}
+
+/** A SIP fixed cost from Budget that could be a holding's. */
+export interface MetalCommitment extends CommitmentSuggestion {
+  connectedHoldingId: string | null;
 }
 
 export interface MetalPurchase {

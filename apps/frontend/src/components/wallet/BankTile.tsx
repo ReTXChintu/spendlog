@@ -55,7 +55,7 @@ export function BankTile({ bank }: { bank: BankFace }) {
 
       <div className="btile-balance-row">
         {bank.balanceMinor === null ? (
-          <Link className="btile-set" to={`/settings?tab=accounts&account=${bank.accountId}`}>
+          <Link className="btile-set" to={`/accounts?account=${bank.accountId}`}>
             Set balance <Icon name="ic-chevron-right" />
           </Link>
         ) : bank.isSavings ? (

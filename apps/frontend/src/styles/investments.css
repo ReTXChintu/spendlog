@@ -117,7 +117,7 @@
 /* Merchants: the list beside the one picked. */
 .inv-two-even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 @media (max-width:1023px){.inv-two-even{grid-template-columns:minmax(0,1fr)}}
-.inv-side-sticky{position:sticky;top:16px;min-width:0}
+.inv-side-sticky{position:sticky;top:calc(var(--topbar-h) + 16px);min-width:0}
 .inv-row.is-on{background:var(--ac-soft)}
 .inv-search{display:flex;align-items:center;gap:8px;margin:0 20px 8px;padding:0 12px;border:1px solid var(--ln2);border-radius:var(--r-lg);background:var(--sf)}
 .inv-search svg{width:16px;height:16px;color:var(--tx3)}

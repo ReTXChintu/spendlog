@@ -49,7 +49,7 @@ const cardName = (plan: EmiPlan) =>
  * already running when SpendLog started. Each instalment is matched to the
  * card debit that paid it, or marked paid by hand.
  */
-export function EmiPage() {
+export function EmiPage({ embedded = false }: { embedded?: boolean }) {
   const { data, failed, reload } = useLoad<EmiPlan[]>("/emi");
   const accounts = useLoad<Account[]>("/accounts");
   const [open, setOpen] = useState<string | null>(null);
@@ -61,16 +61,26 @@ export function EmiPage() {
   const monthly = active.reduce((sum, p) => sum + (p.nextDue?.amountMinor ?? 0), 0);
   const remaining = active.reduce((sum, p) => sum + p.remainingMinor, 0);
 
+  const addButton = (
+    <button className={`btn ${embedded ? "btn-sm" : "btn-primary"}`} onClick={() => setAdding(true)}>
+      <Icon name="ic-plus" /> Add one already running
+    </button>
+  );
+  // Inside Loans & EMIs: a section with its own heading, not a page.
+  const Wrapper = embedded ? "div" : "section";
   return (
-    <section className="screen inv-screen">
-      <div className="screen-header">
-        <h1 className="screen-title">Card EMIs</h1>
-        <div className="screen-actions">
-          <button className="btn btn-primary" onClick={() => setAdding(true)}>
-            <Icon name="ic-plus" /> Add one already running
-          </button>
+    <Wrapper className={embedded ? "stack emi-embedded" : "screen inv-screen"}>
+      {embedded ? (
+        <div className="emi-section-head">
+          <h2 className="section-title">Card EMIs</h2>
+          {addButton}
         </div>
-      </div>
+      ) : (
+        <div className="screen-header">
+          <h1 className="screen-title">Card EMIs</h1>
+          <div className="screen-actions">{addButton}</div>
+        </div>
+      )}
 
       {!data ? (
         <Loading failed={failed} onRetry={reload} />
@@ -210,7 +220,7 @@ export function EmiPage() {
           }}
         />
       )}
-    </section>
+    </Wrapper>
   );
 }
 

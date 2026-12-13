@@ -190,7 +190,7 @@ function Front({
   const soon = owing && (card.daysToDue ?? 99) <= 3;
   const owed = card.lastStatement?.owedMinor ?? card.lastStatement?.amountMinor ?? null;
   const tabIndex = flipped ? -1 : undefined;
-  const settings = `/settings?tab=accounts&account=${card.accountId}`;
+  const settings = `/accounts?account=${card.accountId}`;
 
   return (
     <>
@@ -389,7 +389,7 @@ function PinPrompt({
     }
   }
 
-  const settings = `/settings?tab=accounts&account=${card.accountId}`;
+  const settings = `/accounts?account=${card.accountId}`;
 
   return (
     <div
