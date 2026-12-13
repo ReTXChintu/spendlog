@@ -37,6 +37,8 @@ interface ByDayResponse {
 /// ledger grows every day, and loading all of it to show the top was going
 /// to get slower for ever.
 const DAYS_PER_PAGE = 7;
+/** The most days the server hands back in one request. */
+const MAX_DAYS_PER_REQUEST = 120;
 
 /**
  * The ledger. Browsing by day and searching used to be two pages showing
@@ -49,6 +51,10 @@ export function TransactionsPage() {
   // to go and find.
   const [searchParams] = useSearchParams();
   const [days, setDays] = useState<DayGroup[] | null>(null);
+  // How many days are on screen, read by a refresh without making `load`
+  // change (and so re-run) every time a page arrives.
+  const loadedDays = useRef(0);
+  loadedDays.current = days?.length ?? 0;
   const [hasMore, setHasMore] = useState(false);
   const [nextBefore, setNextBefore] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -180,15 +186,28 @@ export function TransactionsPage() {
    * editing a payment from the 1st would land you back at the 15th's rows
    * every time. Changing a filter still blanks it, because there the view
    * really is starting over.
+   *
+   * Refreshing in place also fetches as many days as were already loaded,
+   * not just the first week. Otherwise a list scrolled back three weeks
+   * shrinks to one when an edit is saved, and the page jumps to the top.
    */
   const load = useCallback(async (options?: { keepVisible?: boolean }) => {
     if (!ready) return;
+    const wanted = options?.keepVisible ? Math.max(loadedDays.current, DAYS_PER_PAGE) : DAYS_PER_PAGE;
     if (!options?.keepVisible) setDays(null);
-    const params = new URLSearchParams(filterQuery);
-    params.set("days", String(DAYS_PER_PAGE));
     try {
-      const result = await api.get<ByDayResponse>(`/transactions/by-day?${params}`);
-      setDays(result.days);
+      const fetched: DayGroup[] = [];
+      let result: ByDayResponse;
+      let before: string | null = null;
+      do {
+        const params = new URLSearchParams(filterQuery);
+        params.set("days", String(Math.min(wanted - fetched.length, MAX_DAYS_PER_REQUEST)));
+        if (before) params.set("before", before);
+        result = await api.get<ByDayResponse>(`/transactions/by-day?${params}`);
+        fetched.push(...result.days);
+        before = result.nextBefore;
+      } while (result.hasMore && before && fetched.length < wanted);
+      setDays(fetched);
       setHasMore(result.hasMore);
       setNextBefore(result.nextBefore);
       setError(false);

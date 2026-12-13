@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show max, min;
 import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
@@ -56,6 +57,9 @@ class TransactionsScreenState extends State<TransactionsScreen> {
   /// A week a page: the list loads the latest days of the month first and
   /// pulls in the week before as you scroll, rather than the whole ledger.
   static const _daysPerPage = 7;
+
+  /// The most days the server hands back in one request.
+  static const _maxDaysPerRequest = 120;
 
   /// How close to the end of the list the next week starts loading, so it
   /// is usually there before you reach it.
@@ -210,11 +214,11 @@ class TransactionsScreenState extends State<TransactionsScreen> {
         _needsExplanation = false;
       });
 
-  String _filterQuery() {
+  String _filterQuery({int days = _daysPerPage}) {
     final month = _month;
     final cycle = _cycle;
     final params = <String, String>{
-      'days': '$_daysPerPage',
+      'days': '$days',
       if (_query.isNotEmpty) 'q': _query,
       if (_categoryId != null) 'categoryId': _categoryId!,
       if (_direction.isNotEmpty) 'type': _direction,
@@ -370,13 +374,6 @@ class TransactionsScreenState extends State<TransactionsScreen> {
     }
   }
 
-  /// Fetches the ledger.
-  ///
-  /// [keepVisible] refreshes in place, leaving the rows on screen until the
-  /// new ones arrive. Blanking the list first collapses it to a spinner, and
-  /// the scroll position goes with it — so editing a payment from the 1st
-  /// would land you back at today's rows every time. Changing a filter still
-  /// blanks it, because there the view really is starting over.
   /// The spent/received rollup for the month on show. Asked for by key, so
   /// stepping back a month moves the totals with the list.
   Future<void> _loadSummary() async {
@@ -412,20 +409,43 @@ class TransactionsScreenState extends State<TransactionsScreen> {
     }
   }
 
+  /// Fetches the ledger.
+  ///
+  /// [keepVisible] refreshes in place, leaving the rows on screen until the
+  /// new ones arrive. Blanking the list first collapses it to a spinner, and
+  /// the scroll position goes with it — so editing a payment from the 1st
+  /// would land you back at today's rows every time. Changing a filter still
+  /// blanks it, because there the view really is starting over.
+  ///
+  /// Refreshing in place also fetches as many days as were already loaded,
+  /// not just the first week. Otherwise a list scrolled back three weeks
+  /// shrinks to one when an edit is saved, and the scroll position, now past
+  /// the end, snaps back to the top.
   Future<void> load({bool keepVisible = false}) async {
     final generation = ++_generation;
+    final wanted = keepVisible ? max(_days?.length ?? 0, _daysPerPage) : _daysPerPage;
     setState(() {
       if (!keepVisible) _days = null;
       _loadingMore = false;
       _loadMoreFailed = false;
     });
     try {
-      final result = await ApiClient.instance.get('/transactions/by-day?${_filterQuery()}') as Map<String, dynamic>;
-      if (!mounted || generation != _generation) return;
+      final days = <DayGroup>[];
+      var hasMore = false;
+      String? nextBefore;
+      do {
+        final query = _filterQuery(days: min(wanted - days.length, _maxDaysPerRequest));
+        final before = nextBefore == null ? '' : '&before=${Uri.encodeQueryComponent(nextBefore)}';
+        final result = await ApiClient.instance.get('/transactions/by-day?$query$before') as Map<String, dynamic>;
+        if (!mounted || generation != _generation) return;
+        days.addAll((result['days'] as List<dynamic>).map((d) => DayGroup.fromJson(d as Map<String, dynamic>)));
+        hasMore = result['hasMore'] as bool? ?? false;
+        nextBefore = result['nextBefore'] as String?;
+      } while (hasMore && nextBefore != null && days.length < wanted);
       setState(() {
-        _days = (result['days'] as List<dynamic>).map((d) => DayGroup.fromJson(d as Map<String, dynamic>)).toList();
-        _hasMore = result['hasMore'] as bool? ?? false;
-        _nextBefore = result['nextBefore'] as String?;
+        _days = days;
+        _hasMore = hasMore;
+        _nextBefore = nextBefore;
         _error = false;
       });
       _checkAfterLayout();
