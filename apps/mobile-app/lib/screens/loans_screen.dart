@@ -69,7 +69,8 @@ class _LoansScreenState extends State<LoansScreen> {
     }
   }
 
-  Future<void> _edit(Loan loan) async {
+  /// Add one ([loan] null), or change, close or delete one.
+  Future<void> _edit(Loan? loan) async {
     if (await LoanDialog.show(context, loan: loan)) {
       _changed = true;
       await _load();
@@ -90,6 +91,15 @@ class _LoansScreenState extends State<LoansScreen> {
       child: Scaffold(
         backgroundColor: c.bg,
         appBar: AppBar(title: const Text('Loans & EMIs')),
+        // The menu's place for loans, so adding one happens here now rather
+        // than in Settings.
+        floatingActionButton: _loading || _failed
+            ? null
+            : FloatingActionButton.extended(
+                onPressed: () => _edit(null),
+                icon: const DsIcon(DsIcons.plus, size: 20),
+                label: const Text('Add a loan'),
+              ),
         body: _loading
             ? const Center(child: DsSpinner())
             : _failed
@@ -125,11 +135,17 @@ class _LoansScreenState extends State<LoansScreen> {
                           ],
                         ],
                         if (_loans.isEmpty)
-                          const DsEmpty(icon: DsIcons.banknote, message: 'No loans yet. Add one from Settings.'),
+                          const DsEmpty(
+                            icon: DsIcons.banknote,
+                            message: 'No loans yet. A personal loan, an employer advance, money from a relative - '
+                                'add one with the button below.',
+                          ),
                         const SizedBox(height: kCardGap),
                         // A card's EMIs sit beside loans: both are a fixed
                         // amount a month for a fixed term.
                         EmiSection(onChanged: () => _changed = true),
+                        // Clear of the Add button, so the last EMI is not under it.
+                        const SizedBox(height: 80),
                       ],
                     ),
                   ),

@@ -418,7 +418,7 @@ class _StatementsScreenState extends State<StatementsScreen> {
               ? const StateBlock(
                   icon: DsIcons.list,
                   title: 'No statements yet',
-                  body: 'Read them from Settings, under Connections. They come from the same mailbox '
+                  body: 'Read them from Accounts & cards in the menu, with the button at the top. They come from the same mailbox '
                       'as the transaction alerts.',
                 )
               : RefreshIndicator(

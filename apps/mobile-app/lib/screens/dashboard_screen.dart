@@ -260,6 +260,14 @@ class DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAliv
     if (changed == true) await load();
   }
 
+  /// Every statement, with the ones that could not be read and why. The
+  /// job that sends people here used to open Settings, where they were
+  /// filed before accounts had a place of their own.
+  Future<void> _openStatements() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StatementsScreen()));
+    await load();
+  }
+
   /// A statement to fetch for a bank that never texts money in: that
   /// account's statements, asking for the month.
   Future<void> _openStatementDue(BalanceTodo todo) async {
@@ -400,7 +408,7 @@ class DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAliv
           _Todos(
             data: data,
             onOpenTransactions: widget.onOpenTransactions,
-            onOpenSettings: widget.onOpenSettings,
+            onOpenStatements: _openStatements,
             onOpenPerks: _openPerks,
             onOpenAccounts: _openAccounts,
             onOpenPassbook: _openPassbook,
@@ -454,7 +462,7 @@ class DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAliv
                       style: TextStyle(fontSize: 13, height: 18 / 13, color: context.c.tx3),
                     ),
                     const SizedBox(height: 12),
-                    CardPicker(picks: data.picks, onOpenAccounts: widget.onOpenSettings),
+                    CardPicker(picks: data.picks, onOpenAccounts: () => _openAccounts()),
                   ],
                 ),
               ),
@@ -588,7 +596,7 @@ typedef _Job = ({
 class _Todos extends StatelessWidget {
   final DashboardData data;
   final VoidCallback? onOpenTransactions;
-  final VoidCallback? onOpenSettings;
+  final VoidCallback onOpenStatements;
   final VoidCallback onOpenPerks;
   final VoidCallback onOpenAccounts;
 
@@ -614,7 +622,7 @@ class _Todos extends StatelessWidget {
   const _Todos({
     required this.data,
     this.onOpenTransactions,
-    this.onOpenSettings,
+    required this.onOpenStatements,
     required this.onOpenPerks,
     required this.onOpenAccounts,
     required this.onOpenPassbook,
@@ -750,8 +758,8 @@ class _Todos extends StatelessWidget {
         tone: DsTone.crit,
         text: '$count ${count == 1 ? 'statement' : 'statements'} could not be read',
         meta: null,
-        verb: 'Open settings',
-        onTap: onOpenSettings,
+        verb: 'Open statements',
+        onTap: onOpenStatements,
       ));
     }
 

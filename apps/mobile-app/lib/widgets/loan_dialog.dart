@@ -13,7 +13,7 @@ import 'ds/ds.dart';
 /// everything here is typed in rather than taken from a debit already on
 /// the ledger.
 ///
-/// Shared by Settings and the dashboard, since the dashboard is where a
+/// Shared by Loans & EMIs and the dashboard, since the dashboard is where a
 /// loan is actually seen. Pops `true` when something was saved, so the
 /// caller knows to reload.
 class LoanDialog extends StatefulWidget {
@@ -212,6 +212,44 @@ class _LoanDialogState extends State<LoanDialog> {
     }
   }
 
+  /// Removes the loan for good. Its payments stay on the ledger, only no
+  /// longer marked against it - said before it happens, since there is no
+  /// undo.
+  Future<void> _delete() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete ${_loan!.label}?'),
+        content: const Text(
+          'The loan and its schedule are removed. The payments towards it stay in your '
+          'transactions, just no longer marked against this loan. To keep its history, close it '
+          'early instead.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep it')),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: context.c.crit),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final navigator = Navigator.of(context);
+    try {
+      await ApiClient.instance.delete('/loans/${_loan!.id}');
+      navigator.pop(true);
+    } catch (error) {
+      if (mounted) _fail(_explain(error));
+    }
+  }
+
   /// The server's own sentence when it wrote one for a person to read - "a
   /// shorter term would lose them" - rather than a generic failure.
   String _explain(Object error) {
@@ -338,6 +376,12 @@ class _LoanDialogState extends State<LoanDialog> {
         ),
       ),
       actions: [
+        if (loan != null)
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: c.crit),
+            onPressed: _saving ? null : _delete,
+            child: const Text('Delete'),
+          ),
         if (loan != null && loan.status == 'ACTIVE')
           TextButton(
             style: TextButton.styleFrom(foregroundColor: c.crit),

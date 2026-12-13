@@ -942,7 +942,7 @@ class _NoKeyCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   'It runs on Google Gemini with a key of your own. Get one free from Google AI Studio, then paste it '
-                  'under Settings → You → AI assistant.',
+                  'under Settings → AI assistant.',
                   style: TextStyle(fontSize: 13, height: 18 / 13, color: c.tx2),
                 ),
                 if (onOpenSettings != null) ...[

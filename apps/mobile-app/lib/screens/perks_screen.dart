@@ -17,14 +17,26 @@ import '../widgets/state_block.dart';
 /// The search is the whole point of the screen, so it holds focus from the
 /// moment it opens — this is the one place in the app you use standing up,
 /// with a queue behind you.
+///
+/// Also a tab of the bottom bar ([embedded]), for the same reason: it has
+/// to be one tap away at a till. As a tab it has no app bar of its own and
+/// does not take focus, since the tabs are all built when the app opens and
+/// the keyboard must not come up over Home.
 class PerksScreen extends StatefulWidget {
-  const PerksScreen({super.key});
+  final bool embedded;
+
+  const PerksScreen({super.key, this.embedded = false});
 
   @override
-  State<PerksScreen> createState() => _PerksScreenState();
+  State<PerksScreen> createState() => PerksScreenState();
 }
 
-class _PerksScreenState extends State<PerksScreen> {
+/// Public so the bottom bar can refresh the list when its tab is opened.
+class PerksScreenState extends State<PerksScreen> {
+  /// Fetches the perks again: a coupon may have been added from a
+  /// screenshot, or one spent, since the tab was last looked at.
+  Future<void> reload() => _load();
+
   final _query = TextEditingController();
   final _amount = TextEditingController();
 
@@ -419,24 +431,47 @@ class _PerksScreenState extends State<PerksScreen> {
     final c = context.c;
     final coupons = _perks.where((perk) => perk.isCoupon).length;
 
+    // Only where the server has a model. Without one this hides rather than
+    // offering a button that fails - reading a picture is an extra way to
+    // add a coupon and never the only one.
+    final readButton = _canRead
+        ? IconButton(
+            tooltip: 'Read coupons from screenshots',
+            onPressed: _sending ? null : _offerToRead,
+            icon: _sending ? const DsSpinner(size: 18) : const DsIcon(DsIcons.upload),
+          )
+        : null;
+    final search = TextField(
+      controller: _query,
+      autofocus: !widget.embedded,
+      textInputAction: TextInputAction.search,
+      onSubmitted: (_) => _ask(),
+      style: TextStyle(color: c.tx, fontSize: 15),
+      decoration: InputDecoration(
+        hintText: 'Where are you?',
+        prefixIcon: Padding(
+          padding: const EdgeInsets.only(left: 14, right: 10),
+          child: DsIcon(DsIcons.search, size: 20, color: c.tx3),
+        ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 52),
+      ),
+    );
+
     return Scaffold(
       backgroundColor: c.bg,
-      appBar: AppBar(
-        title: const Text('Perks'),
-        actions: [
-          // Only where the server has a model. Without one this hides
-          // rather than offering a button that fails - reading a picture
-          // is an extra way to add a coupon and never the only one.
-          if (_canRead)
-            IconButton(
-              tooltip: 'Read coupons from screenshots',
-              onPressed: _sending ? null : _offerToRead,
-              icon: _sending ? const DsSpinner(size: 18) : const DsIcon(DsIcons.upload),
+      // As a tab, the shell's app bar is the one on show; the read button
+      // moves beside the search instead.
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              title: const Text('Perks'),
+              actions: [if (readButton != null) readButton, const SizedBox(width: 4)],
             ),
-          const SizedBox(width: 4),
-        ],
-      ),
       floatingActionButton: FloatingActionButton(
+        // As a tab it shares a route with the other tabs' buttons, and two
+        // buttons with the default hero tag in one route is an error on the
+        // next page transition. A tab's button has nowhere to fly to anyway.
+        heroTag: widget.embedded ? null : 'add-perk',
         tooltip: 'Add a perk',
         onPressed: () => _edit(null),
         child: const DsIcon(DsIcons.plus, size: 24),
@@ -444,21 +479,10 @@ class _PerksScreenState extends State<PerksScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: [
-          TextField(
-            controller: _query,
-            autofocus: true,
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) => _ask(),
-            style: TextStyle(color: c.tx, fontSize: 15),
-            decoration: InputDecoration(
-              hintText: 'Where are you?',
-              prefixIcon: Padding(
-                padding: const EdgeInsets.only(left: 14, right: 10),
-                child: DsIcon(DsIcons.search, size: 20, color: c.tx3),
-              ),
-              prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 52),
-            ),
-          ),
+          if (widget.embedded && readButton != null)
+            Row(children: [Expanded(child: search), const SizedBox(width: 4), readButton])
+          else
+            search,
           const SizedBox(height: 8),
           Row(
             children: [

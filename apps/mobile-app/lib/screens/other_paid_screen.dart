@@ -29,7 +29,7 @@ class _OtherPaidScreenState extends State<OtherPaidScreen> {
   Future<void> _load() async {
     final settings = await OtherPaidCheck.instance.settings();
     if (!settings.hasGroup) {
-      if (mounted) setState(() => _problem = 'Pick a group for the evening check in Settings → Reminders.');
+      if (mounted) setState(() => _problem = 'Pick a group for the evening check in Settings → Notifications.');
       return;
     }
     try {

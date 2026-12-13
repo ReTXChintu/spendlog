@@ -1,14 +1,23 @@
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
+import '../services/api_client.dart';
 import '../services/push_service.dart';
 import '../services/deep_links.dart';
 import '../services/sms_service.dart';
+import '../widgets/app_menu.dart';
 import '../widgets/ds/ds.dart';
+import 'accounts_screen.dart';
 import 'ask_screen.dart';
 import 'dashboard_screen.dart';
 import 'home_screen.dart';
 import 'investments/investments_screen.dart';
+import 'loans_screen.dart';
+import 'people_screen.dart';
+import 'perks_screen.dart';
+import 'savings_goals_screen.dart';
 import 'settings_screen.dart';
+import 'sign_out.dart';
+import 'subscriptions_screen.dart';
 import 'transactions_screen.dart';
 import 'groups_screen.dart';
 
@@ -22,16 +31,20 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
-  // Analytics is a tab inside Home now, beside the Dashboard.
-  static const _titles = ['Home', 'Transactions', 'Invest', 'Groups', 'Settings'];
-  static const _settingsIndex = 4;
+  // What is used every day, on the bar. Everything else with a home of its
+  // own is in the menu - Settings among them, which used to be a tab with
+  // half the app filed under it.
+  static const _titles = ['Home', 'Transactions', 'Invest', 'Groups', 'Perks'];
+  static const _perksIndex = 4;
 
   // The dashboard reloads when you come back to it, since half of what
-  // it shows is a count of jobs the other tabs are where you do.
+  // it shows is a count of jobs the other places are where you do.
   final _dashboard = GlobalKey<DashboardScreenState>();
+  final _perks = GlobalKey<PerksScreenState>();
 
-  // So the Ask screen can send somebody straight to the assistant's card.
-  final _settings = GlobalKey<SettingsScreenState>();
+  /// Who is signed in, for the menu's header; null until loaded.
+  String? _name;
+  String? _email;
 
   @override
   void initState() {
@@ -42,6 +55,20 @@ class _HomeShellState extends State<HomeShell> {
     PushService.instance.registerIfOwner();
     // A group link that arrived before sign-in opens now.
     DeepLinks.instance.flush();
+    _loadMe();
+  }
+
+  Future<void> _loadMe() async {
+    try {
+      final me = await ApiClient.instance.get('/auth/me') as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() {
+        _name = me['name'] as String?;
+        _email = me['email'] as String?;
+      });
+    } catch (_) {
+      // The header says "Your profile" instead.
+    }
   }
 
   /// The plugin only delivers a foreground SMS to a channel registered in
@@ -55,8 +82,8 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  /// The assistant, pushed over the tabs rather than made a sixth one: it
-  /// is something you go to with a question, not somewhere you check.
+  /// The assistant, pushed over the tabs rather than made a tab of its own:
+  /// it is something you go to with a question, not somewhere you check.
   Future<void> _openAsk() async {
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -67,10 +94,44 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  /// Settings, where the mailbox and the phone's messages are connected.
+  void _openSettings() => SettingsScreen.open(context);
+
   /// Settings, at the assistant's card: where a Gemini key is added.
-  void _openAssistantSettings() {
-    setState(() => _index = _settingsIndex);
-    _settings.currentState?.showAssistant();
+  void _openAssistantSettings() => SettingsScreen.open(context, showAssistant: true);
+
+  /// Opens a place from the menu. The menu closes first, and the dashboard
+  /// is refreshed after, since most of these change something it counts.
+  Future<void> _openFromMenu(MenuPlace place) async {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    Future<void> push(Widget screen) => navigator.push(MaterialPageRoute(builder: (_) => screen));
+    switch (place) {
+      case MenuPlace.profile:
+        await SettingsScreen.open(context, page: SettingsPage.profile);
+      case MenuPlace.accounts:
+        await push(const AccountsScreen());
+      case MenuPlace.budget:
+        await SettingsScreen.open(context, page: SettingsPage.budget);
+      case MenuPlace.subscriptions:
+        await SubscriptionsScreen.open(context);
+      case MenuPlace.loans:
+        await LoansScreen.open(context);
+      case MenuPlace.people:
+        await push(const PeopleScreen());
+      case MenuPlace.savingsGoals:
+        await push(const SavingsGoalsScreen());
+      case MenuPlace.settings:
+        await SettingsScreen.open(context);
+      case MenuPlace.about:
+        await SettingsScreen.open(context, page: SettingsPage.about);
+    }
+    _dashboard.currentState?.load();
+  }
+
+  Future<void> _logOutFromMenu() async {
+    Navigator.of(context).pop();
+    await confirmSignOut(context);
   }
 
   @override
@@ -79,19 +140,24 @@ class _HomeShellState extends State<HomeShell> {
       HomeScreen(
         dashboardKey: _dashboard,
         onOpenTransactions: () => setState(() => _index = 1),
-        onOpenSettings: () => setState(() => _index = _settingsIndex),
+        onOpenSettings: _openSettings,
         onOpenAiSettings: _openAssistantSettings,
       ),
-      TransactionsScreen(onOpenSettings: () => setState(() => _index = _settingsIndex)),
+      TransactionsScreen(onOpenSettings: _openSettings),
       // Everything invested: in one total, funds, gold, IPOs, deposits.
       InvestmentsScreen(embedded: true, onOpenAiSettings: _openAssistantSettings),
       const GroupsScreen(),
-      SettingsScreen(key: _settings),
+      // "Which card here?" is asked standing at a till, so it is one tap
+      // from anywhere rather than a card on the dashboard.
+      PerksScreen(key: _perks, embedded: true),
     ];
 
     final c = context.c;
     return Scaffold(
+      drawer: AppMenu(name: _name, email: _email, onOpen: _openFromMenu, onLogOut: _logOutFromMenu),
       appBar: AppBar(
+        // The menu button comes first on its own, as the drawer's leading.
+        titleSpacing: 0,
         title: Row(
           children: [
             const DsLogoMark(size: 28),
@@ -130,13 +196,14 @@ class _HomeShellState extends State<HomeShell> {
           onDestinationSelected: (i) {
             setState(() => _index = i);
             if (i == 0) _dashboard.currentState?.load();
+            if (i == _perksIndex) _perks.currentState?.reload();
           },
           destinations: const [
             NavigationDestination(icon: DsIcon(DsIcons.home), label: 'Home'),
             NavigationDestination(icon: DsIcon(DsIcons.list), label: 'Transactions'),
             NavigationDestination(icon: DsIcon(DsIcons.trendingUp), label: 'Invest'),
             NavigationDestination(icon: DsIcon(DsIcons.users), label: 'Groups'),
-            NavigationDestination(icon: DsIcon(DsIcons.sliders), label: 'Settings'),
+            NavigationDestination(icon: DsIcon(DsIcons.tag), label: 'Perks'),
           ],
         ),
       ),

@@ -193,7 +193,7 @@ class _HoldingDetailScreenState extends State<HoldingDetailScreen> {
                 padding: EdgeInsets.all(16),
                 child: DsEmpty(
                   icon: DsIcons.repeat,
-                  message: 'No SIP commitments to connect. Add one under Settings → Budget → fixed costs, with the kind SIP.',
+                  message: 'No SIP commitments to connect. Add one under Budget in the menu, as a fixed cost of the kind SIP.',
                 ),
               ),
             for (final commitment in commitments)

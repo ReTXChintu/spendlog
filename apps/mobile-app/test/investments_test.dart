@@ -1160,7 +1160,7 @@ void main() {
         await _pump(tester, InvestmentsScreen(initialTab: InvestTab.advice, onOpenAiSettings: () => opened++));
         await tester.pumpAndSettle();
         expect(find.text('Advice needs a Gemini key'), findsOneWidget);
-        expect(find.textContaining('Settings → You → AI assistant'), findsOneWidget);
+        expect(find.textContaining('Settings → AI assistant'), findsOneWidget);
         expect(find.text('Get advice'), findsNothing);
         expect(find.textContaining('This is not investment advice.'), findsOneWidget);
         await tester.tap(find.text('Go to Settings'));

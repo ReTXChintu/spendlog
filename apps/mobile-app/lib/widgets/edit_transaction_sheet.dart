@@ -2755,7 +2755,7 @@ class _EditSheetState extends State<_EditSheet> {
       _Kind.cardBill => _cardBillPanel(),
       _Kind.loan => _loanPanel(),
       _Kind.salary => const _Hint(
-          'Starts the spending period here, and uses this amount rather than the one in Settings.',
+          'Starts the spending period here, and uses this amount rather than the one in Budget.',
           info: true,
         ),
       _Kind.refund => _refundPanel(),

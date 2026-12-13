@@ -209,7 +209,7 @@ class _AskScreenState extends State<AskScreen> {
         icon: DsIcons.lock,
         title: 'Add a Gemini key first',
         body: 'The assistant runs on Google Gemini with a key of your own. Get one free from Google '
-            'AI Studio, then paste it under Settings → You → AI assistant.',
+            'AI Studio, then paste it under Settings → AI assistant.',
         actionLabel: widget.onOpenSettings != null ? 'Go to Settings' : null,
         onAction: _openSettings,
       );

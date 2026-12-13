@@ -3,45 +3,77 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/models.dart';
-import '../models/subscription_models.dart';
 import '../services/api_client.dart';
-import '../services/auth_service.dart';
-import '../services/push_service.dart';
 import '../services/other_paid_check.dart';
 import '../services/reminder_service.dart';
 import '../services/theme_service.dart';
 import '../services/sms_service.dart';
 import '../services/update_service.dart';
 import '../utils/format.dart';
-import '../utils/loan_tab.dart';
 import '../version.dart';
 import '../widgets/commitment_amount.dart';
 import '../widgets/ds/ds.dart';
 import '../widgets/family_section.dart';
-import '../widgets/loan_dialog.dart';
 import '../widgets/person_picker_sheet.dart';
 import 'accounts_screen.dart';
 import 'monthly_budget_screen.dart';
-import 'statements_screen.dart';
-import 'subscriptions_screen.dart';
-import 'login_screen.dart';
 import 'permission_screen.dart';
+import 'sign_out.dart';
 import 'start_fresh_screen.dart';
 
+/// The four places that grew out of what used to be one Settings tab with
+/// everything in it. Each is its own screen, opened from the menu.
+enum SettingsPage {
+  /// Only things that change how the app behaves: where data comes from,
+  /// notifications, the AI assistant, appearance, merchant presets.
+  settings('Settings'),
+
+  /// Pay day, the monthly budget and the fixed costs counted against it.
+  budget('Budget'),
+
+  /// Who is signed in, the kids' logins, starting fresh.
+  profile('Profile'),
+
+  /// The version, and what SpendLog knows and does not.
+  about('About');
+
+  final String title;
+  const SettingsPage(this.title);
+}
+
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  final SettingsPage page;
+
+  /// Opens Settings at the AI assistant, where a Gemini key is added.
+  final bool showAssistant;
+
+  const SettingsScreen({super.key, this.page = SettingsPage.settings, this.showAssistant = false});
+
+  /// Pushes one of the pages over whatever is showing.
+  static Future<void> open(BuildContext context, {SettingsPage page = SettingsPage.settings, bool showAssistant = false}) =>
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => SettingsScreen(page: page, showAssistant: showAssistant)),
+      );
 
   @override
   State<SettingsScreen> createState() => SettingsScreenState();
 }
 
-/// Public so the shell can turn to the assistant's card when the Ask
-/// screen sends somebody here to add a key.
 class SettingsScreenState extends State<SettingsScreen> with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 6, vsync: this);
+  static const _sections = ['Connections', 'Notifications', 'AI assistant', 'Appearance', 'Presets'];
 
   /// The tab the AI assistant card sits on.
-  static const _assistantTab = 4;
+  static const _assistantTab = 2;
+
+  late final TabController _tabs = TabController(
+    length: _sections.length,
+    vsync: this,
+    initialIndex: widget.showAssistant ? _assistantTab : 0,
+  );
+
+  /// Who is signed in, for Profile; null until loaded.
+  String? _name;
+  String? _email;
 
   List<EmailConnectionStatus> _connections = [];
   bool _smsGranted = false;
@@ -67,18 +99,11 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
   List<MerchantPreset> _presets = [];
   List<Category> _categories = [];
   List<FixedCommitment> _commitments = [];
-  List<Loan> _loans = [];
-
-  /// What renews, in one line; null until it has loaded.
-  SubscriptionTotals? _subscriptions;
   int? _salaryMinor;
   int? _salaryDay;
 
   /// This month against its budget; null until loaded, or when it failed.
   MonthlyBudgetStatus? _budget;
-
-  bool _readingStatements = false;
-  String? _statementResult;
 
   String? _ledgerMonth;
   String? _ledgerPrevious;
@@ -103,14 +128,23 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
   @override
   void initState() {
     super.initState();
-    _loadConnections();
-    _loadYou();
-    _loadPresets();
-    _loadLedger();
-    _loadAi();
-    if (Platform.isAndroid) {
-      _refreshSmsStatus();
-      _loadReminders();
+    // Each page asks only for what it shows.
+    switch (widget.page) {
+      case SettingsPage.settings:
+        _loadConnections();
+        _loadPresets();
+        _loadLedger();
+        _loadAi();
+        if (Platform.isAndroid) {
+          _refreshSmsStatus();
+          _loadReminders();
+        }
+      case SettingsPage.budget:
+        _loadBudgetFacts();
+      case SettingsPage.profile:
+        _loadMe();
+      case SettingsPage.about:
+        break;
     }
   }
 
@@ -121,11 +155,17 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
     super.dispose();
   }
 
-  /// Turn to the AI assistant card, freshly loaded - the Ask screen sends
-  /// people here when there is no key yet.
-  void showAssistant() {
-    _tabs.animateTo(_assistantTab);
-    _loadAi();
+  Future<void> _loadMe() async {
+    try {
+      final me = await ApiClient.instance.get('/auth/me') as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() {
+        _name = me['name'] as String?;
+        _email = me['email'] as String?;
+      });
+    } catch (_) {
+      // The card says who in general terms instead.
+    }
   }
 
   Future<void> _loadAi() async {
@@ -349,15 +389,14 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
   }
 
   /// Salary and the fixed monthly costs: facts about you rather than about
-  /// money that moved, which is why they are set here and only shown on the
-  /// dashboard.
-  Future<void> _loadYou() async {
+  /// money that moved, which is why they are set on the Budget page and
+  /// only shown on the dashboard.
+  Future<void> _loadBudgetFacts() async {
     try {
       final results = await Future.wait([
         ApiClient.instance.get('/budget/profile'),
         ApiClient.instance.get('/budget/commitments'),
         ApiClient.instance.get('/categories'),
-        ApiClient.instance.get('/loans'),
       ]);
       if (!mounted) return;
 
@@ -370,9 +409,6 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
             .toList();
         _categories = (results[2] as List<dynamic>)
             .map((c) => Category.fromJson(c as Map<String, dynamic>))
-            .toList();
-        _loans = (results[3] as List<dynamic>)
-            .map((l) => Loan.fromJson(l as Map<String, dynamic>))
             .toList();
       });
     } catch (_) {
@@ -387,18 +423,6 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
     } catch (_) {
       // The card says "Not set" and the editor loads it again itself.
     }
-    await _loadSubscriptions();
-  }
-
-  /// The subscriptions line: on its own, like the budget, so a hiccup
-  /// there costs its card and nothing else.
-  Future<void> _loadSubscriptions() async {
-    try {
-      final json = await ApiClient.instance.get('/subscriptions/summary') as Map<String, dynamic>;
-      if (mounted) setState(() => _subscriptions = SubscriptionTotals.fromJson(json));
-    } catch (_) {
-      // The card keeps its general line.
-    }
   }
 
   Future<void> _editSalary() async {
@@ -406,7 +430,7 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
       context: context,
       builder: (_) => _SalaryDialog(amountMinor: _salaryMinor, day: _salaryDay),
     );
-    if (saved == true) await _loadYou();
+    if (saved == true) await _loadBudgetFacts();
   }
 
   Future<void> _editBudget() async {
@@ -417,7 +441,7 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
       initial: _budget,
       categories: _budget == null || _categories.isEmpty ? null : _categories,
     );
-    if (saved) await _loadYou();
+    if (saved) await _loadBudgetFacts();
   }
 
   Future<void> _editCommitment([FixedCommitment? commitment]) async {
@@ -425,51 +449,12 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
       context: context,
       builder: (_) => _CommitmentDialog(commitment: commitment, categories: _categories),
     );
-    if (saved == true) await _loadYou();
-  }
-
-  Future<void> _editLoan([Loan? loan]) async {
-    if (await LoanDialog.show(context, loan: loan)) await _loadYou();
+    if (saved == true) await _loadBudgetFacts();
   }
 
   Future<void> _removeCommitment(FixedCommitment commitment) async {
     await ApiClient.instance.delete('/budget/commitments/${commitment.id}').catchError((_) => null);
-    await _loadYou();
-  }
-
-  Future<void> _removeLoan(Loan loan) async {
-    await ApiClient.instance.delete('/loans/${loan.id}').catchError((_) => null);
-    await _loadYou();
-  }
-
-  /// Go and read any statement in the mailbox that has not been read yet.
-  Future<void> _readStatements() async {
-    setState(() {
-      _readingStatements = true;
-      _statementResult = null;
-    });
-
-    try {
-      final result = await ApiClient.instance.post('/statements/sync') as Map<String, dynamic>;
-      final scanned = result['scanned'] as int? ?? 0;
-      final read = result['read'] as int? ?? 0;
-      final locked = result['locked'] as int? ?? 0;
-      final unidentified = result['unidentified'] as int? ?? 0;
-      final added = result['added'] as int? ?? 0;
-
-      if (!mounted) return;
-      setState(() => _statementResult = scanned == 0
-          ? 'No statements found in the mailbox.'
-          : 'Read $read of $scanned. $added transactions added'
-              '${locked > 0 ? ', $locked still locked' : ''}'
-              '${unidentified > 0 ? ', $unidentified on an unknown card' : ''}.');
-    } catch (error) {
-      if (!mounted) return;
-      setState(() =>
-          _statementResult = error is ApiException ? error.message : "That didn't work just now.");
-    } finally {
-      if (mounted) setState(() => _readingStatements = false);
-    }
+    await _loadBudgetFacts();
   }
 
   Future<void> _loadReminders() async {
@@ -622,12 +607,6 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
     );
   }
 
-  /// The list of what has been read and what could not be, with the reason
-  /// against each. Without it, a count of failures was all anyone had.
-  Future<void> _openStatements() async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StatementsScreen()));
-  }
-
   Future<void> _loadConnections() async {
     try {
       // Checked with Google, so this never says "Connected" about a mailbox
@@ -672,33 +651,31 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountsScreen()));
   }
 
-  Future<void> _signOut() async {
-    // First, while the session can still tell the server to stop waking
-    // this phone for kids' refreshes.
-    await PushService.instance.unregister();
-    await AuthService.instance.signOut();
-    if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-      (route) => false,
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final body = switch (widget.page) {
+      SettingsPage.settings => _settingsTabs(c),
+      SettingsPage.budget => _tab(_budgetPage()),
+      SettingsPage.profile => _tab(_profilePage()),
+      SettingsPage.about => _tab(_aboutPage()),
+    };
+    return Scaffold(
+      backgroundColor: c.bg,
+      appBar: AppBar(title: Text(widget.page.title)),
+      body: body,
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    // Six tabs, each of which answers one question completely.
-    //
-    // It was five, and every one of them touched everything. Statements —
-    // a card's paperwork — sat under Connections because that is where they
-    // are fetched from. "You" held a salary, a set of monthly commitments
-    // and a sign-out button, which is a budget and an identity in one
-    // drawer.
-    //
-    // The design has no underline tabs; six sections are too many for a
-    // segmented control at phone width, so they are a scrolling row of
-    // chips (the settings "secondary nav"), still driven by the same
-    // controller so a swipe between pages keeps working.
-    final c = context.c;
+  /// Settings proper: only what changes how the app behaves. Accounts, the
+  /// budget, subscriptions, loans and the sign-in each have a screen of
+  /// their own in the menu now, so what is left fits five tabs.
+  ///
+  /// The design has no underline tabs; five sections are too many for a
+  /// segmented control at phone width, so they are a scrolling row of chips
+  /// (the settings "secondary nav"), driven by one controller so a swipe
+  /// between pages keeps working.
+  Widget _settingsTabs(DsColors c) {
     return Column(
       children: [
         Container(
@@ -729,19 +706,16 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
             controller: _tabs,
             children: [
               _tab(_connectionsTab()),
-              _tab(_accountsTab()),
-              _tab(_budgetTab()),
+              _tab(_notificationsTab()),
+              _tab([_aiCard()]),
+              _tab([_appearanceCard()]),
               _tab(_presetsTab()),
-              _tab(_youTab()),
-              _tab(_aboutTab()),
             ],
           ),
         ),
       ],
     );
   }
-
-  static const _sections = ['Connections', 'Accounts', 'Budget', 'Presets', 'You', 'About'];
 
   Widget _tab(List<Widget> children) => ListView(
         padding: kPagePad,
@@ -873,8 +847,27 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
                   'still import from Gmail.',
             ),
           ),
-        if (Platform.isAndroid) ...[
-          const SizedBox(height: kCardGap),
+      ];
+  }
+
+  /// The nudges: what SpendLog may tell you, and when. Every one of them is
+  /// scheduled on the phone, which only Android lets an app do here.
+  List<Widget> _notificationsTab() {
+    final c = context.c;
+    if (!Platform.isAndroid) {
+      return const [
+        _SettingsCard(
+          icon: DsIcons.bell,
+          title: 'Reminders',
+          subtitle: 'Android only',
+          child: _CardBody(
+            pill: _StatusPill(label: 'Not available here', on: false),
+            text: 'Reminders are scheduled on the phone, which only the Android app can do.',
+          ),
+        ),
+      ];
+    }
+    return [
           _SettingsCard(
             icon: DsIcons.bell,
             title: 'Reminders',
@@ -976,33 +969,32 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
               ],
             ),
           ),
-        ],
       ];
   }
 
-  /// What the money moves through.
-  List<Widget> _accountsTab() => [
+  /// Who is signed in, the kids' logins built on top of that, and starting
+  /// over. Accounts and their statements have a screen of their own in the
+  /// menu; this is about you, not about what the money moves through.
+  List<Widget> _profilePage() => [
         _SettingsCard(
-          icon: DsIcons.bank,
-          title: 'Accounts and cards',
-          subtitle: 'Where the money moves',
+          icon: DsIcons.lock,
+          title: _name?.isNotEmpty ?? false ? _name! : 'Your account',
+          subtitle: _email ?? 'Signed in',
           child: _CardBody(
-            text: 'Name your accounts, merge the duplicates a bank creates by spelling itself two ways, '
-                'and add anything that never sends a message.',
+            text: "Logging out doesn't remove any imported transactions. They are on the server, "
+                'not on this phone.',
             actions: [
-              OutlinedButton(onPressed: _openAccounts, child: const Text('Manage accounts')),
-              // Stop chasing old mismatches: every balance starts again
-              // from what the banks show today.
               OutlinedButton(
-                onPressed: () => StartFreshScreen.open(context),
-                child: const Text('Start fresh from today'),
+                onPressed: () => confirmSignOut(context),
+                style: _destructive(context.c),
+                child: const Text('Log out'),
               ),
             ],
           ),
         ),
         const SizedBox(height: kCardGap),
-        // Beside Accounts because a kid's login is built on the pocket
-        // money accounts marked there.
+        // A kid's login is built on the pocket money accounts marked in
+        // Accounts, which is why the section can jump there.
         _SettingsCard(
           icon: DsIcons.users,
           title: 'Family',
@@ -1010,28 +1002,18 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
           child: FamilySection(onOpenAccounts: _openAccounts),
         ),
         const SizedBox(height: kCardGap),
-        // A card's statements are that card's paperwork, so they live with
-        // it rather than under the mailbox they arrived through.
-        // Read here as well as seen here. It was read from Connections,
-        // beside the mailbox, and seen from this tab - one button in one
-        // tab whose result appeared in another, which is the thing a tab
-        // must never ask of you.
         _SettingsCard(
-          icon: DsIcons.list,
-          title: 'Statements',
-          subtitle: 'Filed under each card, by month',
+          icon: DsIcons.refresh,
+          title: 'Start fresh',
+          subtitle: 'Every balance from what the banks show today',
           child: _CardBody(
-            text: 'The monthly PDF from your mailbox. An alert only arrives for what the bank chose to '
-                'announce; the statement is the complete list, so reading it finds the fees, the '
-                'finance charges and anything that happened while the phone was off. Open one to see '
-                'each transaction on it and overrule anything SpendLog got wrong.'
-                '${_statementResult != null ? '\n\n$_statementResult' : ''}',
+            text: 'Stop chasing old mismatches: type in what each account and card shows today, and '
+                'every balance starts again from there. Your transactions are kept.',
             actions: [
               OutlinedButton(
-                onPressed: _readingStatements || _connections.isEmpty ? null : _readStatements,
-                child: Text(_readingStatements ? 'Reading…' : 'Read statements'),
+                onPressed: () => StartFreshScreen.open(context),
+                child: const Text('Start fresh from today'),
               ),
-              OutlinedButton(onPressed: _openStatements, child: const Text('Open statements')),
             ],
           ),
         ),
@@ -1092,9 +1074,9 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
 
   /// What is already spoken for each month: pay in, and the fixed payments
   /// out. The pay day sets where a month starts, and the fixed payments
-  /// count against the monthly budget; they used to sit in the same drawer
-  /// as the sign-out button.
-  List<Widget> _budgetTab() => [
+  /// count against the monthly budget. Subscriptions and loans count against
+  /// it too, but each has a screen of its own in the menu.
+  List<Widget> _budgetPage() => [
         _SettingsCard(
           icon: DsIcons.banknote,
           title: 'What lands each month',
@@ -1163,127 +1145,39 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
             ),
           ),
         ],
-        const SizedBox(height: kCardGap),
-        _SettingsCard(
-          icon: DsIcons.calendar,
-          title: 'Subscriptions',
-          subtitle: _subscriptions == null || _subscriptions!.isEmpty
-              ? 'Netflix, Prime, the gym - anything that renews'
-              : '${formatMoney(_subscriptions!.monthlyMinor)} a month · ${_subscriptions!.activeCount} active',
-          child: _CardBody(
-            pill: _subscriptions != null && _subscriptions!.alertCount > 0
-                ? DsBadge('${_subscriptions!.alertCount} need${_subscriptions!.alertCount == 1 ? 's' : ''} a look', tone: DsTone.warn, icon: DsIcons.alertTriangle)
-                : null,
-            text: 'Each renewal is matched to the payment that lands, counted as a fixed cost of the month, and '
-                'flagged when it does not show up or comes in at a new price. Repeating charges you are not '
-                'tracking yet are pointed out there.',
-            actions: [
-              OutlinedButton(
-                key: const ValueKey('open-subscriptions'),
-                onPressed: () => SubscriptionsScreen.open(context).then((_) => _loadSubscriptions()),
-                child: const Text('Open subscriptions'),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: kCardGap),
-        _SettingsCard(
-          icon: DsIcons.bank,
-          title: 'Loans',
-          subtitle: _loans.where((loan) => loan.status == 'ACTIVE').isEmpty
-              ? 'None yet'
-              : '${formatMoney(_loans.where((loan) => loan.status == 'ACTIVE').fold<int>(0, (sum, l) => sum + l.monthlyAmountMinor))} a month',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 12),
-              Text(
-                "A bank's personal loan, an employer advance, money from a relative — anything "
-                'with a fixed term and a monthly repayment. Mark a payment against one from the '
-                'transaction itself, or from here if it never produced a message to match.',
-                style: TextStyle(fontSize: 14, height: 20 / 14, color: context.c.tx2),
-              ),
-              if (_loans.isNotEmpty) const SizedBox(height: 8),
-              for (var i = 0; i < _loans.length; i++)
-                _ListRow(
-                  title: _loans[i].label,
-                  subtitle: _loans[i].status != 'ACTIVE'
-                      ? _loans[i].status == 'CLOSED'
-                          ? 'Closed'
-                          : 'Cancelled'
-                      : '${_loans[i].paidCount} of ${_loans[i].months} paid · '
-                          '${formatMoney(_loans[i].remainingMinor)} left · ${loanTabShort(_loans[i].balanceMinor)}',
-                  amount: Text(
-                    formatMoney(_loans[i].monthlyAmountMinor),
-                    style: kNum.copyWith(fontSize: 14, fontWeight: FontWeight.w600, color: context.c.tx),
-                  ),
-                  onTap: () => _editLoan(_loans[i]),
-                  onRemove: () => _removeLoan(_loans[i]),
-                  divider: i < _loans.length - 1,
-                ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () => _editLoan(),
-                icon: const DsIcon(DsIcons.plus, size: 18),
-                label: const Text('Add a loan'),
-              ),
-            ],
-          ),
-        ),
       ];
 
-  /// Who you are signed in as, and how to stop being.
-  List<Widget> _youTab() => [
-        _aiCard(),
-        const SizedBox(height: kCardGap),
-        _SettingsCard(
-          icon: DsIcons.sliders,
-          title: 'Appearance',
-          subtitle: ThemeService.instance.label,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 12),
-              Text(
-                'Follows the device unless you say otherwise. The choice is remembered on this '
-                'phone and nowhere else.',
-                style: TextStyle(fontSize: 14, height: 20 / 14, color: context.c.tx2),
-              ),
-              const SizedBox(height: 16),
-              DsSegmented<ThemeMode>(
-                height: 40,
-                segments: const [
-                  (ThemeMode.light, 'Light'),
-                  (ThemeMode.dark, 'Dark'),
-                  (ThemeMode.system, 'System'),
-                ],
-                selected: ThemeService.instance.mode,
-                onChanged: (mode) async {
-                  await ThemeService.instance.set(mode);
-                  if (mounted) setState(() {});
-                },
-              ),
-            ],
-          ),
+  /// Light, dark, or whatever the phone is set to.
+  Widget _appearanceCard() => _SettingsCard(
+        icon: DsIcons.sliders,
+        title: 'Appearance',
+        subtitle: ThemeService.instance.label,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 12),
+            Text(
+              'Follows the device unless you say otherwise. The choice is remembered on this '
+              'phone and nowhere else.',
+              style: TextStyle(fontSize: 14, height: 20 / 14, color: context.c.tx2),
+            ),
+            const SizedBox(height: 16),
+            DsSegmented<ThemeMode>(
+              height: 40,
+              segments: const [
+                (ThemeMode.light, 'Light'),
+                (ThemeMode.dark, 'Dark'),
+                (ThemeMode.system, 'System'),
+              ],
+              selected: ThemeService.instance.mode,
+              onChanged: (mode) async {
+                await ThemeService.instance.set(mode);
+                if (mounted) setState(() {});
+              },
+            ),
+          ],
         ),
-        const SizedBox(height: kCardGap),
-        _SettingsCard(
-          icon: DsIcons.lock,
-          title: 'Account',
-          subtitle: 'Signed in with Google',
-          child: _CardBody(
-            text: "Signing out doesn't remove any imported transactions. They are on the server, "
-                'not on this phone.',
-            actions: [
-              OutlinedButton(
-                onPressed: _signOut,
-                style: _destructive(context.c),
-                child: const Text('Sign out'),
-              ),
-            ],
-          ),
-        ),
-      ];
+      );
 
   /// The AI assistant: a Gemini key of your own, and which model it uses.
   ///
@@ -1445,7 +1339,7 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
   }
 
   /// What the app is, and what it cannot do.
-  List<Widget> _aboutTab() => [
+  List<Widget> _aboutPage() => [
         _SettingsCard(
           icon: DsIcons.info,
           title: 'Version',
