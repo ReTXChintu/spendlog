@@ -343,6 +343,44 @@ describe("unpickStatement", () => {
     assert.equal((await reconcile.reconcileStatement(reread)).added, 1);
     assert.equal(await models.Transaction.countDocuments({ userId }), 1);
   });
+
+  it("finds what it matched before when it is read again with new lines", async () => {
+    const card = await makeCard();
+    const known = await makeTransaction(card._id, "2026-09-05", 389010);
+    const specs = [
+      { date: istDayStart("2026-09-05"), description: "BIGBASKET", amountMinor: 389010, type: "DEBIT", kind: "SPEND" },
+      { date: istDayStart("2026-09-01"), description: "FINANCE CHARGES", amountMinor: 31875, type: "DEBIT", kind: "FEE" },
+    ];
+    const statement = await makeStatement(card._id, [
+      { day: "2026-09-05", description: "BIGBASKET BANGALORE", amountMinor: 389010 },
+      { day: "2026-09-01", description: "FINANCE CHARGES", amountMinor: 31875, kind: "FEE" },
+    ]);
+    await reconcile.reconcileStatement(statement);
+    await reconcile.unpickStatement(userId, statement._id);
+
+    // What reading the file again does: every line replaced, with a new id.
+    const reread = await models.CardStatement.findOneAndUpdate(
+      { _id: statement._id },
+      { $set: { lines: specs.map((line) => ({ ...line, resolution: "SKIPPED", transactionId: null })) } },
+      { new: true }
+    ).orFail();
+    const summary = await reconcile.reconcileStatement(reread);
+
+    assert.deepEqual([summary.matched, summary.added], [1, 1]);
+    assert.equal(await models.Transaction.countDocuments({ userId }), 2, "nothing a second time");
+    const after = await models.Transaction.findById(known).orFail();
+    assert.deepEqual(after.sources.filter((entry) => entry.source === "STATEMENT").map((entry) => entry.rawText), ["BIGBASKET"]);
+  });
+
+  it("still leaves alone a payment another statement has", async () => {
+    const card = await makeCard();
+    const known = await makeTransaction(card._id, "2026-09-05", 389010);
+    const line = { day: "2026-09-05", description: "BIGBASKET", amountMinor: 389010 };
+    await reconcile.reconcileStatement(await makeStatement(card._id, [line]));
+    const summary = await reconcile.reconcileStatement(await makeStatement(card._id, [line]));
+    assert.equal(summary.matched, 0);
+    assert.notEqual(String((await models.Transaction.findById(known).orFail()).statementId), "null");
+  });
 });
 
 describe("what the ledger remembers about a statement", () => {

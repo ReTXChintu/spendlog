@@ -142,9 +142,17 @@ export async function reconcileStatement(
 
   // A transaction may be claimed by one line only, so a statement listing
   // the same amount twice cannot match both halves to a single row.
+  //
+  // Claimed by a line that is still there, that is. Reading a statement
+  // again gives it new lines, and what the old ones matched still carries
+  // their ids: taken as claimed, every payment on it would be passed over
+  // and added a second time.
+  const lineIds = new Set(statement.lines.map((line) => line._id.toString()));
   const claimed = new Set<string>();
   for (const transaction of [...existing, ...byReference]) {
-    if (transaction.statementLineId) claimed.add(transaction._id.toString());
+    if (!transaction.statementLineId) continue;
+    const ours = transaction.statementId?.equals(statement._id) ?? false;
+    if (!ours || lineIds.has(transaction.statementLineId.toString())) claimed.add(transaction._id.toString());
   }
 
   for (const line of statement.lines) {
@@ -338,6 +346,12 @@ function recordStatementSource(
 ): void {
   const sourceRef = `${statement.sourceRef}#${line._id.toString()}`;
   if (transaction.sources.some((entry) => entry.sourceRef === sourceRef)) return;
+
+  // One statement is one witness: what an earlier reading of it left goes.
+  const stale = transaction.sources.filter(
+    (entry) => entry.source === "STATEMENT" && entry.sourceRef?.startsWith(`${statement.sourceRef}#`)
+  );
+  if (stale.length > 0) transaction.sources = transaction.sources.filter((entry) => !stale.includes(entry));
 
   transaction.sources.push({
     source: "STATEMENT",
