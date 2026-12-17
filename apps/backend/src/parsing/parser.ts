@@ -34,6 +34,12 @@ const CREDIT_RE = /\b(credited|received|deposited|refund(?:ed)?|credit of|added 
 const DEBIT_RE =
   /\b(debited|spent|paid|sent|withdrawn|deducted|charged|purchase of|debit of|used for|was used|has (?:a )?debit|standing instruction has been (?:successfully )?executed)\b/i;
 
+// "Digital Gold India Private Limited has received Rs 500.00 from your A/c
+// 5130 via NEFT": the bank saying a payment reached its payee. "Received"
+// is the payee's word for it - the money left this account.
+const PAYEE_RECEIVED_RE =
+  /^\s*(?:dear\s+customer\s*[,:-]?\s*)?([A-Za-z0-9&'.\- ]{2,60}?)\s+has\s+received\s+(?:rs\.?|inr|₹)\s*[\d,.]+\s+from\s+(?:your|ur)\s+(?:a\/?c|acct|account)\b/i;
+
 // A standing instruction names two accounts and no payee: it is named for
 // what it is.
 const STANDING_INSTRUCTION_RE = /\bstanding instruction has been (?:successfully )?executed\b/i;
@@ -149,6 +155,9 @@ function cleanMerchant(value: string): string {
 }
 
 function extractMerchant(core: string): string | null {
+  const payee = core.match(PAYEE_RECEIVED_RE);
+  if (payee) return cleanMerchant(payee[1]);
+
   const vpa = core.match(VPA_RE);
   if (vpa) return cleanMerchant(vpa[1]);
 
@@ -264,6 +273,7 @@ export function billPaymentAccount(
 }
 
 function detectType(core: string): TransactionType | null {
+  if (PAYEE_RECEIVED_RE.test(core)) return "DEBIT";
   const creditMatch = core.match(CREDIT_RE);
   const debitMatch = core.match(DEBIT_RE);
 

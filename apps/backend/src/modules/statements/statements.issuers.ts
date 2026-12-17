@@ -38,6 +38,9 @@ export interface StatementReader {
   /// evidence that it understood them - which is why selection has to know
   /// which reader this is.
   fallback?: boolean;
+  /// The rows as they should have been extracted, for a layout whose
+  /// columns run into each other. Applied once, before anything is read.
+  prepare?(rows: string[]): string[];
   row(row: string): RawStatementRow | null;
   /// Whether a row is the tail of a description that wrapped, to be joined
   /// onto the line before it.
@@ -452,7 +455,75 @@ const bank: StatementReader = {
   },
 };
 
-const READERS: StatementReader[] = [bank, icici, hdfc, jupiter];
+/**
+ * IndusInd, as on the CRED RuPay card.
+ *
+ *   23/11/2026 UPI THAKAR KATHIYAWADI 632718433198 RESTAURANTS 0 43.00 DR
+ *   24/11/2026 UPI MUKHWAS PAN PARLOU 669401513338 GROCERY & 0 27.00 DR
+ *   SUPERMARKET
+ *
+ * A payee, its twelve-digit UPI reference, a merchant category (which
+ * wraps), the points earned, and an amount that always has its paise and
+ * always says DR or CR.
+ *
+ * The summary panel sits beside the table, at the same height, so on the
+ * first page its text lands on the end of whichever transactions are
+ * level with it:
+ *
+ *   19/11/2026 UPI PANDIT PAN ... 0 38.00 DR Statement Date
+ *   19/11/2026 UPI YOGESH ... 0 77.00 DR 13/12/2026
+ *   23/11/2026 UPI THAKAR ... 0 43.00 DR 2,098.42 DR
+ *
+ * Read as they stand, the first two match nothing and are lost, the third
+ * is a 2,098.42 purchase that never happened - the whole bill, on a 43
+ * rupee snack - and the statement is dated the 19th. So a transaction ends
+ * at its first DR or CR, and what the panel added is put back together
+ * below the table, where its labels find their own figures again.
+ */
+const INDUSIND_ROW = new RegExp(`^(${SLASH_DATE})\\s+(.+?)\\s+([\\d,]+\\.\\d{2})\\s*(DR|CR)\\b\\s*(.*)$`, "i");
+
+const indusind: StatementReader = {
+  kind: "CARD",
+  name: "IndusInd",
+
+  matches(rows) {
+    return (
+      anyRowMatches(rows, /\bindusind\b/i) &&
+      rows.some((row) => /transaction\s+details\s+merchant\s+category/i.test(row))
+    );
+  },
+
+  prepare(rows) {
+    const panel: string[] = [];
+    const table = rows.map((row) => {
+      const match = row.match(INDUSIND_ROW);
+      if (!match || !match[5]) return row;
+      panel.push(match[5]);
+      return `${match[1]} ${match[2]} ${match[3]} ${match[4]}`;
+    });
+    // "MARKETING MESSAGE 1: ..." sits between "Minimum Amount Due" and its
+    // figure, and its 1 read as a minimum due of one rupee.
+    return [...table, ...panel].filter((row) => !/^marketing\s+message\b/i.test(row));
+  },
+
+  row(row) {
+    const match = row.match(INDUSIND_ROW);
+    if (!match) return null;
+
+    // Points off the end; then, on a UPI row, everything from the
+    // reference on - it and the category say nothing about who was paid.
+    const text = match[2].replace(/\s+-?\d+$/, "");
+    const upi = text.match(/^UPI\s+(.+?)\s+\d{12}\b/i);
+    return {
+      date: match[1],
+      description: (upi ? upi[1] : text).trim(),
+      amount: match[3],
+      credit: match[4].toUpperCase() === "CR",
+    };
+  },
+};
+
+const READERS: StatementReader[] = [bank, icici, indusind, hdfc, jupiter];
 
 /**
  * The reader for a document, chosen from what its headers say.
@@ -464,7 +535,7 @@ export function readerFor(rows: string[]): StatementReader {
   return READERS.find((reader) => reader.matches(rows)) ?? generic;
 }
 
-export const readers = { bank, icici, hdfc, jupiter, generic };
+export const readers = { bank, icici, indusind, hdfc, jupiter, generic };
 
 /// Every reader, likeliest first and the fallback last. Used when the
 /// one the headers pointed at turns out to find nothing.

@@ -176,3 +176,15 @@
 .tx-part-name{flex:1;min-width:0;display:flex;flex-direction:column;font-size:14px;line-height:20px;font-weight:500;overflow-wrap:anywhere}
 .tx-part-name-input{flex:1;min-width:0}
 .form-row .tx-part-amount{width:112px;flex:0 0 112px}
+
+/* The payments the cards received, to say which one a bill payment was. */
+.card-credits-label{font-size:13px;line-height:18px;font-weight:600;color:var(--tx2)}
+.card-credits{display:flex;flex-direction:column;gap:8px}
+.card-credit{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:1px solid var(--ln2);border-radius:var(--r-md);
+  background:var(--sf);color:var(--tx);text-align:left;font-size:14px;line-height:20px;font-weight:600}
+.card-credit:hover{border-color:var(--tx3)}
+.card-credit:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.card-credit.on{border-color:var(--ac);background:var(--ac-soft)}
+.card-credit-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.card-credit-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card-credit-sub{font-size:12px;line-height:16px;font-weight:400;color:var(--tx3)}

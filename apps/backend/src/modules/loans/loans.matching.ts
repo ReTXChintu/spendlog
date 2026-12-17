@@ -1,5 +1,5 @@
 import { HydratedDocument, Types } from "mongoose";
-import { LoanInstalment, TransactionDoc } from "../../models";
+import { LoanInstalment, Transaction, TransactionDoc } from "../../models";
 import { splitsOf } from "./loans.allocation";
 import { setLoanSplits } from "./loans.splits";
 import { combinationsFor, duesAround, splitsFromDues } from "./loans.suggest";
@@ -17,6 +17,18 @@ const DUE_WINDOW_DAYS = 12;
 const AMOUNT_TOLERANCE_MINOR = 500;
 
 /**
+ * Whether a debit is money that went to somebody else. Moving it to
+ * another of the user's own accounts repays nobody, however well the
+ * amount fits: 3,500 sent to their own HDFC account once matched three
+ * loans adding up to 3,499.73, closed one of them, and left the lender's
+ * real debit that evening with nothing to match. A card's bill is no loan
+ * either. Only the automatic matchers ask; a person may still say so.
+ */
+function leavesTheUser(transaction: Pick<TransactionDoc, "isTransfer" | "cardPaymentFor">): boolean {
+  return !transaction.isTransfer && !transaction.cardPaymentFor;
+}
+
+/**
  * Links a newly ingested debit to the instalment it repays, if it is one.
  *
  * The alternative - asking someone to tick off each month by hand - is the
@@ -27,7 +39,7 @@ const AMOUNT_TOLERANCE_MINOR = 500;
 export async function matchLoanInstalment(
   transaction: HydratedDocument<TransactionDoc>
 ): Promise<boolean> {
-  if (transaction.type !== "DEBIT") return false;
+  if (transaction.type !== "DEBIT" || !leavesTheUser(transaction)) return false;
   // Already spoken for - matched on an earlier pass, or picked by hand.
   if (splitsOf(transaction).length > 0) return false;
 
@@ -91,7 +103,7 @@ export async function matchLoanInstalment(
  * and it already declined.
  */
 export async function matchCombinedLoans(transaction: HydratedDocument<TransactionDoc>): Promise<boolean> {
-  if (transaction.type !== "DEBIT" || transaction.emiRole) return false;
+  if (transaction.type !== "DEBIT" || transaction.emiRole || !leavesTheUser(transaction)) return false;
   if (splitsOf(transaction).length > 0) return false;
 
   const dues = await duesAround(transaction.userId, transaction.occurredAt);
@@ -104,6 +116,21 @@ export async function matchCombinedLoans(transaction: HydratedDocument<Transacti
     transaction,
     splits.map((split) => ({ loanId: new Types.ObjectId(split.loanId), amountMinor: split.amountMinor }))
   );
+  return true;
+}
+
+/**
+ * Takes the loans off a debit that has just turned out to be the sending
+ * side of a transfer between the user's own accounts. When the bank's
+ * debit message beats the other account's credit, the debit is matched
+ * before anything says it is a transfer; the credit arriving is what does.
+ * Not one a person has edited - they may have meant it.
+ */
+export async function releaseTransferFromLoans(debitId: Types.ObjectId): Promise<boolean> {
+  const debit = await Transaction.findById(debitId);
+  if (!debit || debit.type !== "DEBIT" || !debit.isTransfer || debit.editedAt) return false;
+  if (splitsOf(debit).length === 0) return false;
+  await setLoanSplits(debit, []);
   return true;
 }
 

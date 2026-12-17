@@ -767,6 +767,8 @@ export interface Transaction {
   isSalary?: boolean;
   /** The card whose bill this settled. Counts as nothing when set. */
   cardPaymentFor?: string | null;
+  /** On a card bill: what the card got beyond what left the bank (a discount from CRED, say). */
+  cardDiscountMinor?: number | null;
   /** The fixed monthly cost this went towards. Still counts as spending. */
   commitmentId?: string | null;
   /** The loan this repays. Counts as spending in full - a loan has no
@@ -1073,6 +1075,16 @@ export interface MonthSoFar {
   spentMinor: number;
   previousMinor: number;
   changeMinor: number;
+}
+
+/** A payment a card received that could be a bill payment's other side. */
+export interface CardCredit {
+  transactionId: string;
+  cardId: string;
+  cardName: string;
+  occurredAt: string;
+  amountMinor: number;
+  discountMinor: number;
 }
 
 /** A card bill that has been read from a statement and not yet paid. */

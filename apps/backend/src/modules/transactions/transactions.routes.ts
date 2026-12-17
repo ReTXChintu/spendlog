@@ -34,6 +34,7 @@ import {
 } from "./transactions.transfer";
 import { ensureCardBillLeg, syncCardBillLeg } from "../cards/cards.billLeg";
 import { cardPaymentProblem } from "../cards/cards.billPayment.service";
+import { cardCreditsFor } from "../cards/cards.discount";
 import { mergeTransactions } from "./transactions.merge";
 import { checkEntries } from "./transactions.aiCheck";
 import { AiError } from "../ai/ai.gemini";
@@ -378,6 +379,9 @@ const createTransactionSchema = z.object({
   // them rather than quietly dropping everything but the basics.
   isSalary: z.boolean().optional(),
   cardPaymentFor: z.string().regex(OBJECT_ID).nullable().optional(),
+  // What was knocked off a card bill payment: the card got this much more
+  // than left the bank.
+  cardDiscountMinor: z.number().int().min(0).nullable().optional(),
   commitmentId: z.string().regex(OBJECT_ID).nullable().optional(),
   // The subscription this payment renewed. The nearest open renewal is
   // the one it settles - see setSubscriptionFor.
@@ -648,6 +652,8 @@ transactionsRouter.post("/", async (req, res) => {
     isSpecial: parsed.data.isSpecial ?? false,
     isSalary: parsed.data.type === "CREDIT" ? (parsed.data.isSalary ?? false) : false,
     cardPaymentFor: parsed.data.type === "DEBIT" ? (parsed.data.cardPaymentFor ?? null) : null,
+    cardDiscountMinor:
+      parsed.data.type === "DEBIT" && parsed.data.cardPaymentFor ? (parsed.data.cardDiscountMinor ?? null) : null,
     commitmentId: parsed.data.type === "DEBIT" ? (parsed.data.commitmentId ?? null) : null,
     countInMonth: parsed.data.countInMonth ?? null,
     depositParts,
@@ -710,6 +716,9 @@ const updateTransactionSchema = z.object({
   isSalary: z.boolean().optional(),
   // Which card's bill this settled. null clears it.
   cardPaymentFor: z.string().nullable().optional(),
+  // What was knocked off that payment: the card got this much more than
+  // left the bank. null or 0 takes it off.
+  cardDiscountMinor: z.number().int().min(0).nullable().optional(),
   // The fixed monthly cost this went towards. Paying early is the point
   // of marking the payment rather than ticking a box on a due date.
   commitmentId: z.string().nullable().optional(),
@@ -1065,6 +1074,11 @@ transactionsRouter.patch("/:id", validObjectIdParam("id"), async (req, res) => {
   }
   // No longer a transfer: there is no other account to speak of.
   const transferFields: Record<string, unknown> = willBeTransfer ? {} : { transferAccountId: null };
+  // A discount is a card bill payment's, and that card's: gone with either.
+  const willPayCard = data.cardPaymentFor !== undefined ? data.cardPaymentFor : (existing.cardPaymentFor?.toString() ?? null);
+  if ((data.type ?? existing.type) !== "DEBIT" || !willPayCard) transferFields.cardDiscountMinor = null;
+  else if (data.cardDiscountMinor !== undefined) transferFields.cardDiscountMinor = data.cardDiscountMinor || null;
+  else if (differs(data.cardPaymentFor, existing.cardPaymentFor)) transferFields.cardDiscountMinor = null;
   // Only money in can be set aside; on a payment it would zero real spending.
   if ((data.type ?? existing.type) === "DEBIT") transferFields.isEarmarked = false;
   // An account named is an account known.
@@ -1345,6 +1359,17 @@ transactionsRouter.patch("/:id", validObjectIdParam("id"), async (req, res) => {
   }
 
   res.json({ ...updated.toJSON(), transferLeg });
+});
+
+// GET /transactions/:id/card-credits - the payments the user's cards
+// received around this one that could be its other side, each with the
+// discount it would mean. For saying which card bill a payment was when
+// the two amounts are not the same.
+transactionsRouter.get("/:id/card-credits", validObjectIdParam("id"), async (req, res) => {
+  const userId = currentUserId(req);
+  const debit = await Transaction.findOne({ _id: req.params.id, userId }).select("type amountMinor occurredAt");
+  if (!debit) return res.status(404).json({ error: "Not found" });
+  res.json({ credits: debit.type === "DEBIT" ? await cardCreditsFor(userId, debit) : [] });
 });
 
 // POST /transactions/:id/flag/dismiss — "it's right": the AI check's flag

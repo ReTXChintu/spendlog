@@ -4,7 +4,7 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose, { Types } from "mongoose";
 import { Account, Loan, LoanInstalment, Transaction, User } from "../../models";
 import { buildSchedule } from "../emi/emi.schedule";
-import { attachToLoan, matchLoanInstalment } from "./loans.matching";
+import { attachToLoan, matchLoanInstalment, releaseTransferFromLoans } from "./loans.matching";
 
 let mongod: MongoMemoryServer;
 
@@ -250,5 +250,65 @@ describe("claiming a loan by hand", () => {
     await attachToLoan(payment, loan._id);
 
     assert.equal((await Loan.findById(loan._id).orFail()).status, "CLOSED");
+  });
+});
+
+/**
+ * Eight loans with one lender, repaid in one debit - and, hours before it,
+ * 3,500 moved to the user's own account, which three of them happen to
+ * come within 27 paise of.
+ */
+describe("money moved between the user's own accounts", () => {
+  const MONTHLY = [104513, 146263, 98868, 158230, 289666, 57926, 187534, 241605];
+  const AT = new Date("2026-09-01T10:00:00Z");
+
+  async function eightLoans(userId: Types.ObjectId) {
+    const loans = [];
+    for (const monthlyAmountMinor of MONTHLY) loans.push(await makeLoan(userId, { monthlyAmountMinor, months: 1 }));
+    return loans;
+  }
+
+  it("repays no loan, and leaves them for the debit that does", async () => {
+    const userId = await makeUser();
+    await eightLoans(userId);
+
+    const own = await debit(userId, 350000, AT);
+    own.isTransfer = true;
+    await own.save();
+    assert.equal(await matchLoanInstalment(own), false);
+    assert.equal(await Loan.countDocuments({ userId, status: "ACTIVE" }), 8);
+
+    const lender = await debit(userId, 1284607, new Date(AT.getTime() + 5 * 60 * 60 * 1000));
+    assert.equal(await matchLoanInstalment(lender), true);
+    const stored = await Transaction.findById(lender._id).orFail();
+    assert.equal(stored.loanSplits.length, 8);
+    assert.equal(await LoanInstalment.countDocuments({ userId, status: "PAID" }), 8);
+  });
+
+  it("lets go of them when only the other side's message says it was a transfer", async () => {
+    const userId = await makeUser();
+    await eightLoans(userId);
+
+    const own = await debit(userId, 350000, AT);
+    assert.equal(await matchLoanInstalment(own), true, "nothing says it is a transfer yet");
+    const marked = await Transaction.findById(own._id).orFail();
+    marked.isTransfer = true;
+    await marked.save();
+
+    assert.equal(await releaseTransferFromLoans(own._id), true);
+    assert.equal(await LoanInstalment.countDocuments({ userId, status: "PAID" }), 0);
+    assert.equal(await Loan.countDocuments({ userId, status: "ACTIVE" }), 8, "the one it closed is running again");
+    assert.equal((await Transaction.findById(own._id).orFail()).loanId, null);
+  });
+
+  it("keeps what a person said a transfer repays", async () => {
+    const userId = await makeUser();
+    const loan = await makeLoan(userId);
+    const own = await debit(userId, 500000, AT);
+    await attachToLoan(own, loan._id);
+    await Transaction.updateOne({ _id: own._id }, { $set: { isTransfer: true, editedAt: new Date() } });
+
+    assert.equal(await releaseTransferFromLoans(own._id), false);
+    assert.equal(String((await Transaction.findById(own._id).orFail()).loanId), String(loan._id));
   });
 });

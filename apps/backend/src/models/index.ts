@@ -753,6 +753,10 @@ export interface TransactionDoc {
   /// The card whose bill this payment settled. Counts as nothing: every
   /// purchase on that card was already counted the day it happened.
   cardPaymentFor?: Types.ObjectId | null;
+  /// On a card bill payment: what the card was credited beyond what left
+  /// the bank, when whoever took it (CRED) knocked something off. See
+  /// modules/cards/cards.discount.ts.
+  cardDiscountMinor?: number | null;
   /// The fixed monthly cost this payment went towards. Unlike a card
   /// bill this is real spending and counts in full - the link is about
   /// knowing the commitment has been met, and by how much.
@@ -1123,6 +1127,7 @@ const transactionSchema = new Schema<TransactionDoc>(
     isSpecial: { type: Boolean, default: false },
     isSalary: { type: Boolean, default: false },
     cardPaymentFor: { type: Schema.Types.ObjectId, ref: "Account", default: null },
+    cardDiscountMinor: { type: Number, default: null, min: 0 },
     commitmentId: { type: Schema.Types.ObjectId, ref: "FixedCommitment", default: null },
     subscriptionId: { type: Schema.Types.ObjectId, ref: "Subscription", default: null },
     countInMonth: { type: String, default: null, match: /^\d{4}-\d{2}$/ },

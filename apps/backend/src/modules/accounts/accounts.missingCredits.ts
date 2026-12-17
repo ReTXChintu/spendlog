@@ -1,7 +1,7 @@
 import { HydratedDocument, Types } from "mongoose";
 import { runOncePerUser } from "../../backfill";
 import { Account, AccountDoc, Contact, MissingCredit, MissingCreditDoc, Transaction, User } from "../../models";
-import { IST_OFFSET_MS } from "../../time";
+import { IST_OFFSET_MS, istDayKey } from "../../time";
 import { MissingCreditAnswer } from "../../types";
 import { balances } from "../contacts/contacts.people";
 import { AccountLedger, DRIFT_TOLERANCE_MINOR, LedgerEntry, accountLedgers, ledgerContext } from "./accounts.balance";
@@ -68,30 +68,99 @@ function pointName(entry: LedgerEntry): string {
 }
 
 /**
- * Every gap money in would close, oldest first. Pure. The ledger has to
- * be walked without provisional rows: with them in, each gap already
- * found would be closed by its own stand-in.
+ * The stated figures worth measuring between. A row a statement added
+ * knows its day and not its time, so it sits at the start of that day
+ * whatever really came before it - and puts every figure the bank texted
+ * before it truly happened out by its amount, and its own printed balance
+ * out by everything else that day. So on a day with both kinds, only the
+ * last figure texted is measured from: by then the day's rows are in.
  */
-export function creditGaps(ledger: AccountLedger): CreditGap[] {
+function measurable(ledger: AccountLedger): LedgerEntry[] {
+  const rows = ledger.entries.filter((entry) => entry.transactionId);
+  const dayOnly = new Set(rows.filter((entry) => entry.timeUnknown).map((entry) => istDayKey(entry.at)));
+  const timed = new Set(rows.filter((entry) => !entry.timeUnknown).map((entry) => istDayKey(entry.at)));
+
   const stated = ledger.entries.filter(
     (entry) => entry.kind !== "missing_credit" && entry.statedMinor !== null && entry.driftMinor !== null
   );
+  const lastTexted = new Map<string, number>();
+  for (const entry of stated) {
+    if (entry.transactionId && !entry.timeUnknown) lastTexted.set(istDayKey(entry.at), entry.seq);
+  }
+
+  return stated.filter((entry) => {
+    const day = istDayKey(entry.at);
+    if (!entry.transactionId || !dayOnly.has(day) || !timed.has(day)) return true;
+    return lastTexted.get(day) === entry.seq;
+  });
+}
+
+/**
+ * Every gap money in would close, oldest first. Pure. The ledger has to
+ * be walked without provisional rows: with them in, each gap already
+ * found would be closed by its own stand-in.
+ *
+ * A gap stops being one when the ledger shows what it was after all:
+ *
+ *   - the money is in the ledger, only later than it came: a credit of
+ *     that amount, typed in the evening for what arrived that morning.
+ *     The bank's next figure does not move for it, so the app runs ahead
+ *     by exactly as much as the gap said it was behind. Left open, the
+ *     gap's stand-in and the credit would both be counted, for good;
+ *   - the figures fell by that much and came straight back, or the other
+ *     way round: one figure out of step with its neighbours, not money.
+ *
+ * Any other fall is a payment missing, and says nothing about a gap.
+ */
+export function creditGaps(ledger: AccountLedger): CreditGap[] {
+  const stated = measurable(ledger);
+  const same = (a: number, b: number) => Math.abs(a - b) <= DRIFT_TOLERANCE_MINOR;
   const gaps: CreditGap[] = [];
+  /// What the figure before fell by, unexplained.
+  let dip = 0;
+
   for (let index = 1; index < stated.length; index += 1) {
     const from = stated[index - 1];
     const to = stated[index];
     const unexplained = to.driftMinor! - from.driftMinor!;
-    if (unexplained <= DRIFT_TOLERANCE_MINOR) continue;
-    gaps.push({
-      key: `${pointName(from)}>${pointName(to)}`,
-      amountMinor: unexplained,
-      after: from.at,
-      before: to.at,
-      afterTransactionId: from.transactionId,
-      afterCheckpointId: from.checkpointId,
-      beforeTransactionId: to.transactionId,
-      beforeCheckpointId: to.checkpointId,
-    });
+    const before = dip;
+    dip = 0;
+
+    if (unexplained > DRIFT_TOLERANCE_MINOR) {
+      if (before > 0 && same(unexplained, before)) continue;
+      gaps.push({
+        key: `${pointName(from)}>${pointName(to)}`,
+        amountMinor: unexplained,
+        after: from.at,
+        before: to.at,
+        afterTransactionId: from.transactionId,
+        afterCheckpointId: from.checkpointId,
+        beforeTransactionId: to.transactionId,
+        beforeCheckpointId: to.checkpointId,
+      });
+      continue;
+    }
+    if (unexplained >= -DRIFT_TOLERANCE_MINOR) continue;
+
+    // The app has moved ahead of the bank. By credits recorded here for
+    // money an earlier gap already said had come?
+    let ahead = -unexplained;
+    const credits = ledger.entries
+      .filter((entry) => entry.seq > from.seq && entry.seq <= to.seq && entry.transactionId && entry.type === "CREDIT")
+      .map((entry) => entry.amountMinor ?? 0);
+    for (const credit of credits) {
+      if (credit > ahead + DRIFT_TOLERANCE_MINOR) continue;
+      const late = gaps.map((gap) => same(gap.amountMinor, credit)).lastIndexOf(true);
+      if (late < 0) continue;
+      gaps.splice(late, 1);
+      ahead -= credit;
+    }
+    if (ahead <= DRIFT_TOLERANCE_MINOR) continue;
+
+    const last = gaps[gaps.length - 1];
+    const justBefore = last && last.key.endsWith(`>${pointName(from)}`);
+    if (justBefore && same(last.amountMinor, ahead)) gaps.pop();
+    else dip = ahead;
   }
   return gaps;
 }

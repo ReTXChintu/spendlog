@@ -212,7 +212,8 @@ export async function paidTowards(
         ],
       },
     },
-    { $group: { _id: null, total: { $sum: "$amountMinor" } } },
+    // A discount on the payment reached the card like the rest of it.
+    { $group: { _id: null, total: { $sum: { $add: ["$amountMinor", { $ifNull: ["$cardDiscountMinor", 0] }] } } } },
   ]);
 
   return paid?.total ?? 0;

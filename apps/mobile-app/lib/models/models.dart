@@ -388,6 +388,10 @@ class Transaction {
   /// The card whose bill this settled. Counts as nothing when set.
   final String? cardPaymentFor;
 
+  /// On a card bill payment: what the card got beyond what left the bank,
+  /// when whoever took it (CRED) knocked something off.
+  final int? cardDiscountMinor;
+
   /// The fixed monthly cost this went towards. Still counts as spending.
   final String? commitmentId;
 
@@ -492,6 +496,7 @@ class Transaction {
     this.isSpecial = false,
     this.isSalary = false,
     this.cardPaymentFor,
+    this.cardDiscountMinor,
     this.commitmentId,
     this.subscriptionId,
     this.countInMonth,
@@ -607,6 +612,7 @@ class Transaction {
         isSpecial: json['isSpecial'] as bool? ?? false,
         isSalary: json['isSalary'] as bool? ?? false,
         cardPaymentFor: json['cardPaymentFor'] as String?,
+        cardDiscountMinor: (json['cardDiscountMinor'] as num?)?.round(),
         commitmentId: json['commitmentId'] as String?,
         subscriptionId: json['subscriptionId'] as String?,
         countInMonth: json['countInMonth'] as String?,
@@ -3006,4 +3012,40 @@ String describeBalanceCheck({required int expectedMinor, required int bankMinor}
   }
   return '${formatMoney(gap)} more than expected — likely money in that hasn\'t been recorded, '
       'or a payment counted twice.';
+}
+
+/// A payment one of the user's cards received, offered as the other side of
+/// a bill payment - with the discount it would mean.
+class CardCredit {
+  final String transactionId;
+  final String cardId;
+  final String cardName;
+  final DateTime? occurredAt;
+  final int amountMinor;
+  final int discountMinor;
+
+  const CardCredit({
+    required this.transactionId,
+    required this.cardId,
+    required this.cardName,
+    this.occurredAt,
+    required this.amountMinor,
+    this.discountMinor = 0,
+  });
+
+  static CardCredit? maybe(Object? value) {
+    if (value is! Map<String, dynamic>) return null;
+    final id = value['transactionId'];
+    final cardId = value['cardId'];
+    final amount = value['amountMinor'];
+    if (id is! String || cardId is! String || amount is! num) return null;
+    return CardCredit(
+      transactionId: id,
+      cardId: cardId,
+      cardName: value['cardName'] as String? ?? 'Card',
+      occurredAt: DateTime.tryParse(value['occurredAt'] as String? ?? ''),
+      amountMinor: amount.round(),
+      discountMinor: (value['discountMinor'] as num?)?.round() ?? 0,
+    );
+  }
 }

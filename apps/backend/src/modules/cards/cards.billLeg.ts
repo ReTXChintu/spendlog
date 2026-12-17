@@ -14,6 +14,7 @@ import {
   sameId,
   TransferLegResult,
 } from "../transactions/transactions.transfer";
+import { autoDiscountLimit, cardSideMinor } from "./cards.discount";
 import { CARD_POSTS_AFTER_DAYS, CARD_POSTS_BEFORE_DAYS, mayBeCardPayment, recogniseCardBill } from "./cards.billPayment";
 
 /**
@@ -37,6 +38,11 @@ import { CARD_POSTS_AFTER_DAYS, CARD_POSTS_BEFORE_DAYS, mayBeCardPayment, recogn
  *   - otherwise, written in: the same amount at the same moment on the
  *     card, "Payment from Federal Bank ••5130", marked autoLeg so the
  *     card's own message adopts it if it turns up after all (findAutoLeg).
+ *
+ * The same amount, that is, once anything knocked off the payment is added
+ * back (cardDiscountMinor, cards.discount.ts). When nobody has said there
+ * was a discount and no credit matches to the paisa, a single "payment
+ * received" a few rupees over is taken for a discounted one.
  *
  * Both are transfers in, paired with the debit (transferPairId), so they
  * count nothing (TRANSFER) - the same shape the card's "payment received"
@@ -102,9 +108,13 @@ export async function ensureCardBillLeg(
   if (debit.accountId?.equals(card._id) || sameId(ownerOf(debit.accountId, accounts)?._id, card._id)) return null;
 
   const transfers = await transferCategoryId();
-  const existing = await findCardSide(debit, card, accounts);
+  const existing =
+    (await findCardSide(debit, card, accounts)) ??
+    (debit.cardDiscountMinor == null ? await findCardSide(debit, card, accounts, true) : null);
 
   if (existing) {
+    const discount = existing.amountMinor - debit.amountMinor;
+    if (discount > 0) debit.cardDiscountMinor = discount;
     existing.isTransfer = true;
     existing.transferAccountId = debit.accountId ?? null;
     existing.transferPairId = debit._id;
@@ -118,7 +128,7 @@ export async function ensureCardBillLeg(
     userId: debit.userId,
     accountId: card._id,
     type: "CREDIT",
-    amountMinor: debit.amountMinor,
+    amountMinor: cardSideMinor(debit),
     currency: debit.currency,
     occurredAt: debit.occurredAt,
     merchant: cardLegMerchant(ownerOf(debit.accountId, accounts)),
@@ -137,12 +147,14 @@ export async function ensureCardBillLeg(
 
 /**
  * The credit already on the card that is this payment's card side, if
- * there is one. See ensureCardBillLeg for what qualifies.
+ * there is one. See ensureCardBillLeg for what qualifies - `discounted`
+ * looks for one a little over the payment instead of one equal to it.
  */
 async function findCardSide(
   debit: HydratedDocument<TransactionDoc>,
   card: AccountRow,
-  accounts: Accounts
+  accounts: Accounts,
+  discounted = false
 ): Promise<HydratedDocument<TransactionDoc> | null> {
   const at = debit.occurredAt.getTime();
   const candidates = await Transaction.find({
@@ -150,7 +162,9 @@ async function findCardSide(
     _id: { $ne: debit._id },
     type: "CREDIT",
     accountId: card._id,
-    amountMinor: debit.amountMinor,
+    amountMinor: discounted
+      ? { $gt: debit.amountMinor, $lte: debit.amountMinor + autoDiscountLimit(debit.amountMinor) }
+      : cardSideMinor(debit),
     occurredAt: {
       $gte: new Date(at - CARD_POSTS_BEFORE_DAYS * DAY_MS),
       $lte: new Date(at + CARD_POSTS_AFTER_DAYS * DAY_MS),
@@ -184,6 +198,10 @@ async function findCardSide(
       says: recogniseCardBill({ text: wordsOf(candidate), type: "CREDIT", accountType: "CARD" }, [])?.side === "PAYMENT_RECEIVED",
     }));
 
+  // A discount nobody mentioned is a guess: only for the one payment it
+  // could be, and only when the card calls it a payment.
+  if (discounted) return fitting.length === 1 && fitting[0].says ? fitting[0].candidate : null;
+
   // One that says it is a payment over one that only says money arrived;
   // then the closest in time.
   const distance = (row: HydratedDocument<TransactionDoc>) => Math.abs(row.occurredAt.getTime() - at);
@@ -195,7 +213,8 @@ async function findCardSide(
 export type CardBillSnapshot = Pick<
   TransactionDoc,
   "type" | "amountMinor" | "occurredAt" | "accountId" | "cardPaymentFor" | "isTransfer" | "transferPairId"
->;
+> &
+  Partial<Pick<TransactionDoc, "cardDiscountMinor">>;
 
 /**
  * Keeps a card bill's card side in step after either row was edited, the
@@ -236,7 +255,15 @@ export async function syncCardBillLeg(
     return { handled: true, leg: null };
   }
 
-  const sameCard = wasBill && isBill && sameId(row.cardPaymentFor, before.cardPaymentFor);
+  // A discount said or changed is an answer to which payment on the card
+  // this was, so its side is looked for again - unless the one it has is
+  // already for that much.
+  const discountChanged = (row.cardDiscountMinor ?? 0) !== (before.cardDiscountMinor ?? 0);
+  const sameCard =
+    wasBill &&
+    isBill &&
+    sameId(row.cardPaymentFor, before.cardPaymentFor) &&
+    !(discountChanged && partner?.amountMinor !== cardSideMinor(row));
   // Something new was said about which card, so a side deleted for the
   // old answer is no reason to leave the new one without.
   if (!sameCard) row.legDeclined = false;
@@ -255,7 +282,7 @@ export async function syncCardBillLeg(
       row.transferPairId = null;
     } else if (unconfirmed) {
       const accounts = await accountsOf(row.userId);
-      partner.amountMinor = row.amountMinor;
+      partner.amountMinor = cardSideMinor(row);
       partner.occurredAt = row.occurredAt;
       partner.transferAccountId = row.accountId ?? null;
       partner.merchant = cardLegMerchant(ownerOf(row.accountId, accounts));

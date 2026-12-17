@@ -367,3 +367,20 @@ describe("SBI's formats", () => {
     );
   });
 });
+
+describe("a bank saying a payment reached its payee", () => {
+  it("is money out, to that payee, though it says received", () => {
+    const result = parseTransactionText(
+      "Digital Gold India Private Limited has received Rs 500.00 from your A/c 5130 via NEFT on 17-Nov-2026 12:36:42. Ref no. FBBT000000000000 - Federal Bank"
+    );
+    assert.equal(result?.type, "DEBIT");
+    assert.equal(result?.amountMinor, 50000);
+    assert.equal(result?.merchant, "Digital Gold India Private Limited");
+    assert.equal(result?.account?.last4, "5130");
+  });
+
+  it("is still money in when it is the user who received it", () => {
+    assert.equal(parseTransactionText("You have received Rs 500.00 from A PERSON in your A/c XX5130 -Federal Bank")?.type, "CREDIT");
+    assert.equal(parseTransactionText("Your A/c XX5130 has received Rs 500.00 from A PERSON -Federal Bank")?.type, "CREDIT");
+  });
+});

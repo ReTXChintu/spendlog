@@ -211,6 +211,11 @@ class _EditSheetState extends State<_EditSheet> {
   late bool _isSpecial;
   late bool _isFixed;
   String? _cardPaymentFor;
+
+  /// What was knocked off a card bill payment, and the payments the cards
+  /// received around it that it could be the other side of.
+  final _cardDiscount = TextEditingController();
+  List<CardCredit> _cardCredits = [];
   String? _commitmentId;
 
   /// Which loans a repayment goes to and how much to each. See _LoanPart.
@@ -412,6 +417,8 @@ class _EditSheetState extends State<_EditSheet> {
     _occurredAt = istWallClock(t?.occurredAt ?? DateTime.now());
     _isSpecial = t?.isSpecial ?? false;
     _cardPaymentFor = t?.cardPaymentFor;
+    final discount = t?.cardDiscountMinor ?? 0;
+    if (discount > 0) _cardDiscount.text = _rupees(discount);
     _commitmentId = t?.commitmentId;
     _subscriptionId = t?.subscriptionId;
     _countInMonth = t?.countInMonth;
@@ -518,6 +525,7 @@ class _EditSheetState extends State<_EditSheet> {
     _loadSubscriptions();
     _loadMonths();
     if (_kind == _Kind.refund) _loadRefundSource();
+    if (_kind == _Kind.cardBill) _loadCardCredits();
     _loadDeposits();
     _loadGoals();
     _loadMetalHoldings();
@@ -537,6 +545,7 @@ class _EditSheetState extends State<_EditSheet> {
     _amount.dispose();
     _merchant.dispose();
     _note.dispose();
+    _cardDiscount.dispose();
     _groupLabel.dispose();
     _myShareManual.dispose();
     for (final box in _groupParts.values) {
@@ -606,6 +615,32 @@ class _EditSheetState extends State<_EditSheet> {
     } catch (_) {
       // Advisory only.
     }
+  }
+
+  /// The payments the cards received that this one could have been.
+  Future<void> _loadCardCredits() async {
+    final id = widget.transaction?.id;
+    if (id == null) return;
+    try {
+      final json = await ApiClient.instance.get('/transactions/$id/card-credits') as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() => _cardCredits =
+          (json['credits'] as List<dynamic>? ?? const []).map(CardCredit.maybe).whereType<CardCredit>().toList());
+    } catch (_) {
+      // The card and the discount can still be given by hand.
+    }
+  }
+
+  int get _cardDiscountMinor => parseRupees(_cardDiscount.text) ?? 0;
+
+  /// "This one": its card, and the difference as the discount.
+  void _pickCardCredit(CardCredit credit) {
+    setState(() {
+      _error = null;
+      _cardPaymentFor = credit.cardId;
+      _cardDiscount.text = credit.discountMinor == 0 ? '' : _rupees(credit.discountMinor);
+      _autoFillTransfer(picked: true);
+    });
   }
 
   /// The group's people, for "Choose who" and to know which is the user.
@@ -1366,6 +1401,7 @@ class _EditSheetState extends State<_EditSheet> {
     });
     if (kind == _Kind.loan) _loadLoanSuggestion();
     if (kind == _Kind.refund) _loadRefundSource();
+    if (kind == _Kind.cardBill) _loadCardCredits();
   }
 
   /// Changing direction has to drop anything the new one cannot mean, or
@@ -1896,6 +1932,8 @@ class _EditSheetState extends State<_EditSheet> {
         }
       case _Kind.cardBill when _cardPaymentFor == null:
         return _fail('Pick which card this bill was for.');
+      case _Kind.cardBill when _cardDiscount.text.trim().isNotEmpty && parseRupees(_cardDiscount.text) == null:
+        return _fail('Type the discount as an amount, or leave it empty.');
       case _Kind.loan:
         final picked = _pickedLoanParts;
         if (picked.isEmpty) return _fail('Tick which loans this repays.');
@@ -2001,6 +2039,7 @@ class _EditSheetState extends State<_EditSheet> {
       'isSpecial': !_isDebit && _isSpecial,
       'isSalary': !_isDebit && _kind == _Kind.salary,
       'cardPaymentFor': _isDebit && _kind == _Kind.cardBill ? _cardPaymentFor : null,
+      if (_isDebit && _kind == _Kind.cardBill) 'cardDiscountMinor': _cardDiscountMinor,
       'commitmentId': _isDebit && _isFixed ? _commitmentId : null,
       // The renewal it settles is the server's to pick, from its date.
       'subscriptionId': _subscriptionAllowed && _isSubscription ? _subscriptionId : null,
@@ -3056,14 +3095,34 @@ class _EditSheetState extends State<_EditSheet> {
   /// A bill payment usually produces one message, from the bank being
   /// debited, with nothing on the card side to pair it with - so the
   /// automatic transfer detection can never find it.
+  ///
+  /// When the card did say something, its payments around this one are
+  /// listed to pick from: CRED takes a few rupees off, so the two sides of
+  /// one payment need not be the same amount.
   Widget _cardBillPanel() {
     final c = context.c;
+    final discount = _cardDiscountMinor;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (_cardCredits.isNotEmpty) ...[
+          const DsLabel('Which card got it?'),
+          const SizedBox(height: 6),
+          for (final credit in _cardCredits) ...[
+            _CardCreditRow(
+              credit: credit,
+              selected: credit.cardId == _cardPaymentFor && credit.discountMinor == discount,
+              onTap: () => _pickCardCredit(credit),
+            ),
+            const SizedBox(height: 8),
+          ],
+          const SizedBox(height: 4),
+        ],
         DsField(
           label: 'Bill paid for',
           child: DropdownButtonFormField<String?>(
+            // Keyed, so a payment picked above shows its card here.
+            key: ValueKey('card-bill-$_cardPaymentFor'),
             initialValue: _cardPaymentFor,
             isExpanded: true,
             icon: DsIcon(DsIcons.chevronDown, size: 20, color: c.tx2),
@@ -3085,6 +3144,20 @@ class _EditSheetState extends State<_EditSheet> {
               _cardPaymentFor = value;
               _autoFillTransfer(picked: true);
             }),
+          ),
+        ),
+        const SizedBox(height: 12),
+        DsField(
+          label: 'Discount (optional)',
+          help: discount > 0
+              ? 'The card got ${formatMoney((_totalMinor) + discount)}: what you paid and the discount.'
+              : 'If CRED or another app took something off, what it took off. The card got that much more.',
+          child: TextField(
+            key: const ValueKey('card-discount'),
+            controller: _cardDiscount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: _inputDecoration(context).copyWith(prefixText: '₹ ', hintText: '0'),
+            onChanged: (_) => setState(() => _error = null),
           ),
         ),
         const SizedBox(height: 8),
@@ -4369,6 +4442,61 @@ class _PresetChip extends StatelessWidget {
                   color: isCurrent ? c.bg : c.tx,
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One payment a card received: how much, when, and what it being this one
+/// would make the discount.
+class _CardCreditRow extends StatelessWidget {
+  const _CardCreditRow({required this.credit, required this.selected, required this.onTap});
+
+  final CardCredit credit;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final detail = [
+      if (credit.occurredAt != null) formatShortDate(credit.occurredAt!),
+      credit.discountMinor == 0 ? 'same amount' : '${formatMoney(credit.discountMinor)} discount',
+    ].join(' · ');
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        key: ValueKey('card-credit-${credit.transactionId}'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(Ds.rMd),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? c.acSoft : c.sf,
+            border: Border.all(color: selected ? c.ac : c.ln2),
+            borderRadius: BorderRadius.circular(Ds.rMd),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(credit.cardName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w600, color: c.tx)),
+                    Text(detail, style: kNum.copyWith(fontSize: 12, height: 16 / 12, color: c.tx3)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(formatMoney(credit.amountMinor),
+                  style: kNum.copyWith(fontSize: 14, fontWeight: FontWeight.w600, color: c.tx)),
             ],
           ),
         ),

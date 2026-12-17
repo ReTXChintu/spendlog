@@ -4,7 +4,7 @@ import { AccountType, TransactionSource } from "../types";
 import { resolveAccount } from "./accounts";
 import { categorizeTransaction } from "./categorizer";
 import { matchEmiInstalment } from "../modules/emi/emi.matching";
-import { matchLoanInstalment } from "../modules/loans/loans.matching";
+import { matchLoanInstalment, releaseTransferFromLoans } from "../modules/loans/loans.matching";
 import { groupForOccurredAt, syncGroupSplit } from "../modules/groups/groups.service";
 import { findDuplicate, detectSelfTransfer } from "./dedupe";
 import { parseStatedFigures } from "./balance";
@@ -248,6 +248,10 @@ export async function ingestRawMessage(params: {
   // A contact in the group it went into has a share of it.
   if (groupId) await syncGroupSplit(transaction);
   await detectSelfTransfer(transaction);
+  // The debit it pairs with came first and may have been taken for a loan's.
+  if (transaction.type === "CREDIT" && transaction.isTransfer && transaction.transferPairId) {
+    await releaseTransferFromLoans(transaction.transferPairId);
+  }
   // A card bill paid from the bank is the month's card purchases leaving
   // a second time, and the card's "payment received" is that same money
   // arriving. Neither is spending or income. See cards.billPayment.ts.

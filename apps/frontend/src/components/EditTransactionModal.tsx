@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { formatMoney } from "../lib/format";
+import { formatMoney, formatShortDate } from "../lib/format";
 import {
   Account,
+  CardCredit,
   CardStatus,
   Category,
   Contact,
@@ -136,6 +137,13 @@ export function EditTransactionModal({
 
   const [isSpecial, setIsSpecial] = useState(transaction?.isSpecial ?? false);
   const [cardPaymentFor, setCardPaymentFor] = useState(transaction?.cardPaymentFor ?? "");
+  // What was knocked off a card bill payment, and the payments the cards
+  // received around it that it could be the other side of.
+  const [cardDiscount, setCardDiscount] = useState(
+    transaction?.cardDiscountMinor ? (transaction.cardDiscountMinor / 100).toFixed(2) : ""
+  );
+  const [cardCredits, setCardCredits] = useState<CardCredit[]>([]);
+  const cardDiscountMinor = Math.round(Number.parseFloat(cardDiscount.replace(/,/g, "") || "0") * 100);
   const [fixedOn, setFixedOn] = useState(!!transaction?.commitmentId);
   const [commitmentId, setCommitmentId] = useState(transaction?.commitmentId ?? "");
   // How much of it went to each loan: one payment can repay several.
@@ -259,6 +267,20 @@ export function EditTransactionModal({
   }, []);
 
   // Who is in the picked group, for "Choose who".
+  // The card payments it could have been, asked for once it is a card bill.
+  const savedId = transaction?.id;
+  useEffect(() => {
+    if (kind !== "cardBill" || !savedId) return;
+    let live = true;
+    api
+      .get<{ credits: CardCredit[] }>(`/transactions/${savedId}/card-credits`)
+      .then((found) => live && setCardCredits(found.credits))
+      .catch(() => live && setCardCredits([]));
+    return () => {
+      live = false;
+    };
+  }, [kind, savedId]);
+
   useEffect(() => {
     setGroupDetail(null);
     if (!groupId) return;
@@ -674,6 +696,7 @@ export function EditTransactionModal({
       if (assigned > totalMinor) return `The people add up to more than ${total}.`;
     }
     if (kind === "cardBill" && !cardPaymentFor) return "Pick which card's bill this paid.";
+    if (kind === "cardBill" && !(cardDiscountMinor >= 0)) return "Type the discount as an amount, or leave it empty.";
     if (kind === "loan" && pickedLoans.length === 0) return "Say how much went to which loan.";
     if (kind === "loan" && pickedLoans.reduce((sum, split) => sum + split.amountMinor, 0) > totalMinor)
       return "The loans add up to more than the payment.";
@@ -719,6 +742,7 @@ export function EditTransactionModal({
       isSalary: !isDebit && kind === "salary",
       isEarmarked: !isDebit && kind === "earmark",
       cardPaymentFor: isDebit && kind === "cardBill" ? cardPaymentFor || null : null,
+      ...(isDebit && kind === "cardBill" ? { cardDiscountMinor } : {}),
       commitmentId: fixedApplies && fixedOn ? commitmentId || null : null,
       // Every loan it repays and how much went to each; short of the whole
       // payment is fine - the rest is saved as not put down to a loan yet.
@@ -887,6 +911,37 @@ export function EditTransactionModal({
         // automatic transfer detection can never find it.
         return (
           <>
+            {cardCredits.length > 0 && (
+              <div className="form-row">
+                <span className="card-credits-label">Which card got it?</span>
+                <div className="card-credits" role="group" aria-label="Payments your cards received">
+                  {cardCredits.map((credit) => {
+                    const picked = credit.cardId === cardPaymentFor && credit.discountMinor === cardDiscountMinor;
+                    return (
+                      <button
+                        key={credit.transactionId}
+                        type="button"
+                        className={`card-credit${picked ? " on" : ""}`}
+                        aria-pressed={picked}
+                        onClick={() => {
+                          setCardPaymentFor(credit.cardId);
+                          setCardDiscount(credit.discountMinor ? (credit.discountMinor / 100).toFixed(2) : "");
+                        }}
+                      >
+                        <span className="card-credit-main">
+                          <span className="card-credit-name">{credit.cardName}</span>
+                          <span className="card-credit-sub">
+                            {formatShortDate(credit.occurredAt)} ·{" "}
+                            {credit.discountMinor ? `${formatMoney(credit.discountMinor)} discount` : "same amount"}
+                          </span>
+                        </span>
+                        <span className="num">{formatMoney(credit.amountMinor)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <div className="form-row">
               <label htmlFor="e-cardbill">Which card's bill?</label>
               <select
@@ -903,6 +958,22 @@ export function EditTransactionModal({
                 ))}
               </select>
             </div>
+            <div className="form-row">
+              <label htmlFor="e-carddiscount">Discount (₹, optional)</label>
+              <input
+                id="e-carddiscount"
+                className="filter-input"
+                inputMode="decimal"
+                placeholder="0"
+                value={cardDiscount}
+                onChange={(e) => setCardDiscount(e.target.value)}
+              />
+            </div>
+            <p className="field-hint">
+              {cardDiscountMinor > 0
+                ? `The card got ${formatMoney(totalMinor + cardDiscountMinor)}: what you paid and the discount.`
+                : "If CRED or another app took something off, what it took off. The card got that much more."}
+            </p>
             <p className="field-hint">
               Counts as nothing. Every purchase on that card was already counted the day it happened, so
               counting the bill too would book the same money twice.

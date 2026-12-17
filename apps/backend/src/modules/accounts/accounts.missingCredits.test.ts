@@ -281,6 +281,65 @@ describe("finding money that came in without a text", () => {
   });
 });
 
+/** What the overview says the account holds, with any open gap counted in. */
+async function shownBalance(accountId = federalId): Promise<number> {
+  const accounts = await json(await call("/accounts/overview"));
+  return accounts.find((account: any) => account.id === accountId.toString()).balance.expectedMinor;
+}
+
+describe("a gap the ledger explains later on", () => {
+  it("closes when the credit is typed in for after the figure that showed it, and counts once", async () => {
+    await fiveThousandCameIn();
+    await detect();
+    assert.equal(await shownBalance(), 14_300_00);
+
+    // It came before noon on the 12th; written in that evening, at that hour.
+    await post("/transactions", {
+      type: "CREDIT",
+      amountMinor: 5_000_00,
+      merchant: "Puku",
+      accountId: federalId.toString(),
+      occurredAt: "2026-10-12T20:56:00+05:30",
+    });
+    await row(federalId, "DEBIT", 30_00, "2026-10-13T08:36:00+05:30", 14_270_00);
+    await detect();
+
+    assert.equal((await openCredits()).length, 0);
+    assert.equal(await shownBalance(), 14_270_00, "what the bank says, not 5,000 over it");
+    assert.equal((await drift.checkDriftForUser(userId)).length, 0);
+  });
+
+  it("keeps the gap when a payment goes missing after it", async () => {
+    await fiveThousandCameIn();
+    // 1,000 more has gone than the rows say: its own problem, not an answer.
+    await row(federalId, "DEBIT", 30_00, "2026-10-13T08:36:00+05:30", 13_270_00);
+    await detect();
+    assert.deepEqual((await openCredits()).map((credit) => credit.amountMinor), [5_000_00]);
+  });
+
+  it("finds no money in a statement's row that only knows its day", async () => {
+    await row(federalId, "DEBIT", 1_000_00, "2026-10-07T01:04:00+05:30", 9_000_00);
+    await row(federalId, "DEBIT", 5_000_00, "2026-10-07T09:30:00+05:30", 4_000_00);
+    // Made in the afternoon; the statement gives the day, so it sorts first.
+    await row(federalId, "DEBIT", 500_00, "2026-10-07T00:00:00+05:30", 3_500_00, { source: "STATEMENT", timeUnknown: true });
+    await row(federalId, "DEBIT", 50_00, "2026-10-08T16:22:00+05:30", 3_450_00);
+    await detect();
+
+    const open = await openCredits();
+    assert.ok(open.every((credit) => credit.amountMinor <= 500_00), JSON.stringify(open.map((credit) => credit.amountMinor)));
+    assert.equal(await shownBalance(), 3_450_00);
+  });
+
+  it("finds none in one figure out of step with the ones around it", async () => {
+    await row(federalId, "DEBIT", 500_00, "2026-10-05T10:00:00+05:30", 9_500_00);
+    await row(federalId, "DEBIT", 100_00, "2026-10-06T10:00:00+05:30", 4_400_00);
+    await row(federalId, "DEBIT", 100_00, "2026-10-07T10:00:00+05:30", 9_300_00);
+    await detect();
+    assert.equal((await openCredits()).length, 0);
+    assert.equal(await shownBalance(), 9_300_00);
+  });
+});
+
 describe("the passbook and the balances, with money still unexplained", () => {
   it("shows an amber row just before the figure that revealed it, so the column matches the bank", async () => {
     const { second } = await fiveThousandCameIn();

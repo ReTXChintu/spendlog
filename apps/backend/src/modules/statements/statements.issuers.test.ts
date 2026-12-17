@@ -293,3 +293,72 @@ describe("the generic reader as a fallback", () => {
     assert.equal(line.description, "SWIGGY BANGALORE");
   });
 });
+
+/**
+ * Laid out as the real one is, with other payees and references: the
+ * summary panel beside the table has run into the first few rows.
+ */
+describe("IndusInd (CRED RuPay)", () => {
+  const rows = [
+    "CRED IndusInd Bank RuPay Credit Card",
+    "Previous Balance",
+    "0.00 DR",
+    "Purchases & Other Charges",
+    "405.42",
+    "Effective 15th Jun'26, there will be changes in Late Payment Total Amount Due",
+    "Excluding Air MCCs & Interest Calculation. For details, visit 405.00 DR",
+    "Minimum Amount Due",
+    "MARKETING MESSAGE 1: MARKETING MESSAGE 2:",
+    "100.00",
+    "Payment Due Date",
+    "02/01/2027",
+    "ACCOUNT SUMMARY",
+    "Statement Period",
+    "Date Transaction Details Merchant Category CRED Points Amount (in ` )",
+    "14/11/2026 To 13/12/2026",
+    "Purchases & Cash Transactions for A PERSON (Credit Card No. 3561XXXXXXXX4321)",
+    "19/11/2026 UPI CORNER TEA STALL 600000000001 RESTAURANTS 0 38.00 DR Statement Date",
+    "19/11/2026 UPI A SHOPKEEPER 600000000002 RESTAURANTS 0 77.00 DR 13/12/2026",
+    "19/11/2026 UPI CORNER STORE 600000000003 GROCERY & 1 105.00 DR",
+    "SUPERMARKET Total Outstanding",
+    "(Including Loans)",
+    "23/11/2026 UPI SNACK BAR 600000000004 RESTAURANTS 0 43.00 DR 405.42 DR",
+    "24/11/2026 UPI CORNER STORE 600000000005 GROCERY & 0 140.00 DR",
+    "SUPERMARKET",
+    "29/11/2026 UPI FUEL SURCHARGE AND GST 600000000006 0 2.42 DR",
+    "01/12/2026 PAYMENT RECEIVED THANK YOU 0 1,000.00 CR",
+    "Total 1 405.42",
+  ];
+
+  it("is recognised by its bank and its columns", () => {
+    assert.equal(readerFor(rows).name, "IndusInd");
+  });
+
+  it("reads each amount as its own, whatever the panel beside the table added", () => {
+    const { lines } = parseStatementRows(rows);
+    assert.deepEqual(
+      lines.map((line) => [line.description, line.amountMinor, line.type]),
+      [
+        ["CORNER TEA STALL", 3800, "DEBIT"],
+        ["A SHOPKEEPER", 7700, "DEBIT"],
+        ["CORNER STORE", 10500, "DEBIT"],
+        ["SNACK BAR", 4300, "DEBIT"],
+        ["CORNER STORE", 14000, "DEBIT"],
+        ["FUEL SURCHARGE AND GST", 242, "DEBIT"],
+        ["PAYMENT RECEIVED THANK YOU", 100000, "CREDIT"],
+      ]
+    );
+    const charged = lines.filter((line) => line.type === "DEBIT").reduce((sum, line) => sum + line.amountMinor, 0);
+    assert.equal(charged, 40542, "what the statement says was charged");
+    assert.equal(lines.at(-1)!.kind, "PAYMENT");
+  });
+
+  it("finds the statement's own date and figures", () => {
+    const parsed = parseStatementRows(rows);
+    assert.equal(istDayKey(parsed.statementDate!), "2026-12-13");
+    assert.equal(istDayKey(parsed.dueDate!), "2027-01-02");
+    assert.equal(parsed.totalDueMinor, 40500);
+    assert.equal(parsed.minimumDueMinor, 10000);
+    assert.equal(parsed.last4, "4321");
+  });
+});

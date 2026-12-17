@@ -502,3 +502,90 @@ describe("the card's statement", () => {
     assert.deepEqual(result.inAppNotOnStatement, []);
   });
 });
+
+/**
+ * CRED took 13,475.83 and the card received 13,488.83: thirteen rupees off.
+ */
+describe("a card bill paid at a discount", () => {
+  const CRED_SMS =
+    "Debited Rs 13475.83 from a/c X5130 on 05Oct26 13:47 via UPI to CRED Club. Ref 600000000007.Bal Rs 84431.44. Not you?Call 18004251199 -Federal Bank";
+  const ICICI_SMS =
+    "Payment of Rs 13,488.83 has been received on your ICICI Bank Credit Card XX2009 through Bharat Bill Payment System on 05-OCT-26.";
+  const send = (rawText: string, at: string) =>
+    ingest.ingestRawMessage({ userId, rawText, source: "SMS", sourceRef: `d${at}`, receivedAt: new Date(at) });
+
+  async function sides() {
+    const debit = await models.Transaction.findOne({ userId, type: "DEBIT" }).orFail();
+    const credits = await cardCredits(iciciCardId);
+    return { debit, credits };
+  }
+
+  for (const [name, order] of [
+    ["the bank's message first", [CRED_SMS, ICICI_SMS]],
+    ["the card's message first", [ICICI_SMS, CRED_SMS]],
+  ] as const) {
+    it(`is matched by itself, ${name}`, async () => {
+      await send(order[0], "2026-10-05T13:48:00+05:30");
+      await send(order[1], "2026-10-05T14:02:37+05:30");
+      const { debit, credits } = await sides();
+      assert.equal(credits.length, 1);
+      assert.equal(debit.cardDiscountMinor, 13_00);
+      assert.equal(String(debit.cardPaymentFor), String(iciciCardId));
+      assert.equal(String(debit.transferPairId), String(credits[0]._id));
+      assert.equal(String(credits[0].transferPairId), String(debit._id));
+      assert.equal(debit.countedAmountMinor, 0);
+      // The bill had all of it paid; the bank let go of what it said.
+      assert.equal(await bills.paidTowards(userId, iciciCardId, on("2026-10-01")), 13_488_83);
+      assert.equal(debit.amountMinor, 13_475_83);
+    });
+  }
+
+  it("is left to the person when two card payments could be it, and takes the one they pick", async () => {
+    await send(CRED_SMS, "2026-10-05T13:48:00+05:30");
+    const { debit } = await sides();
+    const first = await row({ accountId: iciciCardId, type: "CREDIT", amountMinor: 13_488_83, isTransfer: true, rawText: ICICI_SMS });
+    const second = await row({ accountId: hdfcCardId, type: "CREDIT", amountMinor: 13_500_00, isTransfer: true, rawText: "Payment received on your card" });
+
+    const { credits } = await json(await call(`/transactions/${debit._id}/card-credits`));
+    assert.deepEqual(
+      credits.map((credit: any) => [credit.cardId, credit.discountMinor]),
+      [[iciciCardId.toString(), 13_00], [hdfcCardId.toString(), 24_17]]
+    );
+
+    const response = await patch(debit._id, { isTransfer: false, cardPaymentFor: hdfcCardId.toString(), cardDiscountMinor: 24_17 });
+    assert.equal(response.status, 200);
+    assert.equal((await json(response)).transferLeg.action, "paired");
+    assert.equal(String((await fresh(second._id))!.transferPairId), String(debit._id));
+    assert.equal((await fresh(first._id))!.transferPairId, null);
+
+    // Changed to the other: the first choice is let go of.
+    await patch(debit._id, { cardPaymentFor: iciciCardId.toString(), cardDiscountMinor: 13_00 });
+    assert.equal(String((await fresh(first._id))!.transferPairId), String(debit._id));
+    assert.equal((await fresh(second._id))!.transferPairId, null);
+  });
+
+  it("does not take a bigger difference for a discount", async () => {
+    await send(CRED_SMS, "2026-10-05T13:48:00+05:30");
+    await send(ICICI_SMS.replace("13,488.83", "13,788.83"), "2026-10-05T14:02:37+05:30");
+    const { debit, credits } = await sides();
+    assert.equal(debit.cardDiscountMinor, null);
+    assert.equal(debit.transferPairId, null);
+    assert.equal(credits[0].transferPairId, null);
+  });
+
+  it("is written into the card's side when the card never said anything, and goes with the card bill", async () => {
+    const debit = await bankDebit({ amountMinor: 990_00 });
+    await patch(debit._id, { cardPaymentFor: hdfcCardId.toString(), cardDiscountMinor: 10_00 });
+    let [leg] = await cardCredits(hdfcCardId);
+    assert.equal(leg.amountMinor, 1000_00);
+
+    await patch(debit._id, { cardDiscountMinor: 0 });
+    [leg] = await cardCredits(hdfcCardId);
+    assert.equal(leg.amountMinor, 990_00);
+
+    await patch(debit._id, { cardDiscountMinor: 10_00 });
+    await patch(debit._id, { cardPaymentFor: null });
+    assert.equal((await fresh(debit._id))!.cardDiscountMinor, null);
+    assert.equal((await cardCredits(hdfcCardId)).length, 0);
+  });
+});

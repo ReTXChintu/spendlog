@@ -441,7 +441,12 @@ export function findCardLast4(rows: string[]): string | null {
  * summary block cannot be read is still worth reconciling on its lines
  * alone, so nothing here is allowed to fail the whole parse.
  */
-export function parseStatementRows(rows: string[]): ParsedStatement {
+export function parseStatementRows(extracted: string[]): ParsedStatement {
+  // The reader the headers point at, which may have to put the rows right
+  // before anything - the summary as much as the table - is read off them.
+  const preferred = readerFor(extracted);
+  const rows = preferred.prepare?.(extracted) ?? extracted;
+
   let statementDate =
     findLabelledDate(rows, /statement\s*(?:date|generated\s*on)/i) ?? findLabelledDate(rows, /\bstatement\b/i);
 
@@ -471,7 +476,6 @@ export function parseStatementRows(rows: string[]): ParsedStatement {
   // somebody else's. Before this, a reader chosen and then failing meant
   // "no transaction table could be found in this file" - which was never
   // true of the file, only of the one reader that had been tried.
-  const preferred = readerFor(rows);
   const { reader, lines } = firstReaderThatFinds(rows, preferred, fallbackYear);
 
   const settled = reader.kind === "BANK" ? directionsFromBalance(lines) : lines;

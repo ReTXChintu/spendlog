@@ -13,6 +13,7 @@ import {
   recogniseCardBill,
 } from "./cards.billPayment";
 import { ensureCardBillLeg } from "./cards.billLeg";
+import { autoDiscountLimit, AUTO_DISCOUNT_MAX_MINOR, cardSideMinor, looksDiscounted } from "./cards.discount";
 
 /**
  * Marking card bill payments as they arrive, and in what was imported
@@ -232,6 +233,11 @@ async function applyMatch(transaction: HydratedDocument<TransactionDoc>, match: 
  * same card where both name one - two bills of the same amount paid in
  * the same week are not rare, and pairing on the amount alone would mix
  * them up.
+ *
+ * Equal amounts first. With none, a payment CRED took a few rupees off
+ * (cards.discount): the one card payment a little over the debit, when
+ * there is exactly one and it is known which card - and the difference is
+ * kept on the debit.
  */
 async function pairSides(
   transaction: HydratedDocument<TransactionDoc>,
@@ -242,11 +248,12 @@ async function pairSides(
 
   const isDebit = transaction.type === "DEBIT";
   const at = transaction.occurredAt.getTime();
-  const candidates = await Transaction.find({
+  const ours = isDebit ? cardSideMinor(transaction) : transaction.amountMinor;
+  const search = (amountMinor: number | Record<string, number>) => Transaction.find({
     userId: transaction.userId,
     _id: { $ne: transaction._id },
     type: isDebit ? "CREDIT" : "DEBIT",
-    amountMinor: transaction.amountMinor,
+    amountMinor,
     transferPairId: null,
     kindEditedAt: null,
     occurredAt: isDebit
@@ -255,7 +262,7 @@ async function pairSides(
   });
 
   const ourCard = (isDebit ? transaction.cardPaymentFor?.toString() : undefined) ?? match.cardId;
-  const paired = candidates
+  const fitting = (candidates: HydratedDocument<TransactionDoc>[]) => candidates
     .filter((candidate) => mayRecognise(candidate) || candidate.cardPaymentFor || candidate.isTransfer)
     .map((candidate) => {
       // A debit already linked to a card - by hand, or by a statement -
@@ -280,12 +287,29 @@ async function pairSides(
     })
     .sort(
       (a, b) => Math.abs(a.candidate.occurredAt.getTime() - at) - Math.abs(b.candidate.occurredAt.getTime() - at)
-    )[0];
+    );
+
+  let paired = fitting(await search(ours)).at(0);
+  if (!paired && !(isDebit && transaction.cardDiscountMinor != null)) {
+    const near = fitting(
+      await search(
+        isDebit
+          ? { $gt: ours, $lte: ours + autoDiscountLimit(ours) }
+          : { $lt: ours, $gte: ours - AUTO_DISCOUNT_MAX_MINOR }
+      )
+    ).filter(({ candidate, otherCard }) => {
+      const [paid, credited] = isDebit ? [ours, candidate.amountMinor] : [candidate.amountMinor, ours];
+      const told = !isDebit && candidate.cardDiscountMinor != null;
+      return Boolean(ourCard ?? otherCard) && !told && looksDiscounted(paid, credited);
+    });
+    if (near.length === 1) paired = near[0];
+  }
   if (!paired) return;
 
   const debit = isDebit ? transaction : paired.candidate;
   const credit = isDebit ? paired.candidate : transaction;
   const card = ourCard ?? paired.otherCard ?? null;
+  if (credit.amountMinor > debit.amountMinor) debit.cardDiscountMinor = credit.amountMinor - debit.amountMinor;
 
   // The debit side, marked if it was not yet - the CRED case - and given
   // its card if only the card side knew it.
