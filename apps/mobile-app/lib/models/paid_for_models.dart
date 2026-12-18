@@ -70,13 +70,26 @@ class BillReading {
   final String? merchant;
   final String? date;
 
-  const BillReading({required this.items, this.totalMinor, this.merchant, this.date});
+  /// Taken off the items' prices, and added on top of them, as the bill says.
+  final int? discountMinor;
+  final int? chargesMinor;
+
+  const BillReading({
+    required this.items,
+    this.totalMinor,
+    this.merchant,
+    this.date,
+    this.discountMinor,
+    this.chargesMinor,
+  });
 
   factory BillReading.fromJson(Map<String, dynamic> json) => BillReading(
         items: TransactionItem.listFrom(json['items']),
         totalMinor: _intOrNull(json['totalMinor']),
         merchant: _str(json['merchant']),
         date: _str(json['date']),
+        discountMinor: _intOrNull(json['discountMinor']),
+        chargesMinor: _intOrNull(json['chargesMinor']),
       );
 }
 

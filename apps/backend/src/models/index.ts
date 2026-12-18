@@ -878,6 +878,12 @@ export interface TransactionDoc {
   forFamily: FamilyPart[];
   /// What a payment bought, line by line ("Paid for" in the editor).
   items: TransactionItem[];
+  /// Taken off the items' prices on the bill - a voucher, a coupon, a
+  /// discount, cashback used - and added on top of them: taxes charged
+  /// separately, delivery and platform fees. So a bill's own prices can be
+  /// kept and still come to what was paid: items + charges - discount.
+  itemsDiscountMinor: number;
+  itemsChargesMinor: number;
   /// Bills and invoices kept against it; the files are on disk.
   receipts: TransactionReceipt[];
   /// Only the day is known, not the time: a row a statement added, which
@@ -962,8 +968,9 @@ export interface TransactionItem {
   /// As written: "2", "5 kg", "1 dozen". Free text, because a unit is
   /// part of what was bought and a number alone would lose it.
   quantity: string | null;
-  /// What this line cost, when known. Together they never come to more
-  /// than the payment; what is left is simply not listed.
+  /// What this line cost, when known, as the bill prints it. Together,
+  /// with the bill's charges added and its discount taken off, they never
+  /// come to more than the payment; what is left is simply not listed.
   amountMinor: number | null;
 }
 
@@ -1226,6 +1233,8 @@ const transactionSchema = new Schema<TransactionDoc>(
       default: [],
     },
     items: { type: [transactionItemSchema], default: [] },
+    itemsDiscountMinor: { type: Number, default: 0, min: 0 },
+    itemsChargesMinor: { type: Number, default: 0, min: 0 },
     receipts: { type: [transactionReceiptSchema], default: [] },
     sources: { type: [transactionSourceSchema], default: [] },
     mergedFrom: { type: [mergedSnapshotSchema], default: [] },

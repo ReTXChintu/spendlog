@@ -54,16 +54,38 @@ class PaidForLine {
 String _rupees(int minor) => minor % 100 == 0 ? '${minor ~/ 100}' : (minor / 100).toStringAsFixed(2);
 
 class PaidForController extends ChangeNotifier {
-  PaidForController(
-      {this.transactionId, List<TransactionItem> items = const [], List<TransactionReceipt> receipts = const []})
-      : lines = items.isEmpty ? [PaidForLine()] : [for (final item in items) PaidForLine.from(item)],
-        receipts = [...receipts];
+  PaidForController({
+    this.transactionId,
+    List<TransactionItem> items = const [],
+    List<TransactionReceipt> receipts = const [],
+    int discountMinor = 0,
+    int chargesMinor = 0,
+  })  : lines = items.isEmpty ? [PaidForLine()] : [for (final item in items) PaidForLine.from(item)],
+        receipts = [...receipts],
+        discount = TextEditingController(text: discountMinor > 0 ? _rupees(discountMinor) : ''),
+        charges = TextEditingController(text: chargesMinor > 0 ? _rupees(chargesMinor) : ''),
+        showAdjust = discountMinor > 0 || chargesMinor > 0;
 
   /// Null until the payment exists on the server.
   String? transactionId;
 
   final List<PaidForLine> lines;
   final List<TransactionReceipt> receipts;
+
+  /// What the bill took off the items' prices - a voucher, a coupon - and
+  /// added on top of them: taxes charged separately, fees. The items keep
+  /// the bill's own prices; these make them come to what was paid.
+  final TextEditingController discount;
+  final TextEditingController charges;
+
+  /// Whether the two boxes are shown: when either has something, or the
+  /// person asked for them.
+  bool showAdjust;
+
+  void openAdjust() {
+    showAdjust = true;
+    notifyListeners();
+  }
 
   /// Picked for a payment not saved yet; sent once it is.
   final List<PickedReceipt> pending = [];
@@ -107,8 +129,15 @@ class PaidForController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// What the prices typed come to, ignoring any that aren't amounts yet.
-  int get listedMinor => lines.fold<int>(0, (sum, line) => sum + (parseRupees(line.price.text) ?? 0));
+  /// What the items' prices come to, ignoring any that aren't amounts yet.
+  int get itemsMinor => lines.fold<int>(0, (sum, line) => sum + (parseRupees(line.price.text) ?? 0));
+
+  int get discountMinor => parseRupees(discount.text) ?? 0;
+  int get chargesMinor => parseRupees(charges.text) ?? 0;
+
+  /// What the list comes to once the bill's charges are added and its
+  /// discount taken off - what is set against the payment.
+  int get listedMinor => itemsMinor + chargesMinor - discountMinor;
 
   bool get anyPrice => lines.any((line) => line.price.text.trim().isNotEmpty);
 
@@ -124,11 +153,25 @@ class PaidForController extends ChangeNotifier {
       if (name.length > 120) return '"${name.substring(0, 20)}…" is too long a name for one thing.';
       if (line.quantity.text.trim().length > 40) return "The quantity of $name is too long - say it in a few words.";
     }
+    for (final (box, what) in [(discount, 'discount'), (charges, 'charges')]) {
+      if (box.text.trim().isNotEmpty && parseRupees(box.text) == null) return 'Type the $what as an amount, or leave it empty.';
+    }
+    if (discountMinor > itemsMinor + chargesMinor) {
+      return 'The discount of ${formatMoney(discountMinor)} is more than the things listed. Check it.';
+    }
     if (listedMinor > totalMinor) {
-      return 'The things listed come to ${formatMoney(listedMinor)}, but the payment is ${formatMoney(totalMinor)}. '
-          'Check the prices.';
+      final adjusted = discountMinor > 0 || chargesMinor > 0 ? ' after the discount and charges' : '';
+      return 'The things listed come to ${formatMoney(listedMinor)}$adjusted, but the payment is '
+          '${formatMoney(totalMinor)}. Check the prices.';
     }
     return null;
+  }
+
+  /// The discount and charges to send with the items - nothing to adjust
+  /// when no item is named.
+  Map<String, int> adjustBody() {
+    final any = lines.any((line) => line.name.text.trim().isNotEmpty);
+    return {'itemsDiscountMinor': any ? discountMinor : 0, 'itemsChargesMinor': any ? chargesMinor : 0};
   }
 
   /// The lines to send, blanks left out.
@@ -281,6 +324,13 @@ class PaidForController extends ChangeNotifier {
         lines.clear();
       }
       lines.addAll(fresh);
+      // The bill's own discount and charges, when it printed any - over
+      // what was there only when the lines were replaced too.
+      final readDiscount = reading.discountMinor;
+      final readCharges = reading.chargesMinor;
+      if (readDiscount != null && (replace || discount.text.trim().isEmpty)) discount.text = _rupees(readDiscount);
+      if (readCharges != null && (replace || charges.text.trim().isEmpty)) charges.text = _rupees(readCharges);
+      if (readDiscount != null || readCharges != null) showAdjust = true;
       final count = fresh.length == 1 ? '1 item' : '${fresh.length} items';
       final total = reading.totalMinor;
       notice = [
@@ -302,6 +352,8 @@ class PaidForController extends ChangeNotifier {
     for (final line in lines) {
       line.dispose();
     }
+    discount.dispose();
+    charges.dispose();
     super.dispose();
   }
 }
@@ -353,7 +405,14 @@ class PaidForSection extends StatelessWidget {
               if (i > 0) const SizedBox(height: 8),
               _lineRow(context, i),
             ],
-            Row(
+            if (paid.showAdjust) ...[
+              const SizedBox(height: 8),
+              _adjustRow(context, 'Discount', 'Voucher, coupon, cashback', paid.discount, 'paid-for-discount', '− ₹'),
+              const SizedBox(height: 8),
+              _adjustRow(context, 'Charges', 'Taxes added, fees, delivery', paid.charges, 'paid-for-charges', '+ ₹'),
+            ],
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 TextButton.icon(
                   key: const ValueKey('paid-for-add-item'),
@@ -361,7 +420,21 @@ class PaidForSection extends StatelessWidget {
                   icon: DsIcon(DsIcons.plus, size: 16, color: enabled ? c.ac : c.tx3),
                   label: const Text('Add item'),
                 ),
-                const SizedBox(width: 8),
+                if (!paid.showAdjust)
+                  TextButton(
+                    key: const ValueKey('paid-for-add-adjust'),
+                    onPressed: enabled ? paid.openAdjust : null,
+                    // Compact, so it sits beside "Add item" rather than a line below.
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(0, 48),
+                    ),
+                    child: const Text('Discount or charges'),
+                  ),
+              ],
+            ),
+            Row(
+              children: [
                 Expanded(
                   child: paid.anyPrice
                       ? Text(
@@ -515,6 +588,45 @@ class PaidForSection extends StatelessWidget {
             onPressed: enabled ? () => controller.removeLine(index) : null,
             icon: DsIcon(DsIcons.x, size: 16, color: c.tx3),
           ),
+      ],
+    );
+  }
+
+  /// "Discount  [Voucher, coupon, cashback]  [− ₹ 500]" - lined up with
+  /// the items' prices, so the list reads down to what was paid.
+  Widget _adjustRow(BuildContext context, String label, String hint, TextEditingController box, String key, String prefix) {
+    final c = context.c;
+    return Row(
+      children: [
+        Expanded(
+          child: Text.rich(
+            TextSpan(children: [
+              TextSpan(text: label, style: TextStyle(color: c.tx, fontSize: 14, fontWeight: FontWeight.w600)),
+              TextSpan(text: '  $hint', style: TextStyle(color: c.tx3, fontSize: 12)),
+            ]),
+            maxLines: 2,
+          ),
+        ),
+        const SizedBox(width: 6),
+        SizedBox(
+          width: 96,
+          child: TextField(
+            key: ValueKey(key),
+            controller: box,
+            enabled: enabled,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => controller.touch(),
+            style: kNum.copyWith(color: c.tx, fontSize: 14),
+            decoration: InputDecoration(
+              hintText: '0',
+              prefixText: '$prefix ',
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+            ),
+          ),
+        ),
+        // Where a line's remove button sits, so the boxes line up with the prices.
+        const SizedBox(width: 40),
       ],
     );
   }

@@ -31,10 +31,12 @@ http.Response _json(Object body, [int status = 200]) =>
     http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json; charset=utf-8'});
 
 Map<String, dynamic> _payment(
-        {List<Map<String, dynamic>> items = const [], List<Map<String, dynamic>> receipts = const []}) =>
+        {List<Map<String, dynamic>> items = const [],
+        List<Map<String, dynamic>> receipts = const [],
+        int amountMinor = 100000}) =>
     {
       'id': '650000000000000000000001',
-      'amountMinor': 100000,
+      'amountMinor': amountMinor,
       'type': 'DEBIT',
       'merchant': 'Reliance Smart',
       'source': 'SMS',
@@ -204,6 +206,60 @@ void main() {
       {'name': 'Basmati Rice', 'quantity': '5 kg', 'amountMinor': 45000},
       {'name': 'Sunflower Oil', 'quantity': '1 L', 'amountMinor': 7000},
     ]);
+  });
+
+  testWidgets("a bill's voucher and fee are read with its prices, so they come to what was paid", (tester) async {
+    // Amazon: ₹1,005 of things, a ₹5 fee, a ₹500 voucher - ₹510 paid.
+    final requests = await _edit(
+      tester,
+      _payment(receipts: [_bill], amountMinor: 51000),
+      () async {
+        expect(find.byKey(const ValueKey('paid-for-discount')), findsNothing, reason: 'hidden until there is one');
+        await tester.ensureVisible(find.byKey(const ValueKey('paid-for-read')));
+        await tester.tap(find.byKey(const ValueKey('paid-for-read')));
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(find.byKey(const ValueKey('paid-for-discount'))).controller!.text, '500');
+        expect(tester.widget<TextField>(find.byKey(const ValueKey('paid-for-charges'))).controller!.text, '5');
+        expect(find.text('₹510.00 of ₹510.00 listed'), findsOneWidget);
+      },
+      answer: (request) async {
+        final path = request.url.path;
+        if (path.endsWith('/receipts/${_bill['id']}/read')) {
+          return _json({
+            'items': [
+              {'name': 'Harpic', 'quantity': '1', 'amountMinor': 42300},
+              {'name': 'Lux Body Wash', 'quantity': '1', 'amountMinor': 16300},
+              {'name': 'Vim Dishwash Liquid', 'quantity': '1', 'amountMinor': 41900},
+            ],
+            'totalMinor': 51000,
+            'discountMinor': 50000,
+            'chargesMinor': 500,
+            'merchant': 'Reliance Smart',
+            'paymentMinor': 51000,
+          });
+        }
+        if (path.endsWith('/receipts/${_bill['id']}')) {
+          return http.Response.bytes(_photo, 200, headers: {'content-type': 'image/jpeg'});
+        }
+        return null;
+      },
+    );
+    final saved = _patched(requests);
+    expect((saved['items'] as List).length, 3);
+    expect(saved['itemsDiscountMinor'], 50000);
+    expect(saved['itemsChargesMinor'], 500);
+  });
+
+  testWidgets('a discount bigger than the things listed is refused', (tester) async {
+    final requests = await _edit(tester, _payment(), () async {
+      await _line(tester, 0, 'Soap', price: '50');
+      await tester.tap(find.byKey(const ValueKey('paid-for-add-adjust')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('paid-for-discount')), '60');
+      await tester.pump();
+    });
+    expect(requests.where((r) => r.method == 'PATCH'), isEmpty);
+    expect(find.textContaining('discount of ₹60.00 is more than the things listed'), findsOneWidget);
   });
 
   testWidgets('without a Gemini key, reading says where to add one', (tester) async {

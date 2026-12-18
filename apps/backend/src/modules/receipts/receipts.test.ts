@@ -164,6 +164,33 @@ describe("what a payment was for", () => {
     assert.equal((await models.Transaction.findById(row.id).lean())!.items.length, 0);
   });
 
+  it("keeps a bill's own prices, with its discount and charges, as long as they come to what was paid", async () => {
+    // Amazon: ₹1,005 of things, a ₹5 marketplace fee, a ₹500 voucher - ₹510 paid.
+    const things = [
+      { name: "Harpic", quantity: "1", amountMinor: 423_00 },
+      { name: "Lux Body Wash", quantity: "1", amountMinor: 163_00 },
+      { name: "Vim Dishwash Liquid", quantity: "1", amountMinor: 419_00 },
+    ];
+    const made = await pay({ amountMinor: 510_00, items: things, itemsDiscountMinor: 500_00, itemsChargesMinor: 5_00 });
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    assert.deepEqual([made.body.itemsDiscountMinor, made.body.itemsChargesMinor], [500_00, 5_00]);
+
+    const noVoucher = await pay({ amountMinor: 510_00, items: things, itemsChargesMinor: 5_00 });
+    assert.equal(noVoucher.status, 400);
+    assert.match(noVoucher.body.error, /come to ₹1010\.00 after the discount and charges, but the payment is ₹510\.00/);
+    const silly = await pay({ amountMinor: 510_00, items: [{ name: "Soap", amountMinor: 50_00 }], itemsDiscountMinor: 60_00 });
+    assert.match(silly.body.error, /discount of ₹60\.00 is more than the things listed/);
+
+    // Kept through an edit that leaves them out; gone with the items.
+    const row = made.body;
+    assert.equal((await call(`/transactions/${row.id}`, { method: "PATCH", body: { note: "Monthly" } })).status, 200);
+    const kept = (await models.Transaction.findById(row.id).lean())!;
+    assert.deepEqual([kept.itemsDiscountMinor, kept.itemsChargesMinor], [500_00, 5_00]);
+    await call(`/transactions/${row.id}`, { method: "PATCH", body: { items: [] } });
+    const cleared = (await models.Transaction.findById(row.id).lean())!;
+    assert.deepEqual([cleared.itemsDiscountMinor, cleared.itemsChargesMinor], [0, 0]);
+  });
+
   it("is a payment's only: money in buys nothing", async () => {
     const credit = await pay({ type: "CREDIT", items: [{ name: "Rice" }] });
     assert.deepEqual(credit.body.items, []);
@@ -271,6 +298,8 @@ describe("reading what was bought off a bill", () => {
       merchant: "  Reliance Smart  ",
       date: "2026-12-16",
       total: 998.5,
+      discount: "-50.00",
+      charges: "₹28.50",
       items: [
         { name: "Basmati Rice", quantity: "5 kg", price: 450 },
         { name: "Sunflower Oil", quantity: null, price: "₹1,20.50" },
@@ -287,6 +316,8 @@ describe("reading what was bought off a bill", () => {
       { name: "Carry Bag", quantity: "1", amountMinor: null },
     ]);
     assert.equal(read.body.totalMinor, 998_50);
+    assert.equal(read.body.discountMinor, 50_00, "taken off, however it was written");
+    assert.equal(read.body.chargesMinor, 28_50);
     assert.equal(read.body.merchant, "Reliance Smart");
     assert.equal(read.body.date, "2026-12-16");
     assert.equal(read.body.paymentMinor, 1000_00);

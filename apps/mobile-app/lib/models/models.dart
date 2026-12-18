@@ -400,6 +400,12 @@ class Transaction {
   final List<TransactionItem> items;
   final List<TransactionReceipt> receipts;
 
+  /// What the bill took off the items' prices (a voucher, a coupon) and
+  /// added on top of them (taxes charged separately, fees), so the bill's
+  /// own prices can be kept and still come to what was paid.
+  final int itemsDiscountMinor;
+  final int itemsChargesMinor;
+
   /// On a card bill payment: what the card got beyond what left the bank,
   /// when whoever took it (CRED) knocked something off.
   final int? cardDiscountMinor;
@@ -512,6 +518,8 @@ class Transaction {
     this.forFamily = const [],
     this.items = const [],
     this.receipts = const [],
+    this.itemsDiscountMinor = 0,
+    this.itemsChargesMinor = 0,
     this.commitmentId,
     this.subscriptionId,
     this.countInMonth,
@@ -631,6 +639,8 @@ class Transaction {
         forFamily: FamilyPart.listFrom(json['forFamily']),
         items: TransactionItem.listFrom(json['items']),
         receipts: TransactionReceipt.listFrom(json['receipts']),
+        itemsDiscountMinor: (json['itemsDiscountMinor'] as num?)?.round() ?? 0,
+        itemsChargesMinor: (json['itemsChargesMinor'] as num?)?.round() ?? 0,
         commitmentId: json['commitmentId'] as String?,
         subscriptionId: json['subscriptionId'] as String?,
         countInMonth: json['countInMonth'] as String?,

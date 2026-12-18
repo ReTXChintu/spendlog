@@ -436,7 +436,13 @@ class _EditSheetState extends State<_EditSheet> {
     _isSpecial = t?.isSpecial ?? false;
     _cardPaymentFor = t?.cardPaymentFor;
     _forFamily = [...?t?.forFamily];
-    _bought = PaidForController(transactionId: t?.id, items: t?.items ?? const [], receipts: t?.receipts ?? const []);
+    _bought = PaidForController(
+      transactionId: t?.id,
+      items: t?.items ?? const [],
+      receipts: t?.receipts ?? const [],
+      discountMinor: t?.itemsDiscountMinor ?? 0,
+      chargesMinor: t?.itemsChargesMinor ?? 0,
+    );
     final discount = t?.cardDiscountMinor ?? 0;
     if (discount > 0) _cardDiscount.text = _rupees(discount);
     _commitmentId = t?.commitmentId;
@@ -2280,6 +2286,8 @@ class _EditSheetState extends State<_EditSheet> {
       // What it bought. An edit always says, so lines taken off go; a
       // transfer or a card bill bought nothing.
       if (_isDebit || !_isNew) 'items': _boughtApplies ? _bought.itemsBody() : <Map<String, dynamic>>[],
+      // The bill's discount and charges, with the items they adjust.
+      if (_isDebit || !_isNew) ...(_boughtApplies ? _bought.adjustBody() : {'itemsDiscountMinor': 0, 'itemsChargesMinor': 0}),
       ...groupFields,
     };
     // A split the group keeps is worked out by the server from who is in

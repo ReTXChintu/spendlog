@@ -19,6 +19,10 @@ export interface ReadBill {
   items: ReadItem[];
   /// The bill's grand total, as printed, when there is one.
   totalMinor: number | null;
+  /// Taken off the items' prices: discounts, coupons, vouchers, cashback used.
+  discountMinor: number | null;
+  /// Added on top of them: taxes charged separately, fees, delivery.
+  chargesMinor: number | null;
   /// The shop or company the bill is from.
   merchant: string | null;
   /// The day on the bill, YYYY-MM-DD.
@@ -38,8 +42,13 @@ const INSTRUCTION = [
     "'500 g'). A pack size in the product's name ('Pack of 2', '1 L') stays in the name. null when not shown.",
   "- price: the amount for that whole line in rupees (quantity times rate), after any discount printed on the " +
     "same line. null when the line shows no amount.",
-  "- Leave out taxes (GST, CGST, SGST, cess), service charge, delivery fees, round-off, discounts and totals " +
-    "as items: they are not products. Put the bill's grand total, the amount actually paid, in total.",
+  "- Taxes, fees, discounts and totals are not items. Leave them out of items and put them here instead:",
+  "- charges: everything added on top of the items' prices, together - taxes charged separately (GST, CGST, " +
+    "SGST, cess), service charge, delivery, packaging, platform, marketplace or convenience fees, a round-off " +
+    "upward. Not taxes already included in the items' prices. null when there are none.",
+  "- discount: everything taken off the items' prices, together, as a positive amount - discounts, coupons, " +
+    "vouchers, gift cards, reward points or cashback used, a round-off downward. null when there is none.",
+  "- total: the bill's grand total, the amount actually paid.",
   "- merchant: the shop's or company's name from the top of the bill, or null.",
   "- date: the bill's date as YYYY-MM-DD, or null.",
   "- If the picture is not a bill, return an empty items list.",
@@ -58,6 +67,8 @@ const SCHEMA = {
     merchant: { type: "STRING", nullable: true, maxLength: 100 },
     date: { type: "STRING", nullable: true, maxLength: 10 },
     total: { type: "STRING", nullable: true, maxLength: 16 },
+    charges: { type: "STRING", nullable: true, maxLength: 16 },
+    discount: { type: "STRING", nullable: true, maxLength: 16 },
     items: {
       type: "ARRAY",
       maxItems: MAX_ITEMS,
@@ -73,14 +84,16 @@ const SCHEMA = {
       },
     },
   },
-  required: ["merchant", "date", "total", "items"],
-  propertyOrdering: ["merchant", "date", "items", "total"],
+  required: ["merchant", "date", "total", "charges", "discount", "items"],
+  propertyOrdering: ["merchant", "date", "items", "charges", "discount", "total"],
 };
 
 interface Answer {
   merchant?: unknown;
   date?: unknown;
   total?: unknown;
+  charges?: unknown;
+  discount?: unknown;
   items?: unknown;
 }
 
@@ -124,6 +137,9 @@ export function cleanBill(answer: Answer): ReadBill {
   return {
     items,
     totalMinor: toMinor(answer.total) || null,
+    // A discount written as "-500.00" is still 500 taken off.
+    discountMinor: toMinor(typeof answer.discount === "string" ? answer.discount.replace(/^\s*[-−]/, "") : answer.discount) || null,
+    chargesMinor: toMinor(answer.charges) || null,
     merchant: text(answer.merchant, 120),
     date,
   };

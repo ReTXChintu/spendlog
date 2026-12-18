@@ -104,6 +104,17 @@ export function usePaidFor(args: PaidForArgs) {
   const [readingId, setReadingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; merchant: string | null } | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  // What the bill took off the items' prices and added on top of them. The
+  // items keep the bill's own prices; these make them come to what was paid.
+  const [discount, setDiscount] = useState(() =>
+    transaction?.itemsDiscountMinor ? rupeesOf(transaction.itemsDiscountMinor) : ""
+  );
+  const [charges, setCharges] = useState(() =>
+    transaction?.itemsChargesMinor ? rupeesOf(transaction.itemsChargesMinor) : ""
+  );
+  const [showAdjust, setShowAdjust] = useState(
+    Boolean(transaction?.itemsDiscountMinor || transaction?.itemsChargesMinor)
+  );
 
   /* ---- the things bought ---- */
 
@@ -113,10 +124,17 @@ export function usePaidFor(args: PaidForArgs) {
     return minor !== null && Number.isFinite(minor) ? sum + minor : sum;
   }, 0);
   const anyPriced = filled.some((row) => priceMinor(row.price) !== null);
-  const overMinor = pricedMinor - totalMinor;
+  const discountMinor = priceMinor(discount);
+  const chargesMinor = priceMinor(charges);
+  const validMinor = (minor: number | null) => (minor !== null && Number.isFinite(minor) ? minor : 0);
+  const adjusted = validMinor(discountMinor) > 0 || validMinor(chargesMinor) > 0;
+  /** What the list comes to with the bill's charges added and its discount taken off. */
+  const listedMinor = pricedMinor + validMinor(chargesMinor) - validMinor(discountMinor);
+  const overMinor = listedMinor - totalMinor;
   const overText =
     overMinor > 0
-      ? `The things listed come to ${formatAmount(pricedMinor)}, but the payment is ${formatAmount(totalMinor)}. Check the prices.`
+      ? `The things listed come to ${formatAmount(listedMinor)}${adjusted ? " after the discount and charges" : ""}, ` +
+        `but the payment is ${formatAmount(totalMinor)}. Check the prices.`
       : null;
 
   function changeRow(key: number, change: Partial<Row>) {
@@ -215,6 +233,11 @@ export function usePaidFor(args: PaidForArgs) {
       );
       const replaced = keep.length === 0;
       setRows(replaced ? added : [...keep, ...added]);
+      // The bill's own discount and charges - over what was typed only when
+      // the lines were replaced too.
+      if (reading.discountMinor && (replaced || !discount.trim())) setDiscount(rupeesOf(reading.discountMinor));
+      if (reading.chargesMinor && (replaced || !charges.trim())) setCharges(rupeesOf(reading.chargesMinor));
+      if (reading.discountMinor || reading.chargesMinor) setShowAdjust(true);
 
       const parts = [
         replaced
@@ -250,19 +273,26 @@ export function usePaidFor(args: PaidForArgs) {
     if (nameless) return "Name each thing under Paid for, or remove the row.";
     const badPrice = filled.find((row) => Number.isNaN(priceMinor(row.price)));
     if (badPrice) return `Type the price of “${badPrice.name.trim()}” as an amount, like 450.`;
+    if (Number.isNaN(discountMinor)) return "Type the discount as an amount, like 500.";
+    if (Number.isNaN(chargesMinor)) return "Type the charges as an amount, like 5.";
+    if (validMinor(discountMinor) > pricedMinor + validMinor(chargesMinor))
+      return `The discount of ${formatAmount(validMinor(discountMinor))} is more than the things listed. Check it.`;
     return overText;
   }
 
-  /** Only a payment has items; an empty list clears them. */
-  function fields(): { items?: TransactionItem[] } {
+  /** Only a payment has items; an empty list clears them, and the discount and charges with them. */
+  function fields(): { items?: TransactionItem[]; itemsDiscountMinor?: number; itemsChargesMinor?: number } {
     if (!isDebit) return {};
-    if (!applies) return { items: [] };
+    if (!applies) return { items: [], itemsDiscountMinor: 0, itemsChargesMinor: 0 };
+    const any = filled.length > 0;
     return {
       items: filled.map((row) => ({
         name: row.name.trim(),
         quantity: row.quantity.trim() || null,
         amountMinor: priceMinor(row.price),
       })),
+      itemsDiscountMinor: any ? validMinor(discountMinor) : 0,
+      itemsChargesMinor: any ? validMinor(chargesMinor) : 0,
     };
   }
 
@@ -346,18 +376,54 @@ export function usePaidFor(args: PaidForArgs) {
         </div>
       )}
 
+      {showAdjust && (
+        <div className="tx-items tx-items-adjust" role="group" aria-label="The bill's discount and charges">
+          <div className="tx-item">
+            <span className="tx-item-name tx-adjust-label">
+              Discount <span className="field-hint">voucher, coupon, cashback</span>
+            </span>
+            <input
+              className={`filter-input tx-item-price${Number.isNaN(discountMinor) ? " is-invalid" : ""}`}
+              placeholder="− ₹"
+              inputMode="decimal"
+              aria-label="Discount taken off the bill"
+              value={discount}
+              onChange={(e) => setDiscount(e.target.value)}
+            />
+          </div>
+          <div className="tx-item">
+            <span className="tx-item-name tx-adjust-label">
+              Charges <span className="field-hint">taxes added, fees, delivery</span>
+            </span>
+            <input
+              className={`filter-input tx-item-price${Number.isNaN(chargesMinor) ? " is-invalid" : ""}`}
+              placeholder="+ ₹"
+              inputMode="decimal"
+              aria-label="Charges added on the bill"
+              value={charges}
+              onChange={(e) => setCharges(e.target.value)}
+            />
+          </div>
+        </div>
+      )}
+
       <div className="tx-items-foot">
         <button type="button" className="btn btn-sm" onClick={addRow} disabled={rows.length >= MAX_ITEMS}>
           <Icon name="ic-plus" /> Add item
         </button>
+        {!showAdjust && (
+          <button type="button" className="btn btn-sm" onClick={() => setShowAdjust(true)}>
+            Discount or charges
+          </button>
+        )}
         {overText ? (
           <p className="form-error tx-inline-error" role="alert">
-            {formatAmount(pricedMinor)} of {formatAmount(totalMinor)} listed — {formatAmount(overMinor)} more than the
+            {formatAmount(listedMinor)} of {formatAmount(totalMinor)} listed — {formatAmount(overMinor)} more than the
             payment. Check the prices.
           </p>
         ) : anyPriced ? (
           <p className="field-hint">
-            {formatAmount(pricedMinor)} of {formatAmount(totalMinor)} listed
+            {formatAmount(listedMinor)} of {formatAmount(totalMinor)} listed{adjusted ? " after discount and charges" : ""}
           </p>
         ) : null}
       </div>

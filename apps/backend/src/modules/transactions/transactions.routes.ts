@@ -356,12 +356,26 @@ const itemBody = z.object({
   amountMinor: z.number().int().nonnegative().nullable().optional().transform((value) => value ?? null),
 });
 
-/** What was bought, against what was paid: the prices listed can't come to more. */
-function itemsProblem(items: { amountMinor: number | null }[], paymentMinor: number): string | null {
-  const total = items.reduce((sum, item) => sum + (item.amountMinor ?? 0), 0);
+/**
+ * What was bought, against what was paid: the prices listed, with the
+ * bill's charges added and its discount taken off, can't come to more. A
+ * discount bigger than everything it was taken off is a typing mistake.
+ */
+function itemsProblem(
+  items: { amountMinor: number | null }[],
+  paymentMinor: number,
+  discountMinor = 0,
+  chargesMinor = 0
+): string | null {
+  const listed = items.reduce((sum, item) => sum + (item.amountMinor ?? 0), 0);
+  const rupees = (minor: number) => `₹${(minor / 100).toFixed(2)}`;
+  if (discountMinor > listed + chargesMinor) {
+    return `The discount of ${rupees(discountMinor)} is more than the things listed. Check it.`;
+  }
+  const total = listed + chargesMinor - discountMinor;
   return total > paymentMinor
-    ? `The things listed come to ₹${(total / 100).toFixed(2)}, but the payment is ₹${(paymentMinor / 100).toFixed(2)}. ` +
-        "Check the prices."
+    ? `The things listed come to ${rupees(total)}${discountMinor || chargesMinor ? " after the discount and charges" : ""}, ` +
+        `but the payment is ${rupees(paymentMinor)}. Check the prices.`
     : null;
 }
 
@@ -455,6 +469,9 @@ const createTransactionSchema = z.object({
   // What it bought, line by line ("Paid for"). Only a payment buys
   // anything; an empty list takes them all off.
   items: z.array(itemBody).max(100).optional(),
+  // What the bill took off the items' prices, and added on top of them.
+  itemsDiscountMinor: z.number().int().nonnegative().optional(),
+  itemsChargesMinor: z.number().int().nonnegative().optional(),
   // A purchase of gold or silver for a holding: grams worked out from the
   // day's rate, or typed. null takes it off.
   metalBuy: z
@@ -662,7 +679,10 @@ transactionsRouter.post("/", async (req, res) => {
 
   // What it bought: only a payment, and no more than it.
   const items = parsed.data.type === "DEBIT" ? (parsed.data.items ?? []) : [];
-  const itemsError = itemsProblem(items, parsed.data.amountMinor);
+  // A discount or charges belong to the items; with none, there is nothing to adjust.
+  const itemsDiscountMinor = items.length ? (parsed.data.itemsDiscountMinor ?? 0) : 0;
+  const itemsChargesMinor = items.length ? (parsed.data.itemsChargesMinor ?? 0) : 0;
+  const itemsError = itemsProblem(items, parsed.data.amountMinor, itemsDiscountMinor, itemsChargesMinor);
   if (itemsError) return res.status(400).json({ error: itemsError });
 
   // Gold or silver bought: only a payment buys any.
@@ -731,6 +751,8 @@ transactionsRouter.post("/", async (req, res) => {
     giftForContactId: parsed.data.giftForContactId ?? null,
     forFamily,
     items,
+    itemsDiscountMinor,
+    itemsChargesMinor,
     source: "MANUAL",
   });
 
@@ -824,6 +846,9 @@ const updateTransactionSchema = z.object({
   // What it bought, line by line ("Paid for"). Only a payment buys
   // anything; an empty list takes them all off.
   items: z.array(itemBody).max(100).optional(),
+  // What the bill took off the items' prices, and added on top of them.
+  itemsDiscountMinor: z.number().int().nonnegative().optional(),
+  itemsChargesMinor: z.number().int().nonnegative().optional(),
   // A purchase of gold or silver for a holding: grams worked out from the
   // day's rate, or typed. null takes it off.
   metalBuy: z
@@ -1279,12 +1304,19 @@ transactionsRouter.patch("/:id", validObjectIdParam("id"), async (req, res) => {
   // listed coming to more than was paid.
   let itemFields: Record<string, unknown> = {};
   if (willBeType !== "DEBIT") {
-    if ((existing.items?.length ?? 0) > 0) itemFields = { items: [] };
+    if ((existing.items?.length ?? 0) > 0 || existing.itemsDiscountMinor || existing.itemsChargesMinor) {
+      itemFields = { items: [], itemsDiscountMinor: 0, itemsChargesMinor: 0 };
+    }
   } else {
     const items = data.items ?? existing.items ?? [];
-    const problem = itemsProblem(items, willBeAmount);
+    // With no items, there is nothing for a discount or charges to adjust.
+    const discount = items.length ? (data.itemsDiscountMinor ?? existing.itemsDiscountMinor ?? 0) : 0;
+    const charges = items.length ? (data.itemsChargesMinor ?? existing.itemsChargesMinor ?? 0) : 0;
+    const problem = itemsProblem(items, willBeAmount, discount, charges);
     if (problem) return res.status(400).json({ error: problem });
-    if (data.items !== undefined) itemFields = { items: data.items };
+    if (data.items !== undefined || data.itemsDiscountMinor !== undefined || data.itemsChargesMinor !== undefined) {
+      itemFields = { items, itemsDiscountMinor: discount, itemsChargesMinor: charges };
+    }
   }
 
   // An IPO or another investment by name: gone when it stops being a
@@ -1357,6 +1389,8 @@ transactionsRouter.patch("/:id", validObjectIdParam("id"), async (req, res) => {
     fundParts: _fundsBelow,
     investmentTags: _tagsAbove,
     items: _itemsAbove,
+    itemsDiscountMinor: _discountAbove,
+    itemsChargesMinor: _chargesAbove,
     // Which renewal it settles depends on its own date, so it goes
     // through setSubscriptionFor below rather than being written here.
     subscriptionId: _subscriptionBelow,

@@ -792,6 +792,10 @@ export interface Transaction {
   forFamily?: FamilyShare[];
   /** On a payment: what it was for ("Paid for"), as listed or read off a bill. */
   items?: TransactionItem[];
+  /** What the bill took off the items' prices (a voucher, a coupon), in paise. */
+  itemsDiscountMinor?: number;
+  /** What the bill added on top of them (taxes charged separately, fees), in paise. */
+  itemsChargesMinor?: number;
   /** Bills and invoices attached to it: photos or PDFs. */
   receipts?: TransactionReceipt[];
   /** The subscription this payment renewed. */
@@ -1356,6 +1360,9 @@ export interface ReceiptReading {
   merchant: string | null;
   /** YYYY-MM-DD. */
   date: string | null;
+  /** Taken off the items' prices, and added on top of them, as the bill says. */
+  discountMinor?: number | null;
+  chargesMinor?: number | null;
   paymentMinor: number;
   model: string;
 }
