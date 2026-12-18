@@ -32,8 +32,13 @@ async function fakeFetch(input: string | URL | Request, init?: RequestInit): Pro
     geminiRequests.push({ url: url.pathname, body });
     const reply = geminiReplies.shift();
     assert.ok(reply, "unexpected Gemini call");
+    const answer = reply(body) as any;
+    // { ranOn: "<text>" } stands for an answer stopped at its length limit.
+    const candidate = answer?.ranOn
+      ? { content: { role: "model", parts: [{ text: answer.ranOn }] }, finishReason: "MAX_TOKENS" }
+      : { content: { role: "model", parts: [{ text: JSON.stringify(answer) }] }, finishReason: "STOP" };
     return new Response(
-      JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(reply(body)) }] } }] }),
+      JSON.stringify({ candidates: [candidate] }),
       { status: 200, headers: { "Content-Type": "application/json" } }
     );
   }
@@ -293,6 +298,25 @@ describe("reading what was bought off a bill", () => {
     assert.equal(inline.mimeType, "image/jpeg");
     assert.ok(Buffer.from(inline.data, "base64").equals(JPEG), "the bill itself, decrypted");
     assert.equal((await models.Transaction.findById(row.id).lean())!.items.length, 0, "nothing saved");
+  });
+
+  it("holds the model to short, complete fields, and says so quickly when it runs on anyway", async () => {
+    await withKey();
+    await models.User.updateOne({ _id: userId }, { $set: { geminiModel: "gemini-3.1-flash-lite" } });
+    const row = (await pay()).body;
+    const added = (await upload(row.id, JPEG)).body;
+    geminiReplies.push(() => ({ ranOn: '{"items":[{"name":"Harpic","price":"423","quantity":"1.0000000000000000' }));
+
+    const read = await call(`/transactions/${row.id}/receipts/${added.id}/read`, { method: "POST" });
+    assert.equal(read.status, 502);
+    assert.equal(read.body.error, "Gemini's answer ran on without finishing. Try again.");
+
+    const config = geminiRequests[0].body.generationConfig;
+    assert.equal(config.temperature, undefined, "Gemini 3 keeps its default; lower makes it loop");
+    assert.equal(config.maxOutputTokens, 4096);
+    const item = config.responseSchema.properties.items.items;
+    assert.deepEqual(item.required, ["name", "price", "quantity"], "a price can't be left out");
+    assert.equal(item.properties.quantity.maxLength, 20);
   });
 
   it("reads a PDF invoice as a PDF, and says so when nothing was found", async () => {

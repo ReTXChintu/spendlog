@@ -24,6 +24,9 @@ export const DEFAULT_MODELS = ["gemini-flash-latest", "gemini-2.5-flash"];
 /** Enough to look something up, compare, and answer; not enough to loop forever. */
 const MAX_TOOL_ROUNDS = 8;
 const TIMEOUT_MS = 60_000;
+/// Room for any answer this app asks for as JSON - a plan, advice, a
+/// long bill - and no more.
+const JSON_MAX_TOKENS = 8192;
 
 export class AiError extends Error {
   constructor(
@@ -33,6 +36,18 @@ export class AiError extends Error {
   ) {
     super(message);
   }
+}
+
+/**
+ * The temperature to send, or none. Google's guidance for Gemini 3 is to
+ * leave it at its default of 1.0: lower, and the model can loop. It did -
+ * at 0 it read an Amazon order's "Pack of 2" as a reason to explain the
+ * quantity, then explained it again and again for 65,000 tokens and two
+ * minutes, and the bill reader said it couldn't reach Gemini. The rolling
+ * "-latest" aliases point at Gemini 3 now; older models keep theirs.
+ */
+export function temperatureFor(model: string, wanted: number): number | undefined {
+  return /^gemini-(?:3|flash-latest|flash-lite-latest|pro-latest)/i.test(model) ? undefined : wanted;
 }
 
 /** Only the characters a model id is made of - it goes into a URL path. */
@@ -62,7 +77,10 @@ async function gemini<T>(key: string, path: string, body?: unknown): Promise<T> 
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === "TimeoutError") {
+      throw new AiError("Gemini took too long to answer. Try again in a moment.", 504);
+    }
     throw new AiError("Couldn't reach Gemini. Try again in a moment.", 502);
   }
 
@@ -192,7 +210,7 @@ export async function ask(
       systemInstruction: { parts: [{ text: systemInstruction(now, periods) }] },
       contents,
       tools: [{ functionDeclarations: toolDeclarations }],
-      generationConfig: { temperature: 0.2 },
+      generationConfig: { temperature: temperatureFor(model, 0.2) },
     });
 
     const content = result.candidates?.[0]?.content;
@@ -246,17 +264,31 @@ export async function askForJson<T>(
   /// A picture or a PDF to answer about - a bill, say. Sent inline: Gemini
   /// takes either up to 20 MB a request, and a stored bill is at most 10.
   file?: { mimeType: string; data: Buffer },
-  temperature = 0.3
+  options: {
+    temperature?: number;
+    /// The longest answer worth waiting for. A model caught in a loop
+    /// writes until it is stopped; stopped here, it costs seconds, not
+    /// minutes, and says so.
+    maxOutputTokens?: number;
+  } = {}
 ): Promise<T> {
   const parts: Part[] = file
     ? [{ inlineData: { mimeType: file.mimeType, data: file.data.toString("base64") } }, { text: prompt }]
     : [{ text: prompt }];
-  const result = await gemini<{ candidates?: { content?: Content }[] }>(key, `models/${model}:generateContent`, {
+  const result = await gemini<{ candidates?: { content?: Content; finishReason?: string }[] }>(key, `models/${model}:generateContent`, {
     systemInstruction: { parts: [{ text: instruction }] },
     contents: [{ role: "user", parts }],
-    generationConfig: { temperature, responseMimeType: "application/json", responseSchema: schema },
+    generationConfig: {
+      temperature: temperatureFor(model, options.temperature ?? 0.3),
+      maxOutputTokens: options.maxOutputTokens ?? JSON_MAX_TOKENS,
+      responseMimeType: "application/json",
+      responseSchema: schema,
+    },
   });
 
+  if (result.candidates?.[0]?.finishReason === "MAX_TOKENS") {
+    throw new AiError("Gemini's answer ran on without finishing. Try again.", 502);
+  }
   const text = (result.candidates?.[0]?.content?.parts ?? [])
     .filter((part) => typeof part.text === "string" && !part.thought)
     .map((part) => part.text)
