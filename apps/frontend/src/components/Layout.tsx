@@ -35,6 +35,7 @@ const MONEY: NavEntry[] = [
   { to: "/subscriptions", label: "Subscriptions", icon: "ic-repeat", match: (p) => p === "/subscriptions" },
   { to: "/loans", label: "Loans & EMIs", icon: "ic-banknote", match: (p) => p === "/loans" },
   { to: "/people", label: "People", icon: "ic-users", match: (p) => p === "/people" },
+  { to: "/family", label: "Family", icon: "ic-shield", match: (p) => p === "/family" },
   { to: "/savings-goals", label: "Savings goals", icon: "ic-piggy-bank", match: (p) => p === "/savings-goals" },
 ];
 

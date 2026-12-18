@@ -16,6 +16,7 @@ import '../widgets/ds/ds.dart';
 import '../widgets/family_section.dart';
 import '../widgets/person_picker_sheet.dart';
 import 'accounts_screen.dart';
+import 'blocked_screen.dart';
 import 'monthly_budget_screen.dart';
 import 'permission_screen.dart';
 import 'sign_out.dart';
@@ -847,6 +848,24 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
                   'still import from Gmail.',
             ),
           ),
+        const SizedBox(height: kCardGap),
+        // What is read from the mailbox and the phone, less what the user
+        // never wants: an account that isn't theirs, a statement, a phrase.
+        _SettingsCard(
+          icon: Icons.block,
+          title: 'Blocked',
+          subtitle: 'Accounts, statements and messages to ignore',
+          child: _CardBody(
+            text: 'Anything blocked never shows up here. New SMS, emails and statements about it are '
+                'dropped as they arrive.',
+            actions: [
+              OutlinedButton(
+                onPressed: () => BlockedScreen.open(context),
+                child: const Text('Open Blocked list'),
+              ),
+            ],
+          ),
+        ),
       ];
   }
 

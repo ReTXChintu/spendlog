@@ -1,13 +1,17 @@
 import '../utils/format.dart';
 import 'budget_models.dart';
+import 'family_models.dart';
 import 'home_models.dart';
+import 'paid_for_models.dart';
 import 'passbook_models.dart';
 import 'savings_goal_models.dart';
 import 'subscription_models.dart';
 
 export 'budget_models.dart';
+export 'family_models.dart';
 export 'home_models.dart';
 export 'merchant_models.dart';
+export 'paid_for_models.dart';
 export 'passbook_models.dart';
 export 'savings_goal_models.dart';
 
@@ -388,6 +392,14 @@ class Transaction {
   /// The card whose bill this settled. Counts as nothing when set.
   final String? cardPaymentFor;
 
+  /// The family members it was for, and how much of it each.
+  final List<FamilyPart> forFamily;
+
+  /// What it bought, line by line ("Paid for" in the editor), and the
+  /// bills kept against it. Not [paidFor], which is another thing.
+  final List<TransactionItem> items;
+  final List<TransactionReceipt> receipts;
+
   /// On a card bill payment: what the card got beyond what left the bank,
   /// when whoever took it (CRED) knocked something off.
   final int? cardDiscountMinor;
@@ -497,6 +509,9 @@ class Transaction {
     this.isSalary = false,
     this.cardPaymentFor,
     this.cardDiscountMinor,
+    this.forFamily = const [],
+    this.items = const [],
+    this.receipts = const [],
     this.commitmentId,
     this.subscriptionId,
     this.countInMonth,
@@ -613,6 +628,9 @@ class Transaction {
         isSalary: json['isSalary'] as bool? ?? false,
         cardPaymentFor: json['cardPaymentFor'] as String?,
         cardDiscountMinor: (json['cardDiscountMinor'] as num?)?.round(),
+        forFamily: FamilyPart.listFrom(json['forFamily']),
+        items: TransactionItem.listFrom(json['items']),
+        receipts: TransactionReceipt.listFrom(json['receipts']),
         commitmentId: json['commitmentId'] as String?,
         subscriptionId: json['subscriptionId'] as String?,
         countInMonth: json['countInMonth'] as String?,
@@ -2534,6 +2552,9 @@ class DashboardData {
   /// account could be placed for. Only the kinds this build can open.
   final List<BalanceTodo> todos;
 
+  /// What went on each family member this month. Null with no family added.
+  final FamilySpend? family;
+
   DashboardData({
     required this.fixedCosts,
     MonthlyBudgetStatus? budget,
@@ -2563,6 +2584,7 @@ class DashboardData {
     this.planWarnings = const [],
     this.pocketMoney = const [],
     this.todos = const [],
+    this.family,
   })  : budget = budget ?? const MonthlyBudgetStatus(),
         wallet = wallet ?? const Wallet(),
         money = money ?? MoneyOnHand(),
@@ -2621,6 +2643,7 @@ class DashboardData {
           .map(BalanceTodo.fromJson)
           .where((todo) => todo.isKnown)
           .toList(),
+      family: FamilySpend.maybe(json['family']),
     );
   }
 }

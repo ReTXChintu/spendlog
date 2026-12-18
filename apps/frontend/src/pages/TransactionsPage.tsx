@@ -19,6 +19,8 @@ import {
   Category,
   DayGroup,
   EmailConnectionStatus,
+  FamilyMember,
+  FamilySpend,
   MonthlyBudgetStatus,
   Transaction,
   TransactionType,
@@ -88,6 +90,9 @@ export function TransactionsPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [categoryId, setCategoryId] = useState(searchParams.get("category") ?? "");
   const [accountId, setAccountId] = useState(searchParams.get("account") ?? "");
+  // Payments marked as for one family member; the Family page links here with one.
+  const [familyMemberId, setFamilyMemberId] = useState(searchParams.get("familyMemberId") ?? "");
+  const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
   // The chosen account's billing cycles: statement day to the day before
   // the next for a card, the user's own months for anything else.
   const [cycles, setCycles] = useState<AccountCycles | null>(null);
@@ -106,8 +111,21 @@ export function TransactionsPage() {
   useEffect(() => {
     api
       .get<AnalyticsMonths>("/analytics/months")
-      .then(setMonths)
+      .then((next) => {
+        setMonths(next);
+        // A link can open on a month of its own (?month=YYYY-MM), as the
+        // Family page's do.
+        const wanted = searchParams.get("month");
+        const index = wanted ? next.months.findIndex((candidate) => candidate.month === wanted) : -1;
+        if (index > 0) setMonthIndex(index);
+      })
       .catch(() => setMonthsFailed(true));
+    // Only for naming them in the filter: nobody added, no filter shown.
+    api
+      .get<FamilySpend>("/family-members")
+      .then((family) => setFamilyMembers(family.members))
+      .catch(() => setFamilyMembers([]));
+    // Read once, on arrival: the URL is where the page starts, not a filter it follows.
   }, []);
 
   useEffect(() => {
@@ -162,6 +180,7 @@ export function TransactionsPage() {
     if (debouncedSearch) params.set("q", debouncedSearch);
     if (categoryId) params.set("categoryId", categoryId);
     if (accountId) params.set("accountId", accountId);
+    if (familyMemberId) params.set("familyMemberId", familyMemberId);
     if (direction) params.set("type", direction);
     if (customRange) {
       if (from) params.set("from", from);
@@ -171,7 +190,7 @@ export function TransactionsPage() {
       params.set("to", month.to);
     }
     return params;
-  }, [debouncedSearch, categoryId, accountId, direction, from, to, customRange, month]);
+  }, [debouncedSearch, categoryId, accountId, familyMemberId, direction, from, to, customRange, month]);
 
   /// Nothing is fetched until it is known which month to fetch - otherwise
   /// the first load would be the whole ledger, the very thing this avoids.
@@ -392,12 +411,14 @@ export function TransactionsPage() {
   const uncategorized = summary?.byCategory.find((c) => c.categoryId === null);
   // The month itself is not a filter - it is where you are.
   const filtersActive =
-    Boolean(debouncedSearch || categoryId || accountId || direction) || (customRange && Boolean(from || to));
+    Boolean(debouncedSearch || categoryId || accountId || familyMemberId || direction) || (customRange && Boolean(from || to));
+  const familyMember = familyMembers.find((member) => member.id === familyMemberId) ?? null;
 
   function clearFilters() {
     setSearch("");
     setCategoryId("");
     setAccountId("");
+    setFamilyMemberId("");
     setDirection("");
     setFrom("");
     setTo("");
@@ -626,6 +647,26 @@ export function TransactionsPage() {
                 <Icon name="ic-chevron-down" />
               </label>
 
+              {(familyMembers.length > 0 || familyMemberId) && (
+                <label className={`chip chip-select${familyMemberId ? " on" : ""}`}>
+                  <span className="sr-only">For family member</span>
+                  <select
+                    id="f-family"
+                    value={familyMemberId}
+                    onChange={(e) => changeFilter(setFamilyMemberId)(e.target.value)}
+                  >
+                    <option value="">For family</option>
+                    {familyMembers.map((member) => (
+                      <option key={member.id} value={member.id}>
+                        For {member.name} ({member.relation})
+                      </option>
+                    ))}
+                    {familyMemberId && !familyMember && <option value={familyMemberId}>A family member</option>}
+                  </select>
+                  <Icon name="ic-chevron-down" />
+                </label>
+              )}
+
               {cycles && cycles.cycles.length > 0 && (
                 <label className={`chip chip-select${selectedCycle ? " on" : ""}`}>
                   <span className="sr-only">{cycles.byStatement ? "Statement cycle" : "Month"}</span>
@@ -685,6 +726,12 @@ export function TransactionsPage() {
               )}
             </div>
 
+            {familyMemberId && (
+              <p className="field-hint">
+                Payments marked as for {familyMember ? familyMember.name : "this family member"}. Only their part of each
+                counts towards them on the <Link to="/family">Family</Link> page.
+              </p>
+            )}
             {cycles && cycles.cycleKnown === false && (
               <p className="field-hint">No billing date set for this card — showing all of it.</p>
             )}

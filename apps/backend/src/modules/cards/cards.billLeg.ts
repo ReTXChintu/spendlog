@@ -12,6 +12,7 @@ import {
   ownerOf,
   resultOf,
   sameId,
+  settleDayOnlyLeg,
   TransferLegResult,
 } from "../transactions/transactions.transfer";
 import { autoDiscountLimit, cardSideMinor } from "./cards.discount";
@@ -120,6 +121,8 @@ export async function ensureCardBillLeg(
     existing.transferPairId = debit._id;
     if (transfers) existing.categoryId ??= transfers;
     debit.transferPairId = existing._id;
+    // The card's statement prints the day alone; the bank's message knew the moment.
+    settleDayOnlyLeg(existing, debit, cardLegMerchant(ownerOf(debit.accountId, accounts)));
     await Promise.all([existing.save(), debit.save()]);
     return cardResult("paired", existing, card);
   }

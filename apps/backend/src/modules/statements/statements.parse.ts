@@ -447,13 +447,20 @@ export function parseStatementRows(extracted: string[]): ParsedStatement {
   const preferred = readerFor(extracted);
   const rows = preferred.prepare?.(extracted) ?? extracted;
 
-  let statementDate =
-    findLabelledDate(rows, /statement\s*(?:date|generated\s*on)/i) ?? findLabelledDate(rows, /\bstatement\b/i);
+  // "Statement generation date" is how Jupiter's Edge statement labels it
+  // since December 2026. Missing that wording, the search fell through to
+  // the bare word - which found "EDGE CSB BANK CREDIT CARD STATEMENT" at the
+  // top of the page and took the billing period printed under it, "17 NOV
+  // 2026 - 16 DEC 2026", for the statement date. The bill due on 1 January
+  // was filed as November's, and the card showed an estimate in its place.
+  let statementDate = findLabelledDate(rows, /statement\s*(?:date|generat(?:ed|ion)\s*(?:on|date))/i);
 
   let minimumDueMinor = findLabelledAmount(rows, /min(?:imum)?\.?\s*(?:amount\s*)?due/i);
 
   // The card-style summary, tried once the label search has found neither
-  // half of the pair it would have come from.
+  // half of the pair it would have come from. Before the bare word, which
+  // is the weakest evidence there is: a statement's own title contains it,
+  // and the next date down from a title is the billing period's first day.
   if (statementDate === null) {
     const generatedOn = amountPairedWithDate(rows, SLASH_DATE_ONLY);
     if (generatedOn) {
@@ -461,6 +468,7 @@ export function parseStatementRows(extracted: string[]): ParsedStatement {
       minimumDueMinor = minimumDueMinor ?? generatedOn.amountMinor;
     }
   }
+  statementDate = statementDate ?? findLabelledDate(rows, /\bstatement\b/i);
 
   // The year the lines belong to, for issuers that print "02 Sep" with no
   // year on each row. A cycle can straddle new year, which the reconciler

@@ -101,6 +101,9 @@ export interface NavFileRow {
   /// The part in brackets, e.g. "Equity Scheme - Large Cap Fund".
   category: string;
   fundHouse: string;
+  /// The reinvestment ISIN, "" when the row has none (AMFI writes "-").
+  /// Undefined when the file has no such column. See inferBarePlans.
+  isinReinvest?: string;
 }
 
 /** The name with the plan and option on it, as mfapi and the history report write it. */
@@ -133,6 +136,7 @@ export function parseNavFile(text: string): NavFileRow[] {
   const optionAt = column((name) => name === "option");
   const navAt = column((name) => name === "net asset value");
   const dateAt = column((name) => name === "date");
+  const reinvestAt = column((name) => /^isin div reinvest/.test(name));
   if (codeAt < 0 || nameAt < 0 || navAt < 0 || dateAt < 0) return [];
 
   const rows: NavFileRow[] = [];
@@ -172,9 +176,63 @@ export function parseNavFile(text: string): NavFileRow[] {
       schemeType,
       category,
       fundHouse,
+      ...(reinvestAt >= 0 ? { isinReinvest: (cells[reinvestAt] ?? "").trim().replace(/^-$/, "") } : {}),
     });
   }
-  return rows;
+  return inferBarePlans(rows);
+}
+
+/** Whether a scheme's name says neither plan, as some of AMFI's oldest rows do and mfapi copies. */
+export function isBareSchemeName(name: string): boolean {
+  return !/direct|regular/i.test(name);
+}
+
+/**
+ * Plans and options for the rows AMFI left bare.
+ *
+ * A few of AMFI's oldest rows carry neither plan nor option: just the
+ * fund's name, the same for its direct and regular plans and its growth
+ * and IDCW options alike (Motilal Oswal Midcap Fund is four rows called
+ * exactly that). What the rows still say:
+ *
+ * - an IDCW option has a reinvestment ISIN; a growth option has only the one;
+ * - of a fund's two growth plans the direct one is worth more. It started
+ *   at the regular plan's NAV in January 2013, or with it at launch, and
+ *   has paid less in costs every day since.
+ *
+ * So where one fund's bare rows include exactly two without a reinvestment
+ * ISIN, priced the same day, those are its growth plans and the dearer one
+ * is direct. Anything less clear - a lone bare row (an ETF), three that
+ * look like growth, a file without the ISIN column - stays as it was. The
+ * IDCW rows keep a blank plan too: payouts move their NAVs, so the price
+ * says nothing about which plan is which.
+ */
+export function inferBarePlans(rows: NavFileRow[]): NavFileRow[] {
+  const bare = (row: NavFileRow) =>
+    !row.plan && !row.option && row.isinReinvest !== undefined && isBareSchemeName(row.name) && !/growth|idcw|dividend|bonus|cumulative/i.test(row.name);
+
+  const funds = new Map<string, NavFileRow[]>();
+  for (const row of rows) {
+    if (!bare(row)) continue;
+    const key = `${row.fundHouse.toLowerCase()}|${row.category.toLowerCase()}|${row.name.toLowerCase()}`;
+    funds.set(key, [...(funds.get(key) ?? []), row]);
+  }
+
+  const plans = new Map<NavFileRow, string>();
+  for (const fundRows of funds.values()) {
+    const growth = fundRows.filter((row) => !row.isinReinvest);
+    if (growth.length !== 2) continue;
+    const [first, second] = growth;
+    if (first.day !== second.day || first.nav === second.nav) continue;
+    const [direct, regular] = first.nav > second.nav ? [first, second] : [second, first];
+    plans.set(direct, "Direct Plan");
+    plans.set(regular, "Regular Plan");
+  }
+  if (plans.size === 0) return rows;
+  return rows.map((row) => {
+    const plan = plans.get(row);
+    return plan ? { ...row, plan, option: "Growth" } : row;
+  });
 }
 
 /** A scheme's details and NAV history, oldest first. */

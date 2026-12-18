@@ -216,6 +216,70 @@ describe("marking a transfer when the other side is already here", () => {
   });
 });
 
+describe("a statement's day-only row turning out to be a transfer's other side", () => {
+  const STATEMENT_DAY = new Date("2026-10-05T00:00:00+05:30");
+  const statementRow = (fields: Record<string, unknown> = {}) =>
+    row({ accountId: federalId, type: "CREDIT", source: "STATEMENT", merchant: "UPI", occurredAt: STATEMENT_DAY, timeUnknown: true, ...fields });
+
+  it("takes the transfer's moment and name, instead of midnight and 'UPI'", async () => {
+    const inn = await statementRow();
+    const out = await row({ accountId: hdfcId });
+
+    const body = await json(await patch(out._id, { isTransfer: true, transferAccountId: federalId.toString() }));
+    assert.equal(body.transferLeg.action, "paired");
+    assert.equal(body.transferLeg.transactionId, inn._id.toString());
+
+    const paired = await models.Transaction.findById(inn._id).orFail();
+    assert.equal(paired.occurredAt.getTime(), SENT_AT.getTime());
+    assert.equal(paired.timeUnknown, false);
+    assert.equal(paired.merchant, "Transfer from HDFC Bank ••8342");
+  });
+
+  it("keeps a name the person gave it", async () => {
+    const inn = await statementRow({ merchant: "From my salary account", editedAt: new Date() });
+    const out = await row({ accountId: hdfcId });
+    await patch(out._id, { isTransfer: true, transferAccountId: federalId.toString() });
+
+    const paired = await models.Transaction.findById(inn._id).orFail();
+    assert.equal(paired.merchant, "From my salary account");
+    assert.equal(paired.occurredAt.getTime(), SENT_AT.getTime(), "the moment is still the transfer's");
+  });
+
+  it("is named but keeps its day when the transfer left on another day", async () => {
+    const inn = await statementRow({ occurredAt: new Date("2026-10-07T00:00:00+05:30") });
+    const out = await row({ accountId: hdfcId });
+    await patch(out._id, { isTransfer: true, transferAccountId: federalId.toString() });
+
+    const paired = await models.Transaction.findById(inn._id).orFail();
+    assert.ok(paired.transferPairId?.equals(out._id));
+    assert.equal(paired.merchant, "Transfer from HDFC Bank ••8342");
+    assert.equal(paired.occurredAt.getTime(), new Date("2026-10-07T00:00:00+05:30").getTime());
+    assert.equal(paired.timeUnknown, true);
+  });
+
+  it("is settled the same way when the two are paired by hand", async () => {
+    const inn = await statementRow();
+    const out = await row({ accountId: hdfcId });
+    assert.equal((await call(`/transactions/${out._id}/pair`, { method: "POST", body: JSON.stringify({ withId: inn._id.toString() }) })).status, 200);
+
+    const paired = await models.Transaction.findById(inn._id).orFail();
+    assert.equal(paired.occurredAt.getTime(), SENT_AT.getTime());
+    assert.equal(paired.merchant, "Transfer from HDFC Bank ••8342");
+  });
+
+  it("has a known time once a person types one, and not when only its day moves", async () => {
+    const moved = await statementRow();
+    await patch(moved._id, { occurredAt: "2026-10-06T00:00:00+05:30" });
+    assert.equal((await models.Transaction.findById(moved._id).orFail()).timeUnknown, true, "still midnight: no time given");
+
+    const timed = await statementRow();
+    await patch(timed._id, { occurredAt: "2026-10-05T09:10:00+05:30" });
+    const after = await models.Transaction.findById(timed._id).orFail();
+    assert.equal(after.timeUnknown, false);
+    assert.equal(after.occurredAt.getTime(), new Date("2026-10-05T09:10:00+05:30").getTime());
+  });
+});
+
 describe("marking a transfer when the other bank sent nothing", () => {
   it("writes the leg in, and the balances stay what the one row made them", async () => {
     const out = await oneRowTransfer();

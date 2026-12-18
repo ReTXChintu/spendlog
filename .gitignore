@@ -9,6 +9,10 @@ build/
 # see STATEMENT_FILE_DIR in .env.example.
 data/statements/
 
+# Bills and invoices kept against payments, encrypted the same way — see
+# RECEIPT_FILE_DIR in .env.example.
+data/receipts/
+
 # TLS material — never commit private keys
 certs/
 *.pem

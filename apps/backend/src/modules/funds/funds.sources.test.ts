@@ -7,6 +7,7 @@ import {
   displayName,
   isDirectPlan,
   isGrowthOption,
+  isBareSchemeName,
   isRegularPlan,
   parseMfapiScheme,
   parseMfapiSearch,
@@ -94,7 +95,9 @@ describe("AMFI's files", () => {
       schemeType: "Open Ended Schemes",
       category: "Equity Scheme - Flexi Cap Fund",
       fundHouse: "PPFAS Mutual Fund",
+      isinReinvest: "",
     });
+    assert.equal(rows.find((row) => row.schemeCode === 120466)!.isinReinvest, "INF846K01DO1");
     assert.equal(rows.find((row) => row.schemeCode === 120465)!.category, "Equity Schemes - Flexi Cap Fund");
     assert.equal(rows.find((row) => row.schemeCode === 140001)!.schemeType, "Close Ended Schemes");
     // "N.A." isn't a price.
@@ -117,7 +120,65 @@ describe("AMFI's files", () => {
         schemeType: "Open Ended Schemes",
         category: "Equity Scheme - Flexi Cap Fund",
         fundHouse: "PPFAS Mutual Fund",
+        isinReinvest: "",
       }
+    );
+  });
+
+  // Motilal Oswal Midcap Fund as AMFI really lists it: four rows with the
+  // same bare name, no plan or option, and an ETF on its own beside them.
+  const BARE = [
+    "Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Plan;Option;Net Asset Value;Date",
+    "Open Ended Schemes(Equity Scheme - Mid Cap Fund)",
+    "Motilal Oswal Mutual Fund",
+    "127044;INF247L01460;INF247L01452;Motilal Oswal Midcap Fund;;;49.7790;17-Dec-2026",
+    "127042;INF247L01445;-;Motilal Oswal Midcap Fund;;;122.0441;17-Dec-2026",
+    "127040;INF247L01437;INF247L01429;Motilal Oswal Midcap Fund;;;47.6217;17-Dec-2026",
+    "127039;INF247L01411;-;Motilal Oswal Midcap Fund;;;105.3813;17-Dec-2026",
+    "Open Ended Schemes(Other Scheme - Other  ETFs)",
+    "Motilal Oswal Mutual Fund",
+    "114456;INF247L01AB1;-;Motilal Oswal Nifty Midcap 100 ETF;;;60.1200;17-Dec-2026",
+  ].join("\r\n");
+
+  it("works out a bare fund's two growth plans: the dearer is direct", () => {
+    const rows = parseNavFile(BARE);
+    const at = (code: number) => rows.find((row) => row.schemeCode === code)!;
+    assert.deepEqual([at(127042).plan, at(127042).option], ["Direct Plan", "Growth"]);
+    assert.deepEqual([at(127039).plan, at(127039).option], ["Regular Plan", "Growth"]);
+    assert.equal(displayName(at(127042)), "Motilal Oswal Midcap Fund - Direct Plan - Growth");
+    // IDCW (they have a reinvestment ISIN) and the lone ETF stay as AMFI wrote them.
+    for (const code of [127044, 127040, 114456]) assert.deepEqual([at(code).plan, at(code).option], ["", ""]);
+    assert.equal(isBareSchemeName("Motilal Oswal Midcap Fund"), true);
+    assert.equal(isBareSchemeName(displayName(at(127042))), false);
+  });
+
+  it("leaves bare rows alone when they don't make it clear", () => {
+    const header = "Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Plan;Option;Net Asset Value;Date";
+    // Three growth-looking rows: which two are the pair?
+    const three = parseNavFile(
+      [header, "Open Ended Schemes(Equity Scheme - Mid Cap Fund)", "X Mutual Fund",
+        "1;INF1;-;X Fund;;;20;17-Dec-2026", "2;INF2;-;X Fund;;;10;17-Dec-2026", "3;INF3;-;X Fund;;;15;17-Dec-2026"].join("\n")
+    );
+    assert.ok(three.every((row) => !row.plan && !row.option));
+    // Priced on different days, so the prices can't be compared.
+    const apart = parseNavFile(
+      [header, "Open Ended Schemes(Equity Scheme - Mid Cap Fund)", "X Mutual Fund",
+        "1;INF1;-;X Fund;;;20;17-Dec-2026", "2;INF2;-;X Fund;;;10;16-Dec-2026"].join("\n")
+    );
+    assert.ok(apart.every((row) => !row.plan && !row.option));
+    // A file without the reinvestment ISIN column can't tell growth from IDCW.
+    const noIsin = parseNavFile(
+      ["Scheme Code;Scheme Name;Plan;Option;Net Asset Value;Date", "Open Ended Schemes(Equity Scheme - Mid Cap Fund)", "X Mutual Fund",
+        "1;X Fund;;;20;17-Dec-2026", "2;X Fund;;;10;17-Dec-2026"].join("\n")
+    );
+    assert.ok(noIsin.every((row) => !row.plan && !row.option));
+  });
+
+  it("puts a bare fund's direct-growth plan in the peer table under its full name", () => {
+    const table = buildPeerTable(parseNavFile(BARE), null, null);
+    assert.deepEqual(
+      table.schemes.map((scheme) => [scheme.code, scheme.name]),
+      [[127042, "Motilal Oswal Midcap Fund - Direct Plan - Growth"]]
     );
   });
 

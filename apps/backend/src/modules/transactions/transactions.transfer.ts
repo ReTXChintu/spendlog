@@ -4,6 +4,7 @@ import { Account, AccountDoc, Transaction, TransactionDoc } from "../../models";
 import { TransactionType } from "../../types";
 import { accountLabel } from "../accounts/accounts.drift";
 import { transferCategoryId } from "../categories/categories.system";
+import { istDayKey } from "../../time";
 import { CARD_POSTS_AFTER_DAYS, CARD_POSTS_BEFORE_DAYS, mayBeCardPayment } from "../cards/cards.billPayment";
 
 /**
@@ -108,6 +109,27 @@ export function legMerchant(legType: TransactionType, otherAccount: AccountRow):
 }
 
 /**
+ * A row a statement added knows its day and not its time, so it sits at
+ * midnight under the bank's narration - "UPI", say. Once it is known to be
+ * one side of a transfer or a card bill, the other side says the rest: a
+ * transfer made the same day landed when it left (UPI is instant), so the
+ * row takes that moment, and while nobody has named it, it takes the
+ * transfer's wording. Left alone when the other side is no wiser - a
+ * statement row too - or when the two are days apart, as a NEFT can be.
+ */
+export function settleDayOnlyLeg(
+  leg: HydratedDocument<TransactionDoc>,
+  other: Pick<TransactionDoc, "occurredAt" | "timeUnknown">,
+  name: string | null
+): void {
+  if (!leg.timeUnknown) return;
+  if (!leg.editedAt && name) leg.merchant = name;
+  if (other.timeUnknown || istDayKey(leg.occurredAt) !== istDayKey(other.occurredAt)) return;
+  leg.occurredAt = other.occurredAt;
+  leg.timeUnknown = false;
+}
+
+/**
  * Which account a transfer row moved money on. A row with no account was
  * paid in cash - what "no account" means everywhere else - unless nobody
  * knows which it was on.
@@ -178,6 +200,10 @@ export async function ensureTransferLegs(
     if (transfers) existing.categoryId ??= transfers;
     transaction.transferAccountId = existing.accountId;
     transaction.transferPairId = existing._id;
+    // Either side may be the one a statement added at midnight.
+    const existingOwn = accounts.get(existing.accountId!.toString()) ?? there;
+    settleDayOnlyLeg(existing, transaction, legMerchant(existing.type, accounts.get(ownAccountId.toString()) ?? here));
+    settleDayOnlyLeg(transaction, existing, legMerchant(transaction.type, existingOwn));
     await Promise.all([existing.save(), transaction.save()]);
     return resultOf("paired", existing, ownerOf(existing.accountId, accounts) ?? there);
   }

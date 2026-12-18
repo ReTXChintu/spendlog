@@ -19,6 +19,7 @@ import { SubscriptionsPage } from "./pages/SubscriptionsPage";
 import { MerchantsPage } from "./pages/MerchantsPage";
 import { FlaggedPage } from "./pages/FlaggedPage";
 import { PassbookPage } from "./pages/PassbookPage";
+import { FamilyPage } from "./pages/FamilyPage";
 
 export default function App() {
   return (
@@ -52,6 +53,7 @@ export default function App() {
         <Route path="/loans" element={<LoansPage />} />
         <Route path="/ask" element={<AskPage />} />
         <Route path="/people" element={<PeoplePage />} />
+        <Route path="/family" element={<FamilyPage />} />
         <Route path="/investments" element={<InvestmentsPage />} />
         <Route path="/investments/funds/:id" element={<FundPage />} />
         <Route path="/investments/gold/:id" element={<MetalPage />} />

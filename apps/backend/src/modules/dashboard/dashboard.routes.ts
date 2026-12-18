@@ -30,6 +30,7 @@ import { planStatus } from "../ai/ai.coach";
 import { expectedBalances, tracksBalance } from "../accounts/accounts.balance";
 import { balanceTodos } from "../accounts/accounts.drift";
 import { settleMissingCredits } from "../accounts/accounts.missingCredits";
+import { familySpend } from "../familyMembers/familyMembers";
 import { PocketStatus, pocketStatuses } from "../accounts/accounts.pocket";
 import { goalsOf, spokenForByAccount } from "../goals/savingsGoals.service";
 import { LENT_PART, outsideTransactionsMinor, poolAdjustmentMinor } from "../contacts/contacts.people";
@@ -66,7 +67,7 @@ dashboardRouter.get("/", async (req, res) => {
   // and the to-dos below agree about which are still open.
   await settleMissingCredits(userId);
 
-  const [cards, pace, needsCategory, emis, loans, owed, perks, statements, monthSoFar, bills, budget, money, earmarks, plan, pocketMoney, banks, todos, subscriptions, flaggedEntries] =
+  const [cards, pace, needsCategory, emis, loans, owed, perks, statements, monthSoFar, bills, budget, money, earmarks, plan, pocketMoney, banks, todos, subscriptions, flaggedEntries, family] =
     await Promise.all([
     cardStatuses(userId, now),
     budgetPace(userId, now),
@@ -91,6 +92,9 @@ dashboardRouter.get("/", async (req, res) => {
       .lean()
       .then((subs) => subscriptionTotals(userId, subs as SubscriptionDoc[], now)),
     Transaction.countDocuments({ userId, aiFlag: { $ne: null } }),
+    // What went on each family member this month, for its card. Null with
+    // no family added, so the card stays away.
+    familySpend(userId, undefined, now).then((spend) => (spend.members.length > 0 ? spend : null)),
   ]);
 
   // Only the ones close enough to act on. Settled: shown here, never as a
@@ -127,6 +131,7 @@ dashboardRouter.get("/", async (req, res) => {
 
   res.json({
     today,
+    family,
     pace: paceWithShares,
     // The monthly budget: spent and left, the pace, each category's
     // limit, and the savings bucket's balance.

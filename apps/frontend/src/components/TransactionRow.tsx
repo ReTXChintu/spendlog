@@ -134,6 +134,15 @@ export function TransactionRow({
   if (transaction.isSettlement) badges.push({ text: isDebit ? "Settling up · not counted" : "Paid back", tone: "badge-settlement" });
   if (transaction.editedAt) badges.push({ text: "Edited", tone: "badge-edited" });
 
+  // What it bought, in short ("Rice, Oil +2"), and how many bills came with it.
+  const itemNames = isDebit ? (transaction.items ?? []).map((item) => item.name) : [];
+  const itemsText =
+    itemNames.length > 0
+      ? `${itemNames.slice(0, 2).join(", ")}${itemNames.length > 2 ? ` +${itemNames.length - 2}` : ""}`
+      : null;
+  const billCount = transaction.receipts?.length ?? 0;
+  const billsText = billCount > 0 ? `${billCount} ${billCount === 1 ? "bill" : "bills"}` : null;
+
   const tone = neutral ? "money-neutral" : isDebit ? "money-out" : "money-in";
   const sign = neutral ? "" : isDebit ? "−" : "+";
 
@@ -203,6 +212,12 @@ export function TransactionRow({
                       {badge.text}
                     </span>
                   ))}
+                </div>
+              )}
+              {(itemsText || billsText) && (
+                <div className="txn-items" title={itemNames.length > 2 ? itemNames.join(", ") : undefined}>
+                  {itemsText && <span className="sr-only">Paid for: </span>}
+                  {[itemsText, billsText].filter(Boolean).join(" · ")}
                 </div>
               )}
               {/* The phone row's second line; hidden while the columns show. */}

@@ -242,12 +242,19 @@ export async function askForJson<T>(
   model: string,
   instruction: string,
   prompt: string,
-  schema: Record<string, unknown>
+  schema: Record<string, unknown>,
+  /// A picture or a PDF to answer about - a bill, say. Sent inline: Gemini
+  /// takes either up to 20 MB a request, and a stored bill is at most 10.
+  file?: { mimeType: string; data: Buffer },
+  temperature = 0.3
 ): Promise<T> {
+  const parts: Part[] = file
+    ? [{ inlineData: { mimeType: file.mimeType, data: file.data.toString("base64") } }, { text: prompt }]
+    : [{ text: prompt }];
   const result = await gemini<{ candidates?: { content?: Content }[] }>(key, `models/${model}:generateContent`, {
     systemInstruction: { parts: [{ text: instruction }] },
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.3, responseMimeType: "application/json", responseSchema: schema },
+    contents: [{ role: "user", parts }],
+    generationConfig: { temperature, responseMimeType: "application/json", responseSchema: schema },
   });
 
   const text = (result.candidates?.[0]?.content?.parts ?? [])

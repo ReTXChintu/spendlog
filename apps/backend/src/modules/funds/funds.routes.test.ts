@@ -44,6 +44,8 @@ interface Scheme {
   house: string;
   category: string;
   growth: number;
+  /// Listed by AMFI, and so by mfapi, under its bare name: no plan, no option.
+  bare?: boolean;
 }
 
 const FLEXI = "Equity Scheme - Flexi Cap Fund";
@@ -51,6 +53,7 @@ const LIQUID = "Debt Scheme - Liquid Fund";
 const SHORT = "Debt Scheme - Short Duration Fund";
 const BAF = "Hybrid Scheme - Dynamic Asset Allocation or Balanced Advantage";
 const INDEX = "Other Scheme - Index Funds";
+const MIDCAP = "Equity Scheme - Mid Cap Fund";
 
 const scheme = (code: number, base: string, house: string, category: string, growth: number, plan: Scheme["plan"] = "Direct Plan", option = "Growth"): Scheme => ({
   code,
@@ -78,9 +81,13 @@ const SCHEMES: Scheme[] = [
   scheme(500002, "Beta Nifty 50 Index Fund", "Beta Mutual Fund", INDEX, 0.111),
   scheme(500003, "Gamma Nifty Next 50 Index Fund", "Gamma Mutual Fund", INDEX, 0.2),
   scheme(500004, "Delta Nifty 50 Index Fund", "Delta Mutual Fund", INDEX, 0.109),
+  // Like Motilal Oswal Midcap Fund: both plans under one bare name.
+  { ...scheme(600001, "Bare Midcap Fund", "Bare Mutual Fund", MIDCAP, 0.15), bare: true },
+  { ...scheme(600002, "Bare Midcap Fund", "Bare Mutual Fund", MIDCAP, 0.13, "Regular Plan"), bare: true },
 ];
 const byCode = new Map(SCHEMES.map((s) => [s.code, s]));
-const fullName = (s: Scheme) => `${s.base} - ${s.plan} - ${s.option}`;
+const fullName = (s: Scheme) => (s.bare ? s.base : `${s.base} - ${s.plan} - ${s.option}`);
+const planCells = (s: Scheme) => (s.bare ? ";" : `${s.plan};${s.option}`);
 
 function navOn(s: Scheme, day: string): number {
   const days = (Date.parse(`${day}T00:00:00Z`) - Date.parse(`${START}T00:00:00Z`)) / DAY_MS;
@@ -125,10 +132,10 @@ function mfapiScheme(code: number) {
 /** NAVAll.txt in AMFI's current layout. */
 function navAll(): string {
   const lines = ["Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Plan;Option;Net Asset Value;Date", " "];
-  for (const category of [FLEXI, LIQUID, SHORT, BAF, INDEX]) {
+  for (const category of [FLEXI, LIQUID, SHORT, BAF, INDEX, MIDCAP]) {
     lines.push(`Open Ended Schemes(${category})`, " ");
     for (const s of SCHEMES.filter((row) => row.category === category)) {
-      lines.push(s.house, " ", `${s.code};INF${s.code};-;${s.base};${s.plan};${s.option};${navOn(s, LAST)};${amfiDate(LAST)}`, " ");
+      lines.push(s.house, " ", `${s.code};INF${s.code};-;${s.base};${planCells(s)};${navOn(s, LAST)};${amfiDate(LAST)}`, " ");
     }
   }
   return lines.join("\r\n");
@@ -140,7 +147,7 @@ function history(day: string): string {
   const schemes = isWeekend(day) ? SCHEMES.filter((s) => s.category === LIQUID).slice(0, 1) : SCHEMES;
   for (const s of schemes) {
     if (day < START) continue;
-    lines.push(`Open Ended Schemes ( ${s.category} )`, "", s.house, `${s.code};${fullName(s)};${s.plan};${s.option};INF${s.code};;${navOn(s, day)};${amfiDate(day)}`);
+    lines.push(`Open Ended Schemes ( ${s.category} )`, "", s.house, `${s.code};${fullName(s)};${planCells(s)};INF${s.code};;${navOn(s, day)};${amfiDate(day)}`);
   }
   return lines.join("\n");
 }
@@ -1132,6 +1139,68 @@ describe("a SIP's history", () => {
     // Twice is safe; a SIP-less holding is left alone.
     await addHolding(user.token, { schemeCode: 100013, opening: { units: 1, investedMinor: 1000, asOf: LAST } });
     assert.equal(await backfillSipSteps(user.id), 0);
+  });
+});
+
+describe("a scheme listed under a bare name", () => {
+  const FULL = "Bare Midcap Fund - Direct Plan - Growth";
+
+  it("names the direct-growth plan in search and on a new holding, once the peer table knows it", async () => {
+    const user = await makeUser();
+    // No peer table yet: mfapi's bare names, as they come.
+    const before = await call(`/funds/search?q=${encodeURIComponent("bare midcap")}`, user.token);
+    assert.deepEqual(before.body.results.map((row: any) => row.schemeName), ["Bare Midcap Fund", "Bare Midcap Fund"]);
+
+    await cache.refreshPeers();
+    const search = await call(`/funds/search?q=${encodeURIComponent("bare midcap")}`, user.token);
+    const byCodeFound = new Map(search.body.results.map((row: any) => [row.schemeCode, row]));
+    assert.deepEqual(byCodeFound.get(600001), { schemeCode: 600001, schemeName: FULL, isDirect: true, isGrowth: true, isRegular: false });
+    // The regular plan isn't in the table (direct-growth only), so it stays bare.
+    assert.equal((byCodeFound.get(600002) as any).schemeName, "Bare Midcap Fund");
+
+    const holding = await addHolding(user.token, { schemeCode: 600001, opening: { units: 10, investedMinor: 100_000, asOf: LAST } });
+    assert.equal(holding.schemeName, FULL);
+    assert.equal(holding.isDirect, true);
+    assert.equal(holding.isGrowth, true);
+    assert.equal(holding.isRegular, false);
+  });
+
+  it("gives a holding stored under the bare name its plan, rebuilding an old peer table first", async () => {
+    const { backfillPlanNames } = await import("./funds.backfill");
+    const user = await makeUser();
+    const bare = await addHolding(user.token, { schemeCode: 600001, opening: { units: 10, investedMinor: 100_000, asOf: LAST } });
+    const other = await addHolding(user.token, { schemeCode: 100014, opening: { units: 1, investedMinor: 1000, asOf: LAST } });
+    // As it was stored before plans were worked out, against a peer table
+    // built back then, without the scheme.
+    await models.FundHolding.collection.updateOne(
+      { _id: new Types.ObjectId(bare.id) },
+      { $set: { schemeName: "Bare Midcap Fund", isDirect: false, isGrowth: false } }
+    );
+    await models.FundNav.collection.updateOne({ schemeCode: 600001 }, { $set: { schemeName: "Bare Midcap Fund" } });
+    await models.FundCache.collection.updateOne(
+      { key: "peers" },
+      { $set: { "data.schemes": [], fetchedAt: new Date(Date.now() - 60_000) } }
+    );
+
+    assert.equal(await backfillPlanNames(user.id), 1);
+    const stored = await models.FundHolding.collection.findOne({ _id: new Types.ObjectId(bare.id) });
+    assert.deepEqual([stored!.schemeName, stored!.isDirect, stored!.isGrowth], [FULL, true, true]);
+    assert.equal((await models.FundNav.collection.findOne({ schemeCode: 600001 }))!.schemeName, FULL);
+    const untouched = await models.FundHolding.collection.findOne({ _id: new Types.ObjectId(other.id) });
+    assert.equal(untouched!.schemeName, "Peer4 Flexi Cap Fund - Direct Plan - Growth");
+
+    // Twice is safe.
+    assert.equal(await backfillPlanNames(user.id), 0);
+  });
+
+  it("leaves the holding for the next start when AMFI can't be reached", async () => {
+    const { backfillPlanNames } = await import("./funds.backfill");
+    const user = await makeUser();
+    const bare = await addHolding(user.token, { schemeCode: 600002, opening: { units: 10, investedMinor: 100_000, asOf: LAST } });
+    assert.equal(bare.schemeName, "Bare Midcap Fund");
+    await assert.rejects(backfillPlanNames(user.id, async () => false));
+    // A regular plan the rebuilt table still doesn't name stays as it is.
+    assert.equal(await backfillPlanNames(user.id, async () => true), 0);
   });
 });
 

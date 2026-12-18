@@ -384,3 +384,75 @@ describe("a bank saying a payment reached its payee", () => {
     assert.equal(parseTransactionText("Your A/c XX5130 has received Rs 500.00 from A PERSON -Federal Bank")?.type, "CREDIT");
   });
 });
+
+describe("messages that only look like money moving", () => {
+  it("leaves an OTP alone however the bank spells it, and keeps the purchase it was for", () => {
+    assert.equal(
+      parseTransactionText("036957 is One-Time Password for INR 510.00 transaction towards AMAZON using ICICI Bank Credit Card XX2009. OTPs are SECRET. DO NOT disclose"),
+      null
+    );
+    assert.equal(parseTransactionText("RESEND 1:681155 is One-Time Password for INR 2196.46 transaction towards IRCTC"), null);
+    const spent = parseTransactionText("INR 510.00 spent using ICICI Bank Card XX2009 on 17-Dec-26 on AMAZON. Avl Limit: INR 62,402.85. If not you, call");
+    assert.equal(spent?.type, "DEBIT");
+    assert.equal(spent?.amountMinor, 51000);
+  });
+
+  it("is not money in when a fund platform says a SIP debit went through", () => {
+    assert.equal(
+      parseTransactionText(
+        "Investment Processing Hi A PERSON, We have received confirmation from the bank that Rs. 1000.00 has been debited for your Monthly SIP instalment. Your investment will be processed within 7 days."
+      ),
+      null
+    );
+  });
+
+  it("knows a BOBCARD is Bank of Baroda's", () => {
+    const result = parseTransactionText(
+      "Paid inr 942.00 with your BOBCARD Uni Credit Card 5380 to savana at 06:16:11 pm on 17-12-2026. Available Credit Limit - 19,058.00. Not done by you? Call08068216821"
+    );
+    assert.equal(result?.type, "DEBIT");
+    assert.equal(result?.account?.bankName, "Bank of Baroda");
+    assert.equal(result?.account?.last4, "5380");
+    // The payee ends where the time of day starts.
+    assert.equal(result?.merchant, "savana");
+    const titan = parseTransactionText(
+      "Paid inr 8,000.00 with your BOBCARD Uni Credit Card 5380 to titancompany at 05:57:12 pm on 04-12-2026. Available Credit Limit -  12,000.00. Not done by you? Call 08068216821"
+    );
+    assert.equal(titan?.merchant, "titancompany");
+    assert.equal(titan?.amountMinor, 800000);
+  });
+
+  it("names the shop, not the gateway before it or the card after it", () => {
+    const icici = parseTransactionText(
+      "INR 1.00 spent using ICICI Bank Card XX2009 on 18-Dec-26 on RAZ*CRUNCHYROLL. Avl Limit: INR 71,341.68. If not you, call 1800 2662/SMS BLOCK 2009 to 9215676766."
+    );
+    assert.equal(icici?.merchant, "CRUNCHYROLL");
+    assert.equal(icici?.amountMinor, 100);
+    assert.equal(
+      parseTransactionText("Rs 500.00 debited from A/c XX1234 towards AMAZON PAY using UPI. Ref 123")?.merchant,
+      "AMAZON PAY"
+    );
+    assert.equal(
+      parseTransactionText(
+        "387645 is One-Time Password for INR 1.00 transaction towards CRUNCHYROLL using ICICI Bank Credit Card XX2009. OTPs are SECRET. DO NOT disclose"
+      ),
+      null,
+      "the OTP before it is no payment"
+    );
+  });
+
+  it("is no purchase when a card's bill reminder names the whole bill", () => {
+    for (const text of [
+      "Dear Customer, Pay Total Amount Due of Rs 26,612.49 for ICICI Bank Credit Card XX2009 before the due date. Ignore if paid.",
+      "ICICI Bank Credit Card XX2009: Total Amount Due Rs 26,612.49, Minimum Amount Due Rs 1,331.00. Payment Due Date 05-Dec-26. Ignore if already paid.",
+      "Pay Total Amount Due of INR 26,612.49 or Minimum Amount Due of INR 1,331.00 on ICICI Bank Credit Card XX2009 by 05-DEC-26.",
+    ]) {
+      assert.equal(parseTransactionText(text), null, text);
+    }
+    // The card's thanks for the payment is still the payment arriving.
+    const paid = parseTransactionText(
+      "Dear Customer, Payment of INR 26,612.49 has been received on your ICICI Bank Credit Card Account XX2009 on 24-Nov-26. Thank you."
+    );
+    assert.equal(paid?.type, "CREDIT");
+  });
+});

@@ -37,6 +37,12 @@ export async function mergeTransactions(
     }
     if (!target.categoryId && source.categoryId) target.categoryId = source.categoryId;
     if (!target.note && source.note) target.note = source.note;
+    // What it bought, when the surviving row says nothing; its bills
+    // always, since a bill is evidence and there is no "gap" to fill.
+    if (!target.items?.length && source.items?.length) target.items = source.items;
+    for (const receipt of source.receipts ?? []) {
+      if (!target.receipts.some((kept) => kept._id.equals(receipt._id))) target.receipts.push(receipt);
+    }
     // The bank's figures: whichever message had them.
     if (target.statedBalanceMinor == null && source.statedBalanceMinor != null) {
       target.statedBalanceMinor = source.statedBalanceMinor;

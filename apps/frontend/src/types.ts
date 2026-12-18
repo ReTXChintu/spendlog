@@ -787,6 +787,13 @@ export interface Transaction {
   paidFor?: boolean;
   /** For a gift: the contact it was for. */
   giftForContactId?: string | null;
+  /** On a payment: which family members it was for, and how much of it each.
+      Nobody owes anything; it is still the user's spending. */
+  forFamily?: FamilyShare[];
+  /** On a payment: what it was for ("Paid for"), as listed or read off a bill. */
+  items?: TransactionItem[];
+  /** Bills and invoices attached to it: photos or PDFs. */
+  receipts?: TransactionReceipt[];
   /** The subscription this payment renewed. */
   subscriptionId?: string | null;
   /** The month's budget it counts against, YYYY-MM, when not its own. */
@@ -1129,6 +1136,8 @@ export interface DashboardData {
   earmarks?: EarmarkSummary;
   planWarnings?: PlanRule[];
   pocketMoney?: (PocketMoneyStatus & { accountId: string; name: string })[];
+  /// What went on each family member this month. Null with no family added.
+  family?: FamilySpend | null;
 }
 
 /**
@@ -1308,4 +1317,77 @@ export function groupIdOf(transaction: Transaction | null | undefined): string |
 export function groupShareOf(transaction: Transaction | null | undefined): string[] | null {
   if (!transaction) return null;
   return transaction.groupShareWith ?? transaction.tripShareWith ?? null;
+}
+
+/** Someone in the user's family that payments can be marked as for. */
+export interface FamilyMember {
+  id: string;
+  name: string;
+  /** "Mother", "Brother", or anything typed. */
+  relation: string;
+  phone: string | null;
+  /** The contact they were added from, if any. */
+  contactId: string | null;
+}
+
+/** One thing a payment was for: "Rice", "5 kg", ₹450. Quantity and price are optional. */
+export interface TransactionItem {
+  name: string;
+  /** Free text: "2", "5 kg", "1 dozen". */
+  quantity: string | null;
+  /** In paise. */
+  amountMinor: number | null;
+}
+
+/** A bill or invoice attached to a payment. The file itself needs the session to fetch. */
+export interface TransactionReceipt {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  /** Bytes. */
+  size: number;
+  uploadedAt: string;
+}
+
+/** POST /transactions/:id/receipts/:receiptId/read: what a bill says. Nothing is saved. */
+export interface ReceiptReading {
+  items: TransactionItem[];
+  totalMinor: number | null;
+  merchant: string | null;
+  /** YYYY-MM-DD. */
+  date: string | null;
+  paymentMinor: number;
+  model: string;
+}
+
+/** How much of one payment was for one family member. */
+export interface FamilyShare {
+  memberId: string;
+  amountMinor: number;
+}
+
+/** A family member, with what was spent on them in a month. */
+export interface FamilyMemberSpend extends FamilyMember {
+  amountMinor: number;
+  /** Payments that were (partly) for them. */
+  count: number;
+}
+
+/** GET /family-members: everyone, with the month's spending on each. */
+export interface FamilySpend {
+  /** The user's month: key YYYY-MM; from and to YYYY-MM-DD, to inclusive. */
+  month: { key: string; from: string; to: string };
+  totalMinor: number;
+  members: FamilyMemberSpend[];
+}
+
+/** What a payment most likely is, from the last one like it. Offered, never applied. */
+export interface RepeatSuggestion {
+  because: "upi" | "fixed_cost" | "payee" | "metal_sip" | "amount" | null;
+  fromTransactionId: string | null;
+  merchant: string | null;
+  categoryId: string | null;
+  forFamily: FamilyShare[];
+  /** The gold or silver it bought; marked from the app. */
+  metalBuys?: { holdingId: string; amountMinor: number }[];
 }

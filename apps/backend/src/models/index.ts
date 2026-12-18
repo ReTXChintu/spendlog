@@ -872,6 +872,14 @@ export interface TransactionDoc {
   paidFor?: boolean;
   /// For a gift: who it was for. Real spending; this is only who.
   giftForContactId?: Types.ObjectId | null;
+  /// The family members a payment was for, and how much of it each. Only
+  /// who: none of them owes anything, and it counts as the user's
+  /// spending all the same. See modules/familyMembers.
+  forFamily: FamilyPart[];
+  /// What a payment bought, line by line ("Paid for" in the editor).
+  items: TransactionItem[];
+  /// Bills and invoices kept against it; the files are on disk.
+  receipts: TransactionReceipt[];
   /// Only the day is known, not the time: a row a statement added, which
   /// prints dates alone. occurredAt is that day's midnight, and the apps
   /// show the date without a time.
@@ -937,6 +945,58 @@ const investmentTagSchema = new Schema<InvestmentTag>(
     amountMinor: { type: Number, required: true, min: 1 },
   },
   { _id: false }
+);
+
+/**
+ * One thing a payment bought: what the editor calls "Paid for". The
+ * merchant is who was paid; these are what for - "Rice, 5 kg, ₹450".
+ *
+ * Only the name is needed. Most of the time a person writes "Breakfast"
+ * and nothing else, and a quantity or a price nobody knows is worse left
+ * blank than guessed. Named `items` rather than anything with "paid for"
+ * in it, because `paidFor` already means money put down at a counter for
+ * somebody who pays it back.
+ */
+export interface TransactionItem {
+  name: string;
+  /// As written: "2", "5 kg", "1 dozen". Free text, because a unit is
+  /// part of what was bought and a number alone would lose it.
+  quantity: string | null;
+  /// What this line cost, when known. Together they never come to more
+  /// than the payment; what is left is simply not listed.
+  amountMinor: number | null;
+}
+
+const transactionItemSchema = new Schema<TransactionItem>(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 120 },
+    quantity: { type: String, default: null, trim: true, maxlength: 40 },
+    amountMinor: { type: Number, default: null, min: 0 },
+  },
+  { _id: false }
+);
+
+/**
+ * A bill, an invoice or a photo of one, kept against a payment. Only what
+ * describes it lives here; the file itself is on disk, encrypted, named by
+ * this entry's id (modules/receipts/receipts.files.ts).
+ */
+export interface TransactionReceipt {
+  _id: Types.ObjectId;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  uploadedAt: Date;
+}
+
+const transactionReceiptSchema = new Schema<TransactionReceipt>(
+  {
+    fileName: { type: String, required: true, trim: true, maxlength: 200 },
+    mimeType: { type: String, required: true },
+    size: { type: Number, required: true, min: 0 },
+    uploadedAt: { type: Date, required: true, default: () => new Date() },
+  },
+  { ...serialization }
 );
 
 export interface DepositPart {
@@ -1153,6 +1213,20 @@ const transactionSchema = new Schema<TransactionDoc>(
     timeUnknown: { type: Boolean, default: false },
     paidFor: { type: Boolean, default: false },
     giftForContactId: { type: Schema.Types.ObjectId, ref: "Contact", default: null },
+    forFamily: {
+      type: [
+        new Schema<FamilyPart>(
+          {
+            memberId: { type: Schema.Types.ObjectId, ref: "FamilyMember", required: true },
+            amountMinor: { type: Number, required: true, min: 1 },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
+    items: { type: [transactionItemSchema], default: [] },
+    receipts: { type: [transactionReceiptSchema], default: [] },
     sources: { type: [transactionSourceSchema], default: [] },
     mergedFrom: { type: [mergedSnapshotSchema], default: [] },
     countedAmountMinor: { type: Number, default: 0 },
@@ -2656,6 +2730,43 @@ contactSchema.index(
 );
 
 export const Contact = model<ContactDoc>("Contact", contactSchema);
+
+/** One family member's part of a payment made for them. */
+export interface FamilyPart {
+  memberId: Types.ObjectId;
+  amountMinor: number;
+}
+
+/**
+ * Someone in the user's family that payments are made for: a name and how
+ * they are related, and - when they are one of the user's contacts too -
+ * that contact. Nothing is ever owed by them; this is only so the user
+ * knows where the money went.
+ */
+export interface FamilyMemberDoc {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  name: string;
+  /// "Mother", "Brother", ... as the user puts it.
+  relation: string;
+  phone?: string | null;
+  contactId?: Types.ObjectId | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const familyMemberSchema = new Schema<FamilyMemberDoc>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    name: { type: String, required: true, trim: true, maxlength: 80 },
+    relation: { type: String, required: true, trim: true, maxlength: 40 },
+    phone: { type: String, default: null },
+    contactId: { type: Schema.Types.ObjectId, ref: "Contact", default: null },
+  },
+  { timestamps: true, ...serialization }
+);
+
+export const FamilyMember = model<FamilyMemberDoc>("FamilyMember", familyMemberSchema);
 
 /**
  * Part or all of what stood between the user and a person, settled some

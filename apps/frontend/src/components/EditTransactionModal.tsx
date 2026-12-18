@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatMoney, formatShortDate } from "../lib/format";
@@ -9,6 +10,9 @@ import {
   Category,
   Contact,
   ContactList,
+  FamilyMember,
+  FamilyShare,
+  FamilySpend,
   FixedCommitment,
   Group,
   GroupDetail,
@@ -16,6 +20,7 @@ import {
   MerchantPreset,
   PEOPLE_CATEGORY_NAME,
   PersonShare,
+  RepeatSuggestion,
   Transaction,
   TransactionType,
   accountLabel,
@@ -26,6 +31,8 @@ import {
 } from "../types";
 import { Icon } from "./Icon";
 import { creditWarning } from "./CardStrip";
+import { FamilyMemberModal } from "./FamilyMemberModal";
+import { evenShares, toMinor } from "./PeoplePicker";
 import { RawMessageModal } from "./RawMessageModal";
 import { AccountSelect, fromPickerValue, pickerValueName, toPickerValue } from "./transaction-editor/AccountSelect";
 import { Kind, initialKind, kindAfterTypeChange, kindsFor, looksRaw } from "./transaction-editor/kinds";
@@ -34,8 +41,10 @@ import { SettlePanel } from "./transaction-editor/SettlePanel";
 import { useExtras } from "./transaction-editor/Extras";
 import { ShareChooser, ShareMode, shareModeOf, shareWithFor } from "./transaction-editor/ShareChooser";
 import { SplitPanel } from "./transaction-editor/SplitPanel";
+import { usePaidFor } from "./transaction-editor/PaidFor";
 import { SplitDraft, computeSplit, initialSplitDraft } from "./transaction-editor/split";
 import "../styles/edit-transaction.css";
+import "../styles/family.css";
 
 /**
  * The date and time pickers work in IST, not the browser's timezone.
@@ -54,6 +63,29 @@ function toIstParts(iso: string): { date: string; time: string } {
 function fromIstParts(date: string, time: string): string {
   return new Date(`${date}T${time}:00.000+05:30`).toISOString();
 }
+
+/** Paise as a box's text: "500", or "333.33" when there are paise. */
+function rupeesOf(minor: number): string {
+  return minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2);
+}
+
+/** "Mother", "Mother & Father", "Mother, Father & Son". */
+function namesList(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
+}
+
+/** Why the last payment is thought to be like this one, in words. */
+const SUGGEST_REASONS: Record<NonNullable<RepeatSuggestion["because"]>, string> = {
+  upi: "Same UPI ID as",
+  fixed_cost: "Same fixed cost as",
+  payee: "Same payee as",
+  metal_sip: "Due on your gold SIP, like",
+  amount: "Same amount, from the same account, as",
+};
+
+/** How many categories a typed merchant offers at once. */
+const CATEGORY_CHIPS_SHOWN = 6;
 
 /** The system category transfers between own accounts are filed under. */
 const TRANSFERS_CATEGORY_NAME = "Transfers";
@@ -157,6 +189,22 @@ export function EditTransactionModal({
   });
   // For a gift: who it was for. Real spending; this is only who.
   const [giftForId, setGiftForId] = useState(transaction?.giftForContactId ?? "");
+  // Who in the family it was for, and how much of it each. Nobody owes
+  // anything: it is still the user's spending, this is only where it went.
+  const [familyIds, setFamilyIds] = useState<string[]>(() => (transaction?.forFamily ?? []).map((part) => part.memberId));
+  // Amounts as typed; null splits the payment equally between whoever is ticked.
+  const [familyAmounts, setFamilyAmounts] = useState<Record<string, string> | null>(() =>
+    transaction?.forFamily?.length
+      ? Object.fromEntries(transaction.forFamily.map((part) => [part.memberId, rupeesOf(part.amountMinor)]))
+      : null
+  );
+  const [familyMembers, setFamilyMembers] = useState<FamilyMember[] | null>(null);
+  const [addingMember, setAddingMember] = useState(false);
+  // What the last payment like this one was, offered (never applied) on open.
+  const [suggestion, setSuggestion] = useState<RepeatSuggestion | null>(null);
+  // The categories payments to a name like the one being typed were filed under.
+  const [typedName, setTypedName] = useState(false);
+  const [categoryHistory, setCategoryHistory] = useState<{ categoryId: string; count: number }[]>([]);
   const [splitDraft, setSplitDraft] = useState<SplitDraft>(() => initialSplitDraft(transaction));
   const [settlePeople, setSettlePeople] = useState<PersonShare[]>(
     transaction?.isSettlement ? transaction.people ?? [] : []
@@ -211,6 +259,20 @@ export function EditTransactionModal({
     rename: pickName,
     chooseKind,
   });
+  // Made in this sitting but something after it failed (a bill that
+  // wouldn't attach): saving again changes it rather than making another.
+  const [created, setCreated] = useState<Transaction | null>(null);
+  const savedOrCreatedId = transaction?.id ?? created?.id ?? null;
+  // "Paid for": what it bought, and the bills it came with.
+  const paidFor = usePaidFor({
+    transaction,
+    savedId: savedOrCreatedId,
+    type,
+    kind,
+    totalMinor,
+    merchant,
+    onUseMerchant: typeMerchant,
+  });
 
   const peopleCategoryId = categories.find((category) => category.name === PEOPLE_CATEGORY_NAME)?.id ?? null;
   const transfersCategoryId =
@@ -224,7 +286,8 @@ export function EditTransactionModal({
   const saveRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (rawOpen) return;
+      // A dialog on top closes itself, and its Enter is its own.
+      if (rawOpen || addingMember) return;
       if (event.key === "Escape") onClose();
       else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
         event.preventDefault();
@@ -233,7 +296,7 @@ export function EditTransactionModal({
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onClose, rawOpen]);
+  }, [onClose, rawOpen, addingMember]);
 
   useEffect(() => {
     api
@@ -264,11 +327,52 @@ export function EditTransactionModal({
       .get<Group[]>("/groups/active")
       .then(setActiveGroups)
       .catch(() => setActiveGroups([]));
+    api
+      .get<FamilySpend>("/family-members")
+      .then((family) => setFamilyMembers(family.members))
+      .catch(() => setFamilyMembers([]));
   }, []);
 
-  // Who is in the picked group, for "Choose who".
-  // The card payments it could have been, asked for once it is a card bill.
   const savedId = transaction?.id;
+
+  // Like last time: the same UPI ID or QR, fixed cost, payee or amount.
+  // Only ever offered - the person says yes.
+  useEffect(() => {
+    if (!savedId) return;
+    let live = true;
+    api
+      .get<RepeatSuggestion>(`/transactions/${savedId}/suggest`)
+      .then((found) => live && setSuggestion(found.because ? found : null))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [savedId]);
+
+  // The categories a typed merchant was filed under before, once typing
+  // pauses. Not for the name it opened with: that one is already filed.
+  const typedMerchant = merchant.trim();
+  useEffect(() => {
+    if (!typedName || typedMerchant.length < 2) {
+      setCategoryHistory([]);
+      return;
+    }
+    let live = true;
+    const timer = window.setTimeout(() => {
+      api
+        .get<{ categories: { categoryId: string; count: number }[] }>(
+          `/transactions/categories-for?q=${encodeURIComponent(typedMerchant)}`
+        )
+        .then((found) => live && setCategoryHistory(found.categories))
+        .catch(() => live && setCategoryHistory([]));
+    }, 250);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [typedName, typedMerchant]);
+
+  // The card payments it could have been, asked for once it is a card bill.
   useEffect(() => {
     if (kind !== "cardBill" || !savedId) return;
     let live = true;
@@ -281,6 +385,7 @@ export function EditTransactionModal({
     };
   }, [kind, savedId]);
 
+  // Who is in the picked group, for "Choose who".
   useEffect(() => {
     setGroupDetail(null);
     if (!groupId) return;
@@ -299,6 +404,7 @@ export function EditTransactionModal({
   function typeMerchant(value: string) {
     setMerchant(value);
     setMerchantTouched(true);
+    setTypedName(true);
   }
 
   /** A pick names the payment: always, over a name typed before it. */
@@ -580,6 +686,104 @@ export function EditTransactionModal({
     if (mode === "custom" && shareChosen.length === 0 && groupPeople) setShareChosen(groupPeople.map((p) => p.id));
   }
 
+  /* ---------- family ---------- */
+
+  // Any payment can be for family; a transfer or a card bill moved money
+  // that was (or will be) counted elsewhere, so it is never for anyone.
+  const familyApplies = type === "DEBIT" && kind !== "transfer" && kind !== "cardBill";
+  const familyEven = evenShares(totalMinor, familyIds.length);
+  const familyShares: FamilyShare[] = familyIds.map((memberId, index) => ({
+    memberId,
+    amountMinor: familyAmounts === null ? familyEven[index] : toMinor(familyAmounts[memberId] ?? ""),
+  }));
+  const familyLeft = totalMinor - familyShares.reduce((sum, share) => sum + share.amountMinor, 0);
+  const familyName = (id: string) => familyMembers?.find((member) => member.id === id)?.name ?? null;
+
+  function toggleFamily(id: string, on: boolean) {
+    if (on === familyIds.includes(id)) return;
+    setFamilyIds(on ? [...familyIds, id] : familyIds.filter((other) => other !== id));
+    if (familyAmounts === null) return;
+    const next = { ...familyAmounts };
+    // Someone ticked after amounts were typed gets whatever is not on anyone yet.
+    if (on) next[id] = rupeesOf(Math.max(0, familyLeft));
+    else delete next[id];
+    setFamilyAmounts(next);
+  }
+
+  /** Typing one amount fixes the others where the even split had them. */
+  function typeFamilyAmount(id: string, text: string) {
+    const base =
+      familyAmounts ?? Object.fromEntries(familyShares.map((share) => [share.memberId, rupeesOf(share.amountMinor)]));
+    setFamilyAmounts({ ...base, [id]: text });
+  }
+
+  function memberAdded(member: FamilyMember) {
+    setFamilyMembers((list) => [...(list ?? []), member]);
+    setAddingMember(false);
+    toggleFamily(member.id, true);
+  }
+
+  /* ---------- like last time ---------- */
+
+  // Only what the suggestion would actually change: a name, category or
+  // family already as it says is nothing to offer.
+  const suggested = (() => {
+    if (!suggestion?.because) return null;
+    const name =
+      suggestion.merchant && suggestion.merchant.trim().toLowerCase() !== merchant.trim().toLowerCase()
+        ? suggestion.merchant.trim()
+        : null;
+    const category =
+      suggestion.categoryId &&
+      suggestion.categoryId !== categoryId &&
+      categoriesFor(categories, type).some((candidate) => candidate.id === suggestion.categoryId)
+        ? (categories.find((candidate) => candidate.id === suggestion.categoryId) ?? null)
+        : null;
+    const parts = familyApplies ? suggestion.forFamily.filter((part) => familyName(part.memberId) !== null) : [];
+    const sameFamily =
+      parts.length === familyShares.length &&
+      parts.every((part) =>
+        familyShares.some((share) => share.memberId === part.memberId && share.amountMinor === part.amountMinor)
+      );
+    const family = parts.length > 0 && !sameFamily ? parts : null;
+    if (!name && !category && !family) return null;
+    return { because: suggestion.because, name, category, family };
+  })();
+
+  function applySuggestion() {
+    if (!suggested) return;
+    if (suggested.name) {
+      setMerchant(suggested.name);
+      setMerchantTouched(true);
+      setAutoMerchant(null);
+    }
+    if (suggested.category) changeCategory(suggested.category.id, suggested.name ?? merchant);
+    if (suggested.family) {
+      setFamilyIds(suggested.family.map((part) => part.memberId));
+      setFamilyAmounts(Object.fromEntries(suggested.family.map((part) => [part.memberId, rupeesOf(part.amountMinor)])));
+    }
+    setSuggestion(null);
+  }
+
+  /* ---------- categories for a typed name ---------- */
+
+  // What this name was filed under before, most used first, then any
+  // category whose own name has the typed text in it.
+  const categoryChips = (() => {
+    const typed = typedMerchant.toLowerCase();
+    if (!typedName || typed.length < 2) return [];
+    const allowed = categoriesFor(categories, type);
+    const chips: Category[] = [];
+    for (const row of categoryHistory) {
+      const match = allowed.find((candidate) => candidate.id === row.categoryId);
+      if (match && !chips.includes(match)) chips.push(match);
+    }
+    for (const candidate of allowed) {
+      if (candidate.name.toLowerCase().includes(typed) && !chips.includes(candidate)) chips.push(candidate);
+    }
+    return chips.slice(0, CATEGORY_CHIPS_SHOWN);
+  })();
+
   /* ---------- what it will count as ---------- */
 
   // Said before the payment is filed rather than after: the point of a
@@ -702,7 +906,9 @@ export function EditTransactionModal({
       return "The loans add up to more than the payment.";
     if (type === "DEBIT" && groupId && shareMode === "custom" && shareChosen.length === 0)
       return "Tick at least one person in the group it was for.";
-    return extras.problem();
+    if (familyApplies && familyLeft < 0)
+      return `The family members add up to ${formatMoney(-familyLeft)} more than the ${total} paid. Lower someone's part.`;
+    return paidFor.problem() ?? extras.problem();
   }
 
   /** `thenLink` opens the purchase picker once saved (refunds and earmarks). */
@@ -751,6 +957,10 @@ export function EditTransactionModal({
       // Paid at a counter for them: lending, shown apart from it.
       paidFor: isDebit && kind === "paidFor",
       giftForContactId: isDebit && isGift ? giftForId || null : null,
+      // Who in the family it was for. An empty list clears it; money in never has any.
+      ...(isDebit ? { forFamily: familyApplies ? familyShares.filter((share) => share.amountMinor > 0) : [] } : {}),
+      // What it bought ("Paid for"). Only a payment has any; an empty list clears them.
+      ...paidFor.fields(),
       ...extras.fields(),
       ...groupFields,
       ...(groupKeepsSplit
@@ -769,10 +979,23 @@ export function EditTransactionModal({
     };
 
     try {
-      const saved = isNew
-        ? await api.post<Transaction>("/transactions", { ...body, currency: "INR" })
-        : await api.patch<Transaction>(`/transactions/${transaction!.id}`, body);
-      onSaved(saved);
+      const saved = savedOrCreatedId
+        ? await api.patch<Transaction>(`/transactions/${savedOrCreatedId}`, body)
+        : await api.post<Transaction>("/transactions", { ...body, currency: "INR" });
+      // Bills picked before it existed go up now that it does.
+      const bills = await paidFor.afterSave(saved.id);
+      if (bills.failed.length > 0) {
+        setCreated(saved);
+        onSaved({ ...saved, receipts: [...(saved.receipts ?? []), ...bills.attached] });
+        setError(
+          `Saved, but ${bills.failed.length === 1 ? "a bill" : `${bills.failed.length} bills`} couldn't be attached — ${bills.failed.join(
+            "; "
+          )}. Save again to try again, or remove ${bills.failed.length === 1 ? "it" : "them"}.`
+        );
+        setSaving(false);
+        return;
+      }
+      onSaved(bills.attached.length > 0 ? { ...saved, receipts: [...(saved.receipts ?? []), ...bills.attached] } : saved);
       onClose();
       if (thenLink) onMarkRefund?.(saved);
     } catch (err) {
@@ -1188,6 +1411,40 @@ export function EditTransactionModal({
               </p>
             </section>
 
+            {suggested && (
+              <div className="tx-suggest" role="region" aria-label="Like last time">
+                <Icon name="ic-sparkles" />
+                <div className="tx-suggest-body">
+                  <span className="tx-suggest-title">
+                    {SUGGEST_REASONS[suggested.because]} {suggested.name ? `your last “${suggested.name}”` : "last time"}
+                  </span>
+                  <span className="tx-suggest-detail">
+                    {[
+                      suggested.category?.name,
+                      suggested.family &&
+                        `for ${namesList(suggested.family.map((part) => familyName(part.memberId) ?? "someone"))}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || `Name it “${suggested.name}”`}
+                  </span>
+                </div>
+                <div className="tx-suggest-actions">
+                  <button type="button" className="btn btn-sm btn-primary" onClick={applySuggestion}>
+                    Use
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => setSuggestion(null)}
+                    aria-label="Not this time"
+                    title="Not this time"
+                  >
+                    <Icon name="ic-x" />
+                  </button>
+                </div>
+              </div>
+            )}
+
             {!offLedger && (
             <section className="field" aria-labelledby="tx-kind-title">
               <span id="tx-kind-title">Kind</span>
@@ -1236,6 +1493,7 @@ export function EditTransactionModal({
             )}
 
             <MerchantField
+              label={paidFor.applies ? "Paid to" : "Merchant"}
               value={merchant}
               placeholder={type === "DEBIT" ? "Who was paid" : "Who paid you"}
               presets={presets}
@@ -1252,7 +1510,28 @@ export function EditTransactionModal({
               onPerson={pickPerson}
               onSavePreset={savePreset}
               onRemovePreset={removePreset}
+              below={
+                categoryChips.length > 0 && (
+                  <div className="preset-row tx-cat-suggest" role="group" aria-label="Categories for this name">
+                    <span className="tx-cat-suggest-label">File under</span>
+                    {categoryChips.map((category) => (
+                      <button
+                        key={category.id}
+                        type="button"
+                        className={`preset-chip tx-cat-chip${category.id === categoryId ? " is-current" : ""}`}
+                        aria-pressed={category.id === categoryId}
+                        onClick={() => changeCategory(category.id)}
+                      >
+                        {category.color && <span className="preset-dot" style={{ background: category.color }} />}
+                        {category.name}
+                      </button>
+                    ))}
+                  </div>
+                )
+              }
             />
+
+            {paidFor.section}
 
             {kind === "transfer" && categoryField}
 
@@ -1280,6 +1559,99 @@ export function EditTransactionModal({
             </div>
 
             {noteField}
+
+            {familyApplies && (
+              <section className="field tx-family" aria-labelledby="tx-family-title">
+                <div className="tx-family-head">
+                  <span id="tx-family-title" className="field-label">
+                    For family
+                  </span>
+                  <span className="spacer" />
+                  {familyMembers && familyMembers.length > 0 && (
+                    <>
+                      <button type="button" className="link-button" onClick={() => setAddingMember(true)}>
+                        Add someone
+                      </button>
+                      <Link to="/family" className="tx-manage-link">
+                        Manage family
+                      </Link>
+                    </>
+                  )}
+                </div>
+                {familyMembers === null ? null : familyMembers.length === 0 ? (
+                  <div className="tx-family-empty">
+                    <span className="field-hint">
+                      Was this for someone in your family? Add them once, then tick them on any payment. Nobody owes
+                      anything — this is only where the money went.
+                    </span>
+                    <button type="button" className="btn btn-sm" onClick={() => setAddingMember(true)}>
+                      <Icon name="ic-plus" /> Add family member
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="tx-family-members" role="group" aria-label="Who was this for?">
+                      {familyMembers.map((member) => (
+                        <label key={member.id} className="tx-toggle">
+                          <input
+                            type="checkbox"
+                            checked={familyIds.includes(member.id)}
+                            onChange={(e) => toggleFamily(member.id, e.target.checked)}
+                          />
+                          <span>
+                            {member.name} <small>{member.relation}</small>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                    {familyShares.length > 0 && (
+                      <div className="tx-family-parts">
+                        {familyShares.map((share) => {
+                          const name = familyName(share.memberId) ?? "…";
+                          return (
+                            <div key={share.memberId} className="tx-part">
+                              <span className="tx-part-name">{name}</span>
+                              <input
+                                className="filter-input tx-part-amount"
+                                inputMode="decimal"
+                                placeholder="₹"
+                                aria-label={`How much was for ${name}`}
+                                value={
+                                  familyAmounts === null
+                                    ? rupeesOf(share.amountMinor)
+                                    : (familyAmounts[share.memberId] ?? "")
+                                }
+                                onChange={(e) => typeFamilyAmount(share.memberId, e.target.value)}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <div className="tx-family-foot">
+                      {familyLeft < 0 ? (
+                        <p className="form-error tx-inline-error" role="alert">
+                          That's {formatMoney(-familyLeft)} more than the {total} paid.
+                        </p>
+                      ) : (
+                        <p className="field-hint">
+                          {familyShares.length === 0
+                            ? "Who was this for? Tick one or more — still your spending."
+                            : familyLeft > 0
+                              ? `${formatMoney(familyLeft)} left unassigned — that part wasn't for anyone in particular.`
+                              : "Nobody owes anything — this is only where the money went."}
+                        </p>
+                      )}
+                      {familyShares.length > 1 && familyAmounts !== null && (
+                        <button type="button" className="link-button" onClick={() => setFamilyAmounts(null)}>
+                          Split equally
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </section>
+            )}
 
             {showGroup && (
               <section className="field tx-group" aria-labelledby="tx-group-title">
@@ -1490,6 +1862,9 @@ export function EditTransactionModal({
       </div>
 
       {rawOpen && transaction && <RawMessageModal transaction={transaction} onClose={() => setRawOpen(false)} />}
+      {addingMember && (
+        <FamilyMemberModal member={null} onClose={() => setAddingMember(false)} onSaved={memberAdded} />
+      )}
     </>
   );
 }

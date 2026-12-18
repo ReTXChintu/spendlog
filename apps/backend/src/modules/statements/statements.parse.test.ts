@@ -258,6 +258,73 @@ describe("parseStatementRows", () => {
     });
   });
 
+  describe("a summary card that names its figures", () => {
+    // Jupiter's Edge statement as it extracts since December 2026, from a
+    // real one with the name and the figures changed. The labels now come
+    // through, two to a row above the two figures they name - and the title
+    // of the statement sits right above the billing period. The statement
+    // date was read as 17 November, the period's first day, off the bare
+    // word "STATEMENT" in that title: the label search did not know the
+    // words "statement generation date".
+    const LABELLED_ROWS = [
+      "Issued by",
+      "EDGE CSB BANK CREDIT CARD STATEMENT",
+      "17 NOV 2026 - 16 DEC 2026",
+      "PERSONAL DETAILS",
+      "Name",
+      "A CARDHOLDER",
+      "BILL SUMMARY",
+      "Total amount due Payment due date",
+      "Rs. 4,321.50 01 Jan 2027",
+      "Minimum amount due Statement generation date",
+      "Rs. 500.00 17/12/2026",
+      "Total credit limit Available credit limit",
+      "Rs. 25,000 Rs. 20,678.50",
+      "Pay your bill now",
+      "STATEMENT SUMMARY",
+      "Previous balance (as on 17/11/2026 ) Rs. 9,000",
+      "Spends + Rs. 4,321.50",
+      "Repayments −",
+      "Rs. 9,000",
+      "Total amount due",
+      "Rs. 4,321.50",
+      "Page 1 of 8",
+      "Issued by",
+      "EDGE CSB BANK CREDIT CARD STATEMENT",
+      "17 NOV 2026 - 16 DEC 2026",
+      "Rupay Transactions - 6623",
+      "Date Transaction details Amount (INR)",
+      "17 Nov 26 PAN PARLOUR Rs. 27.00",
+      "07:13 pm",
+      "24 Nov 26 Repayment - Thank You Rs. 9,000",
+      "12:37 am",
+      "11 Dec 26 SWIGGY BENGALURU KAIN Rs. 171.00",
+      "08:41 pm",
+    ];
+
+    it("reads the statement date off its own label, not the billing period", () => {
+      const parsed = parseStatementRows(LABELLED_ROWS);
+      assert.equal(istDayKey(parsed.statementDate!), "2026-12-17");
+    });
+
+    it("reads the rest of the summary as before", () => {
+      const parsed = parseStatementRows(LABELLED_ROWS);
+      assert.equal(parsed.totalDueMinor, 432150);
+      assert.equal(istDayKey(parsed.dueDate!), "2027-01-01");
+      assert.equal(parsed.minimumDueMinor, 50000);
+      assert.equal(parsed.last4, "6623");
+      assert.equal(parsed.lines.length, 3);
+    });
+
+    it("takes the paired figure over the bare word when the label is missing", () => {
+      // The same statement with its labels lost, as the older layout
+      // extracted: the title still says STATEMENT above the period, and the
+      // day the bill was drawn is only on the row beside the minimum due.
+      const unlabelled = LABELLED_ROWS.filter((row) => !/due|limit/i.test(row));
+      assert.equal(istDayKey(parseStatementRows(unlabelled).statementDate!), "2026-12-17");
+    });
+  });
+
   describe("the fallback label searches", () => {
     // Regression coverage for a corruption that reached HEAD: a word
     // boundary (\b) in these two regexes had turned into a literal

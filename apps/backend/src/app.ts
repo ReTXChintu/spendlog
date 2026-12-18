@@ -11,6 +11,7 @@ import { KidEmailError, authRouter } from "./modules/auth/auth.routes";
 import { categoriesRouter } from "./modules/categories/categories.routes";
 import { contactsRouter } from "./modules/contacts/contacts.routes";
 import { familyRouter } from "./modules/family/family.routes";
+import { familyMembersRouter } from "./modules/familyMembers/familyMembers.routes";
 import { fundsRouter } from "./modules/funds/funds.routes";
 import { goalsRouter } from "./modules/funds/goals.routes";
 import { depositsRouter } from "./modules/deposits/deposits.routes";
@@ -36,8 +37,10 @@ import { statementsRouter } from "./modules/statements/statements.routes";
 import { ledgerRouter } from "./modules/ledger/ledger.routes";
 import { vaultRouter } from "./modules/vault/vault.routes";
 import { transactionsRouter } from "./modules/transactions/transactions.routes";
+import { receiptsRouter } from "./modules/receipts/receipts.routes";
 import { groupsRouter, tripsRouter } from "./modules/groups/groups.routes";
 import { subscriptionsRouter } from "./modules/subscriptions/subscriptions.routes";
+import { blocklistRouter } from "./modules/blocklist/blocklist.routes";
 import { APP_VERSION } from "./version";
 
 export const app = express();
@@ -66,6 +69,8 @@ app.get("/version", (_req, res) => res.json({ version: APP_VERSION }));
 app.use("/auth", authRouter);
 app.use("/accounts", accountsRouter);
 app.use("/categories", categoriesRouter);
+// Bills and invoices kept against a payment, under "Paid for".
+app.use("/transactions/:transactionId/receipts", receiptsRouter);
 app.use("/transactions", transactionsRouter);
 app.use("/ingestion/sms", smsRouter);
 app.use("/ingestion/email", emailRouter);
@@ -97,7 +102,10 @@ app.use("/dashboard", dashboardRouter);
 app.use("/ai", aiRouter);
 app.use("/contacts", contactsRouter);
 app.use("/family", familyRouter);
+app.use("/family-members", familyMembersRouter);
 app.use("/kid", kidRouter);
+// Accounts, statements and messages the user never wants in the app.
+app.use("/blocked", blocklistRouter);
 
 app.use((_req, res) => res.status(404).json({ error: "Not found" }));
 

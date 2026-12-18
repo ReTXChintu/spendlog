@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import '../services/api_client.dart';
+import '../widgets/block_sheets.dart';
 import '../widgets/ds/ds.dart';
 import '../utils/format.dart';
 import '../widgets/state_block.dart';
@@ -234,6 +235,16 @@ class _StatementDetailScreenState extends State<StatementDetailScreen> with Sing
                   ? const DsSpinner(size: 18)
                   : const Icon(Icons.picture_as_pdf_outlined),
             ),
+          // Never read again - this one, or every one for its account.
+          IconButton(
+            tooltip: 'Block this statement',
+            onPressed: () async {
+              if (await blockStatement(context, widget.statementId) && context.mounted) {
+                Navigator.of(context).pop();
+              }
+            },
+            icon: const Icon(Icons.block),
+          ),
         ],
       ),
       body: _loading

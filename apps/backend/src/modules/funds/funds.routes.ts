@@ -20,7 +20,7 @@ import { istDayKey } from "../../time";
 import { decryptPassword } from "../statements/statements.crypto";
 import { AiError, withModel } from "../ai/ai.gemini";
 import { fundAdvice } from "./funds.advice";
-import { peers as loadPeers, requireScheme, STALE_AFTER_MS } from "./funds.cache";
+import { peerNames, peers as loadPeers, planSchemeName, requireScheme, STALE_AFTER_MS } from "./funds.cache";
 import { linkSuggestions } from "./funds.links";
 import { fundPartsOf } from "./funds.parts";
 import { FLAG_RULES } from "./funds.math";
@@ -47,7 +47,7 @@ import {
   skipSchema,
   storeSip,
 } from "./funds.sip.schema";
-import { FundSourceError, isDirectPlan, isGrowthOption, isRegularPlan, searchSchemes } from "./funds.sources";
+import { FundSourceError, isBareSchemeName, isDirectPlan, isGrowthOption, isRegularPlan, searchSchemes } from "./funds.sources";
 
 export const fundsRouter = Router();
 fundsRouter.use(requireAuth);
@@ -139,8 +139,14 @@ fundsRouter.get("/search", async (req, res) => {
   });
 
   try {
-    const results = await searchSchemes(q);
-    return res.json({ results: results.slice(0, 50).map((row) => shape(row.schemeCode, row.schemeName)), fromCache: false });
+    const results = (await searchSchemes(q)).slice(0, 50);
+    // Four schemes all called "Motilal Oswal Midcap Fund" can't be told
+    // apart: give the direct-growth one the name the peer table knows it by.
+    const full = await peerNames(results.filter((row) => isBareSchemeName(row.schemeName)).map((row) => row.schemeCode));
+    return res.json({
+      results: results.map((row) => shape(row.schemeCode, full.get(row.schemeCode) ?? row.schemeName)),
+      fromCache: false,
+    });
   } catch (error) {
     if (!(error instanceof FundSourceError)) throw error;
     const words = q.toLowerCase().split(/\s+/);
@@ -228,15 +234,18 @@ fundsRouter.post("/holdings", async (req, res) => {
     throw error;
   }
 
+  // mfapi names a few old schemes without their plan; see planSchemeName.
+  const schemeName = await planSchemeName(scheme.schemeCode, scheme.schemeName);
+
   try {
     const created = await FundHolding.create({
       userId,
       schemeCode: scheme.schemeCode,
-      schemeName: scheme.schemeName,
+      schemeName,
       fundHouse: scheme.fundHouse,
       category: scheme.category,
-      isDirect: isDirectPlan(scheme.schemeName),
-      isGrowth: isGrowthOption(scheme.schemeName),
+      isDirect: isDirectPlan(schemeName),
+      isGrowth: isGrowthOption(schemeName),
       folio,
       sip: sip.sip,
       opening: parsed.data.opening ?? null,

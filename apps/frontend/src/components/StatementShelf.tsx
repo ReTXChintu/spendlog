@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Account, accountLabel } from "../types";
 import { api } from "../lib/api";
 import { formatMoneyShort } from "../lib/format";
+import { BlockButton } from "./BlockButton";
 import { Icon } from "./Icon";
 import { StatementDetailModal } from "./StatementDetailModal";
 import { StatementResetCard } from "./StatementResetCard";
@@ -405,6 +406,32 @@ export function StatementShelf({
                                   <Icon name="ic-trash" />
                                 )}
                               </button>
+
+                              {/* Forgetting lets the next sync read it
+                                again; blocking means it - or every
+                                statement for its account - never is. */}
+                              <BlockButton
+                                className="icon-btn statement-forget"
+                                title="Block this statement"
+                                request={{ kind: "STATEMENT", statementId: statement.id }}
+                                choices={
+                                  !statement.accountId
+                                    ? undefined
+                                    : [
+                                        { label: "Just this one", request: { kind: "STATEMENT", statementId: statement.id } },
+                                        {
+                                          label: "All for this account",
+                                          request: { kind: "ACCOUNT_STATEMENTS", statementId: statement.id },
+                                        },
+                                      ]
+                                }
+                                onBlocked={() => {
+                                  load();
+                                  onChanged?.();
+                                }}
+                              >
+                                <Icon name="ic-shield" />
+                              </BlockButton>
                             </td>
                           </tr>
                         )),

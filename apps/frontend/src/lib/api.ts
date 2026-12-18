@@ -91,6 +91,13 @@ async function requestBlob(path: string): Promise<Blob> {
 export const api = {
   get: <T>(path: string) => request<T>(path),
   blob: (path: string) => requestBlob(path),
+  /** A file's own bytes as the body (not JSON, not multipart), sent as its own type. */
+  upload: <T>(path: string, file: Blob) =>
+    request<T>(path, {
+      method: "POST",
+      body: file,
+      headers: { "Content-Type": file.type || "application/octet-stream" },
+    }),
   post: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined }),
   patch: <T>(path: string, body?: unknown) =>

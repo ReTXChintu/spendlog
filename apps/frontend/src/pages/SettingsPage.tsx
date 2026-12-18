@@ -2,6 +2,7 @@ import { ReactNode, useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { AccountModal } from "../components/AccountModal";
 import { AccountPanel } from "../components/AccountPanel";
+import { BlockedCard } from "../components/BlockedCard";
 import { BudgetEditor } from "../components/budget/BudgetEditor";
 import { CommitmentModal } from "../components/CommitmentModal";
 import { FamilyTab } from "../components/FamilyTab";
@@ -408,6 +409,8 @@ function ConnectionsTab() {
       </div>
 
       <LedgerStartCard />
+
+      <BlockedCard />
     </div>
   );
 }

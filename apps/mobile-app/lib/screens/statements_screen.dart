@@ -5,6 +5,7 @@ import '../services/api_client.dart';
 import '../widgets/ds/ds.dart';
 import '../utils/format.dart';
 import '../widgets/state_block.dart';
+import '../widgets/block_sheets.dart';
 import 'statement_compare_screen.dart';
 import 'statement_detail_screen.dart';
 
@@ -709,6 +710,18 @@ class _StatementsScreenState extends State<StatementsScreen> {
                 color: c.crit,
                 tooltip: 'Forget this statement',
                 onPressed: _busy == statement.id ? null : () => _forget(statement),
+              ),
+              // Forgetting lets the next sync read it again; blocking
+              // means it, or every statement for its account, never is.
+              IconButton(
+                icon: const Icon(Icons.block, size: 20),
+                color: c.crit,
+                tooltip: 'Block this statement',
+                onPressed: _busy == statement.id
+                    ? null
+                    : () async {
+                        if (await blockStatement(context, statement.id)) await _load();
+                      },
               ),
             ],
           ),

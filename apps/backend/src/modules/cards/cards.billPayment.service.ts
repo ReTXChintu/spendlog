@@ -165,7 +165,11 @@ export async function cardBillAccount(
 
 /** Everything that was said about a transaction, as one piece of text. */
 function wordsOf(transaction: Pick<TransactionDoc, "rawText" | "merchant" | "sources">): string {
-  const texts = [transaction.rawText, ...transaction.sources.map((entry) => entry.rawText), transaction.merchant];
+  // "Credit card bill" is the name given once it is known to be one, not
+  // evidence of what it is - and "credit card" in a debit's words reads as
+  // a purchase made on a card, which would undo the recognition.
+  const merchant = transaction.merchant?.trim().toLowerCase() === CARD_BILL_NAME.toLowerCase() ? null : transaction.merchant;
+  const texts = [transaction.rawText, ...transaction.sources.map((entry) => entry.rawText), merchant];
   return [...new Set(texts.filter((text): text is string => Boolean(text)))].join(" \n ");
 }
 
@@ -209,11 +213,30 @@ function recognise(
   );
 }
 
+/// What a card bill paid from the bank is called once it is known to be
+/// one - the name people give them, rather than the payee the message
+/// printed ("JUPITER UPI", "CRED Club", "PZ HDFC").
+export const CARD_BILL_NAME = "Credit card bill";
+
+/**
+ * Names the bank's side of a bill payment as one, filed under Transfers,
+ * in memory. Only while nobody has said anything about the row: a name or
+ * category a person gave it is theirs, and a row typed in by hand already
+ * says what they wanted it to.
+ */
+export async function nameCardBill(debit: HydratedDocument<TransactionDoc>): Promise<void> {
+  if (debit.type !== "DEBIT" || debit.editedAt || debit.source === "MANUAL") return;
+  debit.merchant = CARD_BILL_NAME;
+  const transfers = await transferCategoryId();
+  if (transfers) debit.categoryId = transfers;
+}
+
 /** Marks one side of a bill payment, in memory. Returns whether it changed. */
 async function applyMatch(transaction: HydratedDocument<TransactionDoc>, match: CardBillMatch): Promise<boolean> {
   if (transaction.type === "DEBIT" && match.cardId) {
     if (transaction.cardPaymentFor) return false;
     transaction.cardPaymentFor = new Types.ObjectId(match.cardId);
+    await nameCardBill(transaction);
     return true;
   }
 
@@ -224,6 +247,8 @@ async function applyMatch(transaction: HydratedDocument<TransactionDoc>, match: 
   transaction.transferAccountId = null;
   const transfers = await transferCategoryId();
   if (transfers) transaction.categoryId ??= transfers;
+  // Still a bill, whichever card it paid.
+  if (transaction.type === "DEBIT") await nameCardBill(transaction);
   return true;
 }
 
@@ -313,7 +338,10 @@ async function pairSides(
 
   // The debit side, marked if it was not yet - the CRED case - and given
   // its card if only the card side knew it.
-  if (!debit.cardPaymentFor && card) debit.cardPaymentFor = new Types.ObjectId(card);
+  if (!debit.cardPaymentFor && card) {
+    debit.cardPaymentFor = new Types.ObjectId(card);
+    await nameCardBill(debit);
+  }
   if (!debit.cardPaymentFor && !debit.isTransfer) await applyMatch(debit, { side: "PAYMENT", cardId: null });
   // The other account of each leg - unless it is the leg's own, which
   // happens when the parser filed the bank's message under the card it

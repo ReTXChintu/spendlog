@@ -9,6 +9,7 @@ import '../widgets/ds/ds.dart';
 import 'accounts_screen.dart';
 import 'ask_screen.dart';
 import 'dashboard_screen.dart';
+import 'family_screen.dart';
 import 'home_screen.dart';
 import 'investments/investments_screen.dart';
 import 'loans_screen.dart';
@@ -119,6 +120,8 @@ class _HomeShellState extends State<HomeShell> {
         await LoansScreen.open(context);
       case MenuPlace.people:
         await push(const PeopleScreen());
+      case MenuPlace.family:
+        await push(const FamilyScreen());
       case MenuPlace.savingsGoals:
         await push(const SavingsGoalsScreen());
       case MenuPlace.settings:

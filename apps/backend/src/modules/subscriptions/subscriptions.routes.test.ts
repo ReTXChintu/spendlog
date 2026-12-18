@@ -395,6 +395,25 @@ describe("marking a payment as a subscription from the payment's own side", () =
     assert.ok(after.nextRenewalOn > day(2));
   });
 
+  it("takes the subscription's name, unless the same edit typed one", async () => {
+    const netflix = await track({ nextRenewalOn: day(2) });
+    const sent = await charge({ amountMinor: 649_00, merchant: "UPI/NETFLIXCOM/1234", occurredAt: at(day(-1)) });
+    // What the app sends: every field, the merchant unchanged.
+    const saved = await call(`/transactions/${sent._id}`, {
+      method: "PATCH",
+      body: { merchant: "UPI/NETFLIXCOM/1234", subscriptionId: netflix.id },
+    });
+    assert.equal(saved.body.merchant, netflix.name);
+
+    const lic = await track({ name: "LIC", amountMinor: 2000_00, nextRenewalOn: day(5) });
+    const typed = await charge({ amountMinor: 2000_00, merchant: "LICOFINDIA", occurredAt: at(day(4)) });
+    const named = await call(`/transactions/${typed._id}`, {
+      method: "PATCH",
+      body: { merchant: "LIC for Mother", subscriptionId: lic.id },
+    });
+    assert.equal(named.body.merchant, "LIC for Mother");
+  });
+
   it("takes a payment off the subscription, leaving that month open", async () => {
     const netflix = await track({ nextRenewalOn: day(0) });
     const row = await charge({ amountMinor: 649_00, merchant: "Netflix" });

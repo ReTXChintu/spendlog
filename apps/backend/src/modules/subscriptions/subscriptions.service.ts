@@ -188,6 +188,20 @@ export function renewalNearest(sub: SubscriptionDoc, dayKey: string, forRow?: Ty
 }
 
 /**
+ * A payment just marked as renewing a subscription takes its name: the
+ * subscription is what the payment was, whatever the bank called it.
+ */
+export async function nameAfterSubscription(
+  row: HydratedDocument<TransactionDoc>,
+  subscriptionId: Types.ObjectId
+): Promise<void> {
+  const sub = await Subscription.findOne({ _id: subscriptionId, userId: row.userId }).select("name");
+  if (!sub?.name || row.merchant === sub.name) return;
+  row.merchant = sub.name;
+  await row.save();
+}
+
+/**
  * A payment saying for itself which subscription it renewed - the way the
  * edit sheet marks one, rather than going to the subscription and hunting
  * for the payment among candidates.

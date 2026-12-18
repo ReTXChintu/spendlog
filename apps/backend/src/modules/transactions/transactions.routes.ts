@@ -26,26 +26,33 @@ import {
 } from "../groups/groups.service";
 import { MIRROR_DELETE_MESSAGE, MIRROR_EDIT_MESSAGE, mirrorEdit, removeMirrorsOf } from "../groups/groups.mirrors";
 import {
+  accountsOf,
   ensureTransferLegs,
   handOverLegs,
+  legMerchant,
+  ownerOf,
   releaseForRepair,
   releaseLegs,
+  settleDayOnlyLeg,
   syncTransferLegs,
 } from "./transactions.transfer";
 import { ensureCardBillLeg, syncCardBillLeg } from "../cards/cards.billLeg";
 import { cardPaymentProblem } from "../cards/cards.billPayment.service";
 import { cardCreditsFor } from "../cards/cards.discount";
+import { checkFamilyParts, FamilyPartError } from "../familyMembers/familyMembers";
+import { categoriesForMerchant, repeatSuggestion } from "./transactions.suggest";
 import { mergeTransactions } from "./transactions.merge";
+import { forgetReceiptFiles } from "../receipts/receipts.routes";
 import { checkEntries } from "./transactions.aiCheck";
 import { AiError } from "../ai/ai.gemini";
 import { DepositPartError, checkDepositParts } from "../deposits/deposits.service";
 import { GoalPartError, checkGoalParts } from "../goals/savingsGoals.service";
-import { setSubscriptionFor } from "../subscriptions/subscriptions.service";
+import { nameAfterSubscription, setSubscriptionFor } from "../subscriptions/subscriptions.service";
 import { TowardsError, applyCommitmentShares, checkTowards } from "../budget/budget.commitmentShares";
 import { MetalBuyError, metalBuyFor, metalBuysAgain, metalBuysFor } from "../metals/metals.holdings";
 import { INVESTMENT_TAG_KINDS, type MetalBuy } from "../../models";
 import { FundPartError, checkFundParts, checkFundPartsFit, setFundParts } from "../funds/funds.parts";
-import { IST_OFFSET, istDayEnd, istDayKey, istDayStart } from "../../time";
+import { IST_OFFSET, IST_OFFSET_MS, istDayEnd, istDayKey, istDayStart } from "../../time";
 import { TRANSACTION_TYPES } from "../../types";
 
 export const transactionsRouter = Router();
@@ -67,6 +74,8 @@ const listQuerySchema = z.object({
   accountUnknown: z.enum(["1", "0"]).optional(),
   // "1": only the unexplained differences still waiting for an answer.
   needsExplanation: z.enum(["1", "0"]).optional(),
+  // Only the payments that were for this family member.
+  familyMemberId: z.string().regex(/^[0-9a-fA-F]{24}$/).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(200).default(50),
 });
@@ -103,6 +112,7 @@ async function buildFilter(
   if (filters.type) filter.type = filters.type;
   if (filters.accountUnknown === "1") filter.accountUnknown = true;
   if (filters.needsExplanation === "1") filter.needsExplanation = true;
+  if (filters.familyMemberId) filter["forFamily.memberId"] = new Types.ObjectId(filters.familyMemberId);
 
   if (filters.from || filters.to) {
     filter.occurredAt = {
@@ -119,6 +129,12 @@ async function buildFilter(
 
   return filter;
 }
+
+// GET /transactions/categories-for?q=swig - the categories payments to a
+// merchant like this were filed under, most used first. Ahead of /:id.
+transactionsRouter.get("/categories-for", async (req, res) => {
+  res.json({ categories: await categoriesForMerchant(currentUserId(req), String(req.query.q ?? "").slice(0, 60)) });
+});
 
 // GET /transactions — filterable, paginated flat list.
 transactionsRouter.get("/", async (req, res) => {
@@ -288,6 +304,12 @@ const personShareBody = z.object({
 // and corrects one, so it has to accept the same shape — including the
 // nulls it sends for fields the user left blank.
 // One loan's part of a repayment.
+// One family member's part of a payment made for them.
+const familyPartBody = z.object({
+  memberId: z.string().regex(OBJECT_ID),
+  amountMinor: z.number().int().positive(),
+});
+
 const loanSplitBody = z.object({
   loanId: z.string().regex(OBJECT_ID),
   amountMinor: z.number().int().positive(),
@@ -319,6 +341,29 @@ const investmentTagBody = z.object({
   name: z.string().trim().min(1).max(80),
   amountMinor: z.number().int().positive(),
 });
+
+// One thing a payment bought - "Paid for" in the editor. Only the name is
+// needed; a quantity is free text ("5 kg"), and a price may be unknown.
+const itemBody = z.object({
+  name: z.string().trim().min(1).max(120),
+  quantity: z
+    .string()
+    .trim()
+    .max(40)
+    .nullable()
+    .optional()
+    .transform((value) => value || null),
+  amountMinor: z.number().int().nonnegative().nullable().optional().transform((value) => value ?? null),
+});
+
+/** What was bought, against what was paid: the prices listed can't come to more. */
+function itemsProblem(items: { amountMinor: number | null }[], paymentMinor: number): string | null {
+  const total = items.reduce((sum, item) => sum + (item.amountMinor ?? 0), 0);
+  return total > paymentMinor
+    ? `The things listed come to ₹${(total / 100).toFixed(2)}, but the payment is ₹${(paymentMinor / 100).toFixed(2)}. ` +
+        "Check the prices."
+    : null;
+}
 
 /** Investment tags against what the payment will be: no more than it, together. */
 function tagsProblem(tags: { amountMinor: number }[], paymentMinor: number): string | null {
@@ -404,6 +449,12 @@ const createTransactionSchema = z.object({
   paidFor: z.boolean().optional(),
   // For a gift: the contact it was for. null takes it off.
   giftForContactId: z.string().regex(OBJECT_ID).nullable().optional(),
+  // Which family members it was for, and how much of it each. Nobody owes
+  // anything; an empty list takes it off them all.
+  forFamily: z.array(familyPartBody).max(20).optional(),
+  // What it bought, line by line ("Paid for"). Only a payment buys
+  // anything; an empty list takes them all off.
+  items: z.array(itemBody).max(100).optional(),
   // A purchase of gold or silver for a holding: grams worked out from the
   // day's rate, or typed. null takes it off.
   metalBuy: z
@@ -598,6 +649,21 @@ transactionsRouter.post("/", async (req, res) => {
   if (parsed.data.giftForContactId && !(await Contact.exists({ _id: parsed.data.giftForContactId, userId: currentUserId(req) }))) {
     return res.status(400).json({ error: "Unknown contact" });
   }
+  // Who in the family it was for: only a payment is for anyone.
+  let forFamily: Awaited<ReturnType<typeof checkFamilyParts>> = [];
+  if (parsed.data.type === "DEBIT" && parsed.data.forFamily?.length) {
+    try {
+      forFamily = await checkFamilyParts(currentUserId(req), parsed.data.amountMinor, parsed.data.forFamily);
+    } catch (error) {
+      if (error instanceof FamilyPartError) return res.status(400).json({ error: error.message });
+      throw error;
+    }
+  }
+
+  // What it bought: only a payment, and no more than it.
+  const items = parsed.data.type === "DEBIT" ? (parsed.data.items ?? []) : [];
+  const itemsError = itemsProblem(items, parsed.data.amountMinor);
+  if (itemsError) return res.status(400).json({ error: itemsError });
 
   // Gold or silver bought: only a payment buys any.
   let metalBuys: MetalBuy[] = [];
@@ -663,6 +729,8 @@ transactionsRouter.post("/", async (req, res) => {
     investmentTags,
     paidFor: parsed.data.type === "DEBIT" ? (parsed.data.paidFor ?? false) : false,
     giftForContactId: parsed.data.giftForContactId ?? null,
+    forFamily,
+    items,
     source: "MANUAL",
   });
 
@@ -675,6 +743,7 @@ transactionsRouter.post("/", async (req, res) => {
   if (parsed.data.subscriptionId) {
     const linked = await setSubscriptionFor(created, new Types.ObjectId(parsed.data.subscriptionId));
     if (!linked.ok) return res.status(400).json({ error: linked.error });
+    if (!parsed.data.merchant?.trim()) await nameAfterSubscription(created, new Types.ObjectId(parsed.data.subscriptionId));
   }
 
   if (fundParts.length > 0) await setFundParts(created.userId, created, fundParts);
@@ -749,6 +818,12 @@ const updateTransactionSchema = z.object({
   paidFor: z.boolean().optional(),
   // For a gift: the contact it was for. null takes it off.
   giftForContactId: z.string().regex(OBJECT_ID).nullable().optional(),
+  // Which family members it was for, and how much of it each. Nobody owes
+  // anything; an empty list takes it off them all.
+  forFamily: z.array(familyPartBody).max(20).optional(),
+  // What it bought, line by line ("Paid for"). Only a payment buys
+  // anything; an empty list takes them all off.
+  items: z.array(itemBody).max(100).optional(),
   // A purchase of gold or silver for a holding: grams worked out from the
   // day's rate, or typed. null takes it off.
   metalBuy: z
@@ -1181,6 +1256,37 @@ transactionsRouter.patch("/:id", validObjectIdParam("id"), async (req, res) => {
   }
   if (willBeType !== "DEBIT") data.paidFor = false;
 
+  // Who in the family it was for, against the amount it will have. Money in
+  // is for nobody; an edit that leaves them alone keeps them, unless the new
+  // amount is smaller than they add up to.
+  let familyFields: Record<string, unknown> = {};
+  if (willBeType !== "DEBIT") {
+    if ((existing.forFamily?.length ?? 0) > 0) familyFields = { forFamily: [] };
+  } else if (data.forFamily !== undefined || (existing.forFamily?.length ?? 0) > 0) {
+    const asked =
+      data.forFamily ??
+      existing.forFamily.map((part) => ({ memberId: part.memberId.toString(), amountMinor: part.amountMinor }));
+    try {
+      familyFields = { forFamily: await checkFamilyParts(userId, willBeAmount, asked) };
+    } catch (error) {
+      if (error instanceof FamilyPartError) return res.status(400).json({ error: error.message });
+      throw error;
+    }
+  }
+
+  // What it bought: gone when it stops being a payment; checked against
+  // the amount it will have, so a smaller amount can't leave the prices
+  // listed coming to more than was paid.
+  let itemFields: Record<string, unknown> = {};
+  if (willBeType !== "DEBIT") {
+    if ((existing.items?.length ?? 0) > 0) itemFields = { items: [] };
+  } else {
+    const items = data.items ?? existing.items ?? [];
+    const problem = itemsProblem(items, willBeAmount);
+    if (problem) return res.status(400).json({ error: problem });
+    if (data.items !== undefined) itemFields = { items: data.items };
+  }
+
   // An IPO or another investment by name: gone when it stops being a
   // payment; checked against the amount it will have.
   let tagFields: Record<string, unknown> = {};
@@ -1250,6 +1356,7 @@ transactionsRouter.patch("/:id", validObjectIdParam("id"), async (req, res) => {
     metalBuys: _metalsAbove,
     fundParts: _fundsBelow,
     investmentTags: _tagsAbove,
+    items: _itemsAbove,
     // Which renewal it settles depends on its own date, so it goes
     // through setSubscriptionFor below rather than being written here.
     subscriptionId: _subscriptionBelow,
@@ -1267,6 +1374,14 @@ transactionsRouter.patch("/:id", validObjectIdParam("id"), async (req, res) => {
     (data.cardPaymentFor !== undefined &&
       (data.cardPaymentFor ?? null) !== (existing.cardPaymentFor?.toString() ?? null));
 
+  // A statement's row has a day and no time. A time typed for it is the
+  // real one; only its day moved (still at midnight), and it is still unknown.
+  const timeGiven =
+    existing.timeUnknown &&
+    data.occurredAt !== undefined &&
+    data.occurredAt.getTime() !== existing.occurredAt.getTime() &&
+    (data.occurredAt.getTime() + IST_OFFSET_MS) % 86_400_000 !== 0;
+
   let updated = await Transaction.findOneAndUpdate(
     { _id: req.params.id, userId },
     {
@@ -1279,8 +1394,11 @@ transactionsRouter.patch("/:id", validObjectIdParam("id"), async (req, res) => {
         ...towardsFields,
         ...metalFields,
         ...tagFields,
+        ...familyFields,
+        ...itemFields,
         ...(people !== undefined ? { people } : {}),
         editedAt: new Date(),
+        ...(timeGiven ? { timeUnknown: false } : {}),
         ...(kindChanged ? { kindEditedAt: new Date() } : {}),
         // Looked at and corrected by a person: the AI check's doubt is answered.
         aiFlag: null,
@@ -1321,6 +1439,12 @@ transactionsRouter.patch("/:id", validObjectIdParam("id"), async (req, res) => {
     if (row) {
       const linked = await setSubscriptionFor(row, wantedSub);
       if (!linked.ok) return res.status(400).json({ error: linked.error });
+      // Newly marked as a subscription's renewal: named after it, unless this
+      // same edit typed a name of its own. Nobody should have to type
+      // "Netflix" on a payment they just said was Netflix.
+      const newlyMarked = wantedSub && !(existing.subscriptionId && existing.subscriptionId.equals(wantedSub));
+      const typedName = data.merchant !== undefined && (data.merchant ?? null) !== (existing.merchant ?? null);
+      if (newlyMarked && !typedName) await nameAfterSubscription(row, wantedSub);
       updated = (await Transaction.findById(updated._id)
         .populate("category")
         .populate("account")
@@ -1359,6 +1483,14 @@ transactionsRouter.patch("/:id", validObjectIdParam("id"), async (req, res) => {
   }
 
   res.json({ ...updated.toJSON(), transferLeg });
+});
+
+// GET /transactions/:id/suggest - what this payment most likely is, from
+// the last one like it: its name, category and who in the family it was for.
+transactionsRouter.get("/:id/suggest", validObjectIdParam("id"), async (req, res) => {
+  const payment = await Transaction.findOne({ _id: req.params.id, userId: currentUserId(req) });
+  if (!payment) return res.status(404).json({ error: "Not found" });
+  res.json(await repeatSuggestion(payment));
 });
 
 // GET /transactions/:id/card-credits - the payments the user's cards
@@ -1402,6 +1534,9 @@ transactionsRouter.delete("/:id", validObjectIdParam("id"), async (req, res) => 
 
   // A repayment gone is money no longer paid towards its loans.
   for (const split of splitsOf(deleted)) await reallocateLoan(split.loanId);
+
+  // Its bills go with it, unless a row it was merged with still has them.
+  if (deleted.receipts?.length) await forgetReceiptFiles(userId, deleted.receipts);
 
   // Deleting a refund puts the purchases it covered back to costing what
   // they did; deleting a purchase releases the refunds pointing at it
@@ -1606,6 +1741,18 @@ transactionsRouter.post("/:id/pair", validObjectIdParam("id"), async (req, res) 
   // Whatever either was paired with until now: a leg written in for it
   // goes, a real row is let go to find a leg of its own below.
   const leftovers = [await releaseForRepair(first, second), await releaseForRepair(second, first)];
+
+  // A side a statement added at midnight as "UPI" takes the other side's
+  // moment and the transfer's name - before the pairing marks both as the
+  // person's, so a name they gave it themselves is still kept.
+  const accounts = await accountsOf(userId);
+  for (const [leg, other] of [
+    [first, second],
+    [second, first],
+  ] as const) {
+    const otherAccount = ownerOf(other.accountId, accounts);
+    settleDayOnlyLeg(leg, other, otherAccount ? legMerchant(leg.type, otherAccount) : null);
+  }
 
   const now = new Date();
   for (const [leg, other] of [

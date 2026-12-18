@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -8,6 +9,7 @@ import '../models/metal_models.dart';
 import '../models/subscription_models.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
+import 'family_sheets.dart';
 import 'ds/ds.dart';
 import '../utils/format.dart';
 import '../utils/loan_tab.dart';
@@ -17,6 +19,7 @@ import 'person_picker_sheet.dart';
 import 'raw_message_sheet.dart';
 import 'refund_sheet.dart';
 import 'group_picker_sheet.dart';
+import 'paid_for_section.dart';
 import 'mirror_share_sheet.dart';
 
 /// Whether a merchant reads like a bank's raw payee rather than a name a
@@ -216,6 +219,21 @@ class _EditSheetState extends State<_EditSheet> {
   /// received around it that it could be the other side of.
   final _cardDiscount = TextEditingController();
   List<CardCredit> _cardCredits = [];
+
+  /// Who in the family it was for, and the family to choose from.
+  late List<FamilyPart> _forFamily;
+
+  /// What it bought and the bills for it: "Paid for", under "Paid to".
+  /// Not [_paidFor], which is money put down for someone at a counter.
+  late final PaidForController _bought;
+  List<FamilyMember> _familyMembers = [];
+
+  /// What the last payment like this one was, offered once; and the
+  /// categories payments to a merchant like the one typed were filed under.
+  RepeatSuggestion? _suggestion;
+  bool _suggestionDismissed = false;
+  List<String> _merchantCategories = [];
+  Timer? _merchantSearch;
   String? _commitmentId;
 
   /// Which loans a repayment goes to and how much to each. See _LoanPart.
@@ -417,6 +435,8 @@ class _EditSheetState extends State<_EditSheet> {
     _occurredAt = istWallClock(t?.occurredAt ?? DateTime.now());
     _isSpecial = t?.isSpecial ?? false;
     _cardPaymentFor = t?.cardPaymentFor;
+    _forFamily = [...?t?.forFamily];
+    _bought = PaidForController(transactionId: t?.id, items: t?.items ?? const [], receipts: t?.receipts ?? const []);
     final discount = t?.cardDiscountMinor ?? 0;
     if (discount > 0) _cardDiscount.text = _rupees(discount);
     _commitmentId = t?.commitmentId;
@@ -535,6 +555,8 @@ class _EditSheetState extends State<_EditSheet> {
     _loadLoans();
     _loadPresets();
     _loadCards();
+    _loadFamily();
+    _loadSuggestion();
     if (_groupId != null) _loadGroup(_groupId!);
 
     WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelectedChip());
@@ -544,8 +566,10 @@ class _EditSheetState extends State<_EditSheet> {
   void dispose() {
     _amount.dispose();
     _merchant.dispose();
+    _bought.dispose();
     _note.dispose();
     _cardDiscount.dispose();
+    _merchantSearch?.cancel();
     _groupLabel.dispose();
     _myShareManual.dispose();
     for (final box in _groupParts.values) {
@@ -615,6 +639,227 @@ class _EditSheetState extends State<_EditSheet> {
     } catch (_) {
       // Advisory only.
     }
+  }
+
+  Future<void> _loadFamily() async {
+    try {
+      final spend = FamilySpend.maybe(await ApiClient.instance.get('/family-members'));
+      if (mounted && spend != null) setState(() => _familyMembers = spend.members);
+    } catch (_) {
+      // The row still offers to add someone.
+    }
+  }
+
+  /// The last payment like this one, for the banner. Only for a row that
+  /// has nothing of its own yet worth keeping: a category, a family.
+  Future<void> _loadSuggestion() async {
+    final t = widget.transaction;
+    if (t == null) return;
+    try {
+      final found = RepeatSuggestion.maybe(await ApiClient.instance.get('/transactions/${t.id}/suggest'));
+      if (mounted && found != null) setState(() => _suggestion = found);
+    } catch (_) {
+      // No banner.
+    }
+  }
+
+  /// A payment that was spent on someone. Not a transfer, which moved the
+  /// money, nor a card bill, whose purchases were each counted already -
+  /// marking the bill as well would count that money twice for the family.
+  bool get _familyApplies => _isDebit && !_offLedger && _kind != _Kind.transfer && _kind != _Kind.cardBill;
+
+  /// A payment that bought something. Not a transfer or a card bill: those
+  /// moved money, and what the card bought was each its own payment.
+  bool get _boughtApplies => _isDebit && _kind != _Kind.transfer && _kind != _Kind.cardBill;
+
+  /// Whether the suggestion would change anything on the form as it is.
+  bool get _suggestionUseful {
+    final s = _suggestion;
+    if (s == null || _suggestionDismissed) return false;
+    final rename = s.merchant != null && s.merchant!.trim().toLowerCase() != _merchant.text.trim().toLowerCase();
+    final recategorise = s.categoryId != null && s.categoryId != _categoryId;
+    final family = _familyApplies && s.forFamily.isNotEmpty && _forFamily.isEmpty;
+    return rename || recategorise || family || _suggestedGold(s).isNotEmpty;
+  }
+
+  /// The suggestion's gold or silver, when this payment can be one and
+  /// isn't marked yet - only holdings the sheet knows.
+  Map<String, int> _suggestedGold(RepeatSuggestion s) {
+    if (!_investAllowed || _metalParts.isNotEmpty) return const {};
+    return {
+      for (final entry in s.metalBuys.entries)
+        if (_metalHoldings.any((holding) => holding.id == entry.key)) entry.key: entry.value,
+    };
+  }
+
+  void _useSuggestion() {
+    final s = _suggestion!;
+    setState(() {
+      if (s.merchant != null) {
+        _merchant.text = s.merchant!;
+        _merchantTyped = true;
+      }
+      if (s.categoryId != null && widget.categories.any((category) => category.id == s.categoryId)) _setCategory(s.categoryId);
+      if (_familyApplies && s.forFamily.isNotEmpty) _forFamily = [...s.forFamily];
+      final gold = _suggestedGold(s);
+      if (gold.isNotEmpty) {
+        _investing = true;
+        _invest = _Invest.gold;
+        _investTouched = true;
+        for (final entry in gold.entries) {
+          _metalBoxes.putIfAbsent(entry.key, TextEditingController.new).text = _rupees(entry.value);
+        }
+      }
+      _suggestionDismissed = true;
+    });
+  }
+
+  String _memberName(String id) => _familyMembers.where((member) => member.id == id).firstOrNull?.name ?? 'someone';
+
+  /// "Like last time: Morning tea · Food & Dining · for Rashmita".
+  Widget _suggestionBanner() {
+    final c = context.c;
+    final s = _suggestion!;
+    final category = widget.categories.where((category) => category.id == s.categoryId).firstOrNull?.name;
+    final what = [
+      if (s.merchant != null) s.merchant!,
+      if (category != null) category,
+      if (_isDebit && s.forFamily.isNotEmpty) 'for ${s.forFamily.map((part) => _memberName(part.memberId)).join(', ')}',
+      for (final id in _suggestedGold(s).keys) 'into ${_metalHoldings.firstWhere((holding) => holding.id == id).name}',
+    ].join(' · ');
+    return Container(
+      key: const ValueKey('repeat-suggestion'),
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      decoration: BoxDecoration(
+        color: c.acSoft,
+        border: Border.all(color: c.acLine),
+        borderRadius: BorderRadius.circular(Ds.rMd),
+      ),
+      child: Row(
+        children: [
+          DsIcon(DsIcons.repeat, size: 18, color: c.ac),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(s.reason, style: TextStyle(fontSize: 12, height: 16 / 12, color: c.tx2)),
+                Text(what, style: TextStyle(fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w600, color: c.tx)),
+              ],
+            ),
+          ),
+          TextButton(key: const ValueKey('use-suggestion'), onPressed: _useSuggestion, child: const Text('Use')),
+          IconButton(
+            tooltip: 'Not this time',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => setState(() => _suggestionDismissed = true),
+            icon: DsIcon(DsIcons.x, size: 16, color: c.tx3),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The merchant typed: in a moment, the categories payments to one like
+  /// it were filed under.
+  void _merchantChanged(String _) {
+    setState(() => _merchantTyped = true);
+    _merchantSearch?.cancel();
+    final typed = _merchant.text.trim();
+    if (typed.length < 2) {
+      setState(() => _merchantCategories = []);
+      return;
+    }
+    _merchantSearch = Timer(const Duration(milliseconds: 250), () async {
+      try {
+        final json = await ApiClient.instance.get('/transactions/categories-for?q=${Uri.encodeQueryComponent(typed)}')
+            as Map<String, dynamic>;
+        if (!mounted || _merchant.text.trim() != typed) return;
+        setState(() => _merchantCategories = [
+              for (final row in (json['categories'] as List<dynamic>? ?? const []))
+                if (row is Map<String, dynamic> && row['categoryId'] is String) row['categoryId'] as String,
+            ]);
+      } catch (_) {
+        // The names still match below.
+      }
+    });
+  }
+
+  /// Categories to pick from while the merchant is typed: the ones a
+  /// merchant like it was filed under, then any whose name has the words.
+  Widget _categoryMatchRow() {
+    final typed = _merchant.text.trim().toLowerCase();
+    if (!_merchantTyped || typed.length < 2) return const SizedBox.shrink();
+    final options = categoriesFor(widget.categories, _type).toList();
+    final seen = <String>{};
+    final matches = [
+      for (final id in _merchantCategories) ...options.where((category) => category.id == id),
+      ...options.where((category) => category.name.toLowerCase().contains(typed)),
+      ...options.where((category) => typed.split(RegExp(r'\s+')).any((word) => word.length >= 3 && category.name.toLowerCase().contains(word))),
+    ].where((category) => seen.add(category.id)).take(6).toList();
+    if (matches.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: SingleChildScrollView(
+        key: const ValueKey('category-matches'),
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final category in matches)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: DsChip(
+                  key: ValueKey('category-match-${category.id}'),
+                  label: category.name,
+                  icon: DsIcons.tag,
+                  height: 32,
+                  selected: category.id == _categoryId,
+                  onTap: () => setState(() => _setCategory(category.id)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickFamily() async {
+    final total = _totalMinor;
+    if (total <= 0) {
+      setState(() => _error = 'Enter the amount first.');
+      return;
+    }
+    final parts = await pickFamilyParts(context, totalMinor: total, members: _familyMembers, current: _forFamily);
+    if (parts == null || !mounted) return;
+    setState(() => _forFamily = parts);
+    // Someone added from the picker belongs in the list too.
+    if (parts.any((part) => !_familyMembers.any((member) => member.id == part.memberId))) _loadFamily();
+  }
+
+  /// "For Rashmita ₹600, Puku ₹300", or a way to say who.
+  Widget _familyRow() {
+    final c = context.c;
+    final names = _forFamily.map((part) => '${_memberName(part.memberId)} ${formatMoney(part.amountMinor)}').join(', ');
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        children: [
+          DsIcon(DsIcons.home, size: 18, color: c.tx2),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _forFamily.isEmpty ? 'For family?' : 'For $names',
+              style: TextStyle(fontSize: 14, height: 20 / 14, color: _forFamily.isEmpty ? c.tx3 : c.tx),
+            ),
+          ),
+          TextButton(
+            key: const ValueKey('for-family'),
+            onPressed: _saving ? null : _pickFamily,
+            child: Text(_forFamily.isEmpty ? 'Pick' : 'Change'),
+          ),
+        ],
+      ),
+    );
   }
 
   /// The payments the cards received that this one could have been.
@@ -1235,6 +1480,12 @@ class _EditSheetState extends State<_EditSheet> {
   ({String? merchant, String? category}) _kindNames() {
     final invested = _investNames();
     if (invested != null) return invested;
+    // A subscription's renewal is that subscription, whatever the bank
+    // called the payment.
+    final sub = _subscriptionAllowed && _isSubscription
+        ? _subscriptions.where((candidate) => candidate.id == _subscriptionId).firstOrNull
+        : null;
+    if (sub != null) return (merchant: sub.name, category: sub.categoryId);
     switch (_kind) {
       case _Kind.transfer:
         final other = _transferAccountId == null ? null : _accountName(_transferAccountId);
@@ -1949,6 +2200,10 @@ class _EditSheetState extends State<_EditSheet> {
       default:
         break;
     }
+    if (_boughtApplies) {
+      final problem = _bought.problem(total);
+      if (problem != null) return _fail(problem);
+    }
     if (_isDebit && _isFixed && _commitmentId == null) {
       return _fail('Pick which fixed cost this went towards, or turn Fixed cost off.');
     }
@@ -2022,6 +2277,9 @@ class _EditSheetState extends State<_EditSheet> {
       // it really was cash. The server clears this on its own when an
       // account is set; sending it covers the cash case too.
       if (_unknownAccount && _accountPicked) 'accountUnknown': false,
+      // What it bought. An edit always says, so lines taken off go; a
+      // transfer or a card bill bought nothing.
+      if (_isDebit || !_isNew) 'items': _boughtApplies ? _bought.itemsBody() : <Map<String, dynamic>>[],
       ...groupFields,
     };
     // A split the group keeps is worked out by the server from who is in
@@ -2047,6 +2305,9 @@ class _EditSheetState extends State<_EditSheet> {
       'countInMonth': _countInMonth,
       'paidFor': _isLend && _paidFor,
       'giftForContactId': _isDebit && _isGift ? _giftForId : null,
+      // Who in the family it was for; nobody on money in.
+      if (_isDebit || _forFamily.isNotEmpty)
+        'forFamily': _familyApplies ? [for (final part in _forFamily) part.toJson()] : <Map<String, dynamic>>[],
       // On money paid back: whose part of which shared fixed cost it was.
       'towards': !_isDebit && _kind == _Kind.settlement ? _towardsBody : <Map<String, dynamic>>[],
       // Deposits, gold, funds, goals, an IPO or another by name.
@@ -2071,6 +2332,7 @@ class _EditSheetState extends State<_EditSheet> {
       // nothing. Said once the sheet is closed, since it is a change the
       // user did not make with their own hands.
       TransferLeg? transferLeg;
+      var billFailures = const <String>[];
       if (_isNew) {
         final created = await ApiClient.instance.post('/transactions', {...body, 'currency': 'INR'})
             as Map<String, dynamic>;
@@ -2079,6 +2341,9 @@ class _EditSheetState extends State<_EditSheet> {
         final needsEdit = editOnly.entries
             .any((e) => e.value != null && e.value != false && !(e.value is List && (e.value as List).isEmpty));
         if (needsEdit) await ApiClient.instance.patch('/transactions/$id', editOnly);
+        // The bills picked before it existed. A failure here doesn't undo
+        // the payment - it is saved - so it is said once the sheet closes.
+        if (_boughtApplies) billFailures = await _bought.uploadPending(id);
         // A refund needs a row to point from, so its purchases are picked
         // the moment it exists.
         if (_kind == _Kind.refund && mounted) {
@@ -2091,6 +2356,12 @@ class _EditSheetState extends State<_EditSheet> {
       navigator.pop(true);
       if (transferLeg != null) {
         messenger.showSnackBar(SnackBar(content: Text(transferLeg.message)));
+      }
+      if (billFailures.isNotEmpty) {
+        messenger.showSnackBar(SnackBar(
+          content: Text("Saved, but ${billFailures.length == 1 ? 'a bill' : 'some bills'} couldn't be attached. "
+              '${billFailures.join(' ')} Open it again to attach ${billFailures.length == 1 ? 'it' : 'them'}.'),
+        ));
       }
     } catch (e) {
       if (!mounted) return;
@@ -2175,7 +2446,10 @@ class _EditSheetState extends State<_EditSheet> {
                 ),
                 IconButton(
                   tooltip: 'Close',
-                  onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+                  // Bills added or removed went to the server as they were
+                  // picked, so the list behind has something to show even
+                  // when Save is never pressed.
+                  onPressed: _saving ? null : () => Navigator.of(context).pop(_bought.changedOnServer),
                   icon: DsIcon(DsIcons.x, size: 20, color: c.tx2),
                 ),
               ],
@@ -2189,6 +2463,7 @@ class _EditSheetState extends State<_EditSheet> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (_suggestionUseful) ...[_suggestionBanner(), const SizedBox(height: 12)],
                   _amountField(),
                   if (_cardWarning != null) ...[const SizedBox(height: 12), _cardWarningBanner()],
                   const SizedBox(height: 18),
@@ -2204,7 +2479,7 @@ class _EditSheetState extends State<_EditSheet> {
                             key: const ValueKey('merchant-field'),
                             controller: _merchant,
                             textCapitalization: TextCapitalization.words,
-                            onChanged: (_) => setState(() => _merchantTyped = true),
+                            onChanged: _merchantChanged,
                             style: TextStyle(color: c.tx, fontSize: 15),
                             decoration: _inputDecoration(context),
                           ),
@@ -2214,8 +2489,21 @@ class _EditSheetState extends State<_EditSheet> {
                       Expanded(flex: 10, child: DsField(label: 'Category', child: _categoryPicker())),
                     ],
                   ),
+                  _categoryMatchRow(),
+                  if (_boughtApplies)
+                    PaidForSection(
+                      controller: _bought,
+                      totalMinor: _totalMinor,
+                      merchant: _merchant.text,
+                      enabled: !_saving,
+                      onUseMerchant: (name) {
+                        _merchant.text = name;
+                        _merchantChanged(name);
+                      },
+                    ),
                   if (!_offLedger) _personRow(),
                   if (_isDebit && _isGift) _giftForRow(),
+                  if (_familyApplies) _familyRow(),
                   _presetRow(),
                   const SizedBox(height: 18),
 
@@ -2745,6 +3033,7 @@ class _EditSheetState extends State<_EditSheet> {
                     if (_isSubscription && _subscriptionId == null && _subscriptions.length == 1) {
                       _subscriptionId = _subscriptions.single.id;
                     }
+                    if (_isSubscription && _subscriptionId != null) _autoFillTransfer(picked: true);
                   }),
                 ),
               if (_investAllowed)
@@ -3811,8 +4100,8 @@ class _EditSheetState extends State<_EditSheet> {
             ],
             onChanged: (id) => setState(() {
               _subscriptionId = id;
-              final sub = _subscriptions.where((candidate) => candidate.id == id).firstOrNull;
-              if (sub?.categoryId != null && _categoryId == null) _categoryId = sub!.categoryId;
+              // Named after the subscription, and filed where it is.
+              _autoFillTransfer(picked: true);
             }),
           ),
         ),

@@ -4,6 +4,7 @@ import { AccountOverview } from "../types";
 import { api, ApiError } from "../lib/api";
 import { formatMoneyShort as formatMoney } from "../lib/format";
 import { BalancePanel } from "./BalancePanel";
+import { BlockButton } from "./BlockButton";
 import { CardVaultPanel } from "./CardVaultPanel";
 import { Icon } from "./Icon";
 import { PocketMoneyPanel } from "./PocketMoneyPanel";
@@ -151,6 +152,14 @@ export function AccountPanel({
             >
               <Icon name="ic-trash" /> Remove
             </button>
+          )}
+          {/* Not the user's at all - someone else's account their phone
+              hears about. Removed with everything on it, and never let
+              back in by a later message. */}
+          {account.accountType !== "CASH" && (
+            <BlockButton request={{ kind: "ACCOUNT", accountId: account.id }} onBlocked={onDeleted}>
+              <Icon name="ic-shield" /> Block
+            </BlockButton>
           )}
         </div>
       </header>

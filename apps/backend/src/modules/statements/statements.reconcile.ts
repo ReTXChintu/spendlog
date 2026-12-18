@@ -5,7 +5,7 @@ import { StatementLineResolution } from "../../types";
 import { categorizeTransaction } from "../../parsing/categorizer";
 import { groupForOccurredAt } from "../groups/groups.service";
 import { countsAsStatementSpend, isLedgerWorthy, looksLikeCardBill } from "./statements.classify";
-import { markCardBillPayment, paysOwnCard } from "../cards/cards.billPayment.service";
+import { markCardBillPayment, nameCardBill, paysOwnCard } from "../cards/cards.billPayment.service";
 import { transactionReference } from "../../parsing/reference";
 import { runOncePerUser } from "../../backfill";
 
@@ -473,6 +473,11 @@ async function addFromLine(
   // One that names the issuer, or goes through CRED, is still a card bill,
   // and is kept out of spending the way an SMS for it would be - linked to
   // a card only when one can be named without guessing.
+  // A bill the narration names a card for is called one, the way one an SMS reported is.
+  if (paidCard) {
+    await nameCardBill(created);
+    await created.save();
+  }
   if (statement.kind === "BANK" && created.type === "DEBIT") await markCardBillPayment(created);
   return created;
 }

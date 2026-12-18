@@ -1,3 +1,5 @@
+import '../widgets/home/family_tile.dart';
+import 'family_screen.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/fund_models.dart';
@@ -308,6 +310,11 @@ class DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAliv
   }
 
   /// The entries the AI check thinks were read wrong.
+  Future<void> _openFamily() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FamilyScreen()));
+    await load();
+  }
+
   Future<void> _openSavingsGoals() async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SavingsGoalsScreen()));
     await load();
@@ -473,6 +480,7 @@ class DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAliv
           const _Group('This month'),
           HomeGrid(items: [
             GridItem(_SoFarTile(month: data.monthSoFar)),
+            if (data.family != null) GridItem(FamilyTile(family: data.family!, onTap: _openFamily)),
             // No pace tile: the monthly budget card above is the one pace.
             if (fixed.configured && fixed.commitments.isNotEmpty)
               GridItem(_FixedCostsTile(fixed: fixed, onTogglePaid: _togglePaid), span: 2),

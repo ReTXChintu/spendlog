@@ -188,3 +188,43 @@
 .card-credit-main{flex:1;min-width:0;display:flex;flex-direction:column}
 .card-credit-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card-credit-sub{font-size:12px;line-height:16px;font-weight:400;color:var(--tx3)}
+
+/* "Paid for": what a payment bought, under "Paid to", and its bills. */
+.field.tx-paidfor{display:flex;flex-direction:column;gap:10px}
+.tx-paidfor-head{display:flex;flex-direction:column;gap:2px}
+.tx-paidfor-head .field-label{margin:0}
+.tx-items{display:flex;flex-direction:column;gap:8px}
+.tx-item{display:flex;align-items:center;gap:8px}
+.txn-editor .tx-item .filter-input{min-height:44px;font-size:14px}
+.field .tx-item .tx-item-name{flex:1;min-width:0;width:auto}
+.field .tx-item .tx-item-qty{flex:0 0 84px;width:84px}
+.field .tx-item .tx-item-price{flex:0 0 104px;width:104px;text-align:right}
+.field .tx-item .is-invalid{border-color:var(--crit)}
+.tx-items-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tx-items-foot .field-hint,.tx-items-foot .form-error{flex:1;min-width:180px;margin:0;font-variant-numeric:tabular-nums}
+.tx-bills{display:flex;flex-direction:column;gap:8px}
+.tx-bills-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tx-file-btn{position:relative;cursor:pointer}
+.tx-file-btn:has(input:focus-visible){outline:3px solid var(--ac);outline-offset:3px}
+.tx-file-btn.is-disabled{background:var(--sunk);color:var(--tx3);border-color:transparent;cursor:not-allowed}
+.tx-receipts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.tx-receipt{display:flex;align-items:center;gap:12px;padding:8px;background:var(--sf2);border:1px solid var(--ln);border-radius:var(--r-lg)}
+.tx-receipt-thumb{width:56px;height:56px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;
+  border-radius:var(--r-md);border:1px solid var(--ln2);background:var(--sunk);color:var(--tx2);font:inherit;font-size:12px;
+  font-weight:600;letter-spacing:.04em;text-decoration:none;cursor:pointer;padding:0}
+.tx-receipt-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.tx-receipt-thumb.is-file{background:var(--ac-soft);border-color:var(--ac-line);color:var(--ac)}
+span.tx-receipt-thumb{cursor:default}
+.tx-receipt-thumb:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.tx-receipt-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.tx-receipt-name{font-size:14px;line-height:20px;font-weight:500;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tx-receipt-sub{font-size:12px;line-height:16px;color:var(--tx3)}
+.tx-receipt-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tx-paidfor-notice{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;padding:10px 12px;background:var(--ac-soft);
+  border:1px solid var(--ac-line);border-radius:var(--r-lg);font-size:13px;line-height:18px;color:var(--tx)}
+.tx-paidfor-notice > svg{width:16px;height:16px;color:var(--ac);flex-shrink:0;margin-top:1px}
+.tx-paidfor-notice-text{flex:1;min-width:200px}
+@media (max-width:599px){
+  .field .tx-item .tx-item-qty{flex-basis:64px;width:64px}
+  .field .tx-item .tx-item-price{flex-basis:84px;width:84px}
+}

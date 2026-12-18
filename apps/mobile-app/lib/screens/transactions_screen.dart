@@ -40,14 +40,23 @@ class TransactionsScreen extends StatefulWidget {
     this.initialAccountUnknown = false,
     this.initialNeedsExplanation = false,
     this.initialMonthKey,
+    this.initialFamilyMemberId,
   });
+
+  /// Only the payments for this family member, from the Family screen.
+  final String? initialFamilyMemberId;
 
   /// Set from the month's digest notification: the ledger opens on that
   /// month rather than the one running. A pushed page, like the others.
   final String? initialMonthKey;
 
   /// Whether this is a page pushed over the tabs rather than a tab.
-  bool get isPushed => initialAccountId != null || initialAccountUnknown || initialNeedsExplanation || initialMonthKey != null;
+  bool get isPushed =>
+      initialAccountId != null ||
+      initialAccountUnknown ||
+      initialNeedsExplanation ||
+      initialMonthKey != null ||
+      initialFamilyMemberId != null;
 
   @override
   State<TransactionsScreen> createState() => TransactionsScreenState();
@@ -115,6 +124,10 @@ class TransactionsScreenState extends State<TransactionsScreen> {
   late bool _accountUnknown = widget.initialAccountUnknown;
   late bool _needsExplanation = widget.initialNeedsExplanation;
 
+  /// Only the payments that were for this family member, and the members to pick from.
+  late String? _familyMemberId = widget.initialFamilyMemberId;
+  List<FamilyMember> _family = [];
+
   /// Rows picked for merging. Entered by long-pressing a row.
   bool _selecting = false;
   final List<String> _selectedIds = [];
@@ -124,6 +137,7 @@ class TransactionsScreenState extends State<TransactionsScreen> {
   @override
   void initState() {
     super.initState();
+    _loadFamily();
     if (widget.startUncategorized) _categoryId = 'none';
     _scroll.addListener(_maybeLoadMore);
     _loadContext();
@@ -225,6 +239,7 @@ class TransactionsScreenState extends State<TransactionsScreen> {
       if (_accountId != null) 'accountId': _accountId!,
       if (_accountUnknown) 'accountUnknown': '1',
       if (_needsExplanation) 'needsExplanation': '1',
+      if (_familyMemberId != null) 'familyMemberId': _familyMemberId!,
       if (_ownRange && cycle != null) ...{'from': cycle.from, 'to': cycle.to},
       if (!_ownRange && month != null && month.from.isNotEmpty && month.to.isNotEmpty) ...{
         'from': month.from,
@@ -635,7 +650,8 @@ class TransactionsScreenState extends State<TransactionsScreen> {
       _direction.isNotEmpty ||
       _accountId != null ||
       _accountUnknown ||
-      _needsExplanation;
+      _needsExplanation ||
+      _familyMemberId != null;
 
   void _clearFilters() => _setFilter(() {
         _query = '';
@@ -648,7 +664,39 @@ class TransactionsScreenState extends State<TransactionsScreen> {
         _loadingCycles = false;
         _accountUnknown = false;
         _needsExplanation = false;
+        _familyMemberId = null;
       });
+
+  Future<void> _loadFamily() async {
+    try {
+      final spend = FamilySpend.maybe(await ApiClient.instance.get('/family-members'));
+      if (mounted && spend != null) setState(() => _family = spend.members);
+    } catch (_) {
+      // No family filter offered.
+    }
+  }
+
+  String get _familyLabel =>
+      _family.where((member) => member.id == _familyMemberId).firstOrNull?.name ?? 'Family member';
+
+  Future<void> _chooseFamilyMember() async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            _sheetOption(sheetContext, label: 'Anyone', value: '', on: _familyMemberId == null),
+            for (final member in _family)
+              _sheetOption(sheetContext, label: member.label, value: member.id, on: member.id == _familyMemberId),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+    _setFilter(() => _familyMemberId = picked.isEmpty ? null : picked);
+  }
 
   /// The in-page search: a 44 px field with a leading search icon (§7.2).
   Widget _searchField(DsColors c) => SizedBox(
@@ -748,6 +796,13 @@ class TransactionsScreenState extends State<TransactionsScreen> {
                   dropdown: true,
                   onTap: _chooseAccount,
                 ),
+                if (_family.isNotEmpty || _familyMemberId != null)
+                  _FilterChip(
+                    label: _familyMemberId == null ? 'Family' : _familyLabel,
+                    on: _familyMemberId != null,
+                    dropdown: true,
+                    onTap: _chooseFamilyMember,
+                  ),
                 _FilterChip(
                   label: 'Needs a category',
                   on: _categoryId == 'none',

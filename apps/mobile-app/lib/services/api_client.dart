@@ -156,6 +156,17 @@ class ApiClient {
     _decode(res);
   }
 
+  /// A file sent as it is - a photo of a bill, say - rather than base64 in
+  /// JSON, which would make a few megabytes a third bigger for nothing.
+  Future<dynamic> upload(String path, List<int> bytes, {String contentType = 'application/octet-stream'}) async {
+    final res = await http.post(
+      Uri.parse('$_baseUrl$path'),
+      headers: {...await _headers(), 'Content-Type': contentType},
+      body: bytes,
+    );
+    return _decode(res);
+  }
+
   /// A file, rather than JSON.
   ///
   /// The session is a bearer token, so a statement PDF cannot simply be

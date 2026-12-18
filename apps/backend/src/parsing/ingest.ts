@@ -29,6 +29,7 @@ import {
   ensureTransferLegs,
   findAutoLeg,
 } from "../modules/transactions/transactions.transfer";
+import { messageIsBlocked } from "../modules/blocklist/blocklist.match";
 
 export interface IngestResult {
   status: "created" | "duplicate" | "ignored";
@@ -36,7 +37,9 @@ export interface IngestResult {
   /// Why an ignored message was: a transaction, but from before the month
   /// this user's ledger starts - as against not a transaction at all. The
   /// first is worth telling them about; the second is most of an inbox.
-  reason?: "before_ledger";
+  /// "blocked": about an account or saying something on the user's
+  /// Blocked list, so dropped without a trace.
+  reason?: "before_ledger" | "blocked";
 }
 
 /** Whether two source entries describe the same message. */
@@ -106,6 +109,18 @@ export async function ingestRawMessage(params: {
   // card's "payment received" under a bank account. See cardBillAccount.
   const context = await cardBillContext(params.userId);
   const billAccount = await cardBillAccount(params.userId, params.rawText, parsed, context);
+
+  // On the user's Blocked list: an account that is not theirs, or words
+  // they never want tracked. Dropped before anything is stored - and
+  // before resolveAccount, which would otherwise make the blocked account
+  // all over again. See modules/blocklist.
+  const blocked = await messageIsBlocked(params.userId, {
+    rawText: params.rawText,
+    account: parsed.account,
+    ...(billAccount ? { accountId: billAccount.accountId } : {}),
+  });
+  if (blocked) return { status: "ignored", transaction: null, reason: "blocked" };
+
   const accountId = billAccount ? billAccount.accountId : await resolveAccount(params.userId, parsed.account);
 
   // What the bank said was left, off the original text - the parser

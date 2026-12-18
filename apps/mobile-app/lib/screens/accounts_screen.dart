@@ -4,6 +4,7 @@ import '../services/api_client.dart';
 import '../widgets/ds/ds.dart';
 import '../utils/format.dart';
 import '../widgets/account_balance_panel.dart';
+import '../widgets/block_sheets.dart';
 import '../widgets/card_available_panel.dart';
 import '../widgets/card_vault_panel.dart';
 import '../widgets/edit_account_sheet.dart';
@@ -695,6 +696,17 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   tooltip: 'Remove this account',
                   onPressed: () => _remove(account),
                   icon: DsIcon(DsIcons.trash, size: 18, color: c.crit),
+                ),
+              // Not the user's at all - someone else's account their phone
+              // hears about. Removed with everything on it, and never let
+              // back in by a later message.
+              if (account.accountType != 'CASH')
+                IconButton(
+                  tooltip: 'Block this account',
+                  onPressed: () async {
+                    if (await confirmAndBlock(context, {'kind': 'ACCOUNT', 'accountId': account.id})) await _load();
+                  },
+                  icon: Icon(Icons.block, size: 18, color: c.crit),
                 ),
             ],
           ),

@@ -4,6 +4,7 @@ import { BudgetEditor } from "../components/budget/BudgetEditor";
 import { MonthlyBudgetCard } from "../components/budget/MonthlyBudgetCard";
 import { CardPicker } from "../components/CardPicker";
 import { EarmarksCard } from "../components/home/EarmarksCard";
+import { FamilyCard } from "../components/home/FamilyCard";
 import { PlanWarnings } from "../components/home/PlanWarnings";
 import { possessive } from "../components/PocketMoneyPanel";
 import { Icon } from "../components/Icon";
@@ -354,6 +355,13 @@ export function DashboardTab() {
         {earmarks && earmarks.count > 0 && (
           <div className="span-3">
             <EarmarksCard earmarks={earmarks} />
+          </div>
+        )}
+
+        {/* Only once someone in the family has been added. */}
+        {data.family && (
+          <div className="span-3">
+            <FamilyCard family={data.family} />
           </div>
         )}
       </div>

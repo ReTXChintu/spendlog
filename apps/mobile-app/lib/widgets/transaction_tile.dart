@@ -46,6 +46,16 @@ class TransactionTile extends StatelessWidget {
     return parts.join(' · ');
   }
 
+  /// "Rice, Oil +2 · 1 bill": what a payment bought and the bills kept for
+  /// it, or nothing when neither was said.
+  String get _bought {
+    final bills = transaction.receipts.length;
+    return [
+      if (transaction.items.isNotEmpty) itemsSummary(transaction.items),
+      if (bills > 0) bills == 1 ? '1 bill' : '$bills bills',
+    ].join(' · ');
+  }
+
   /// Times in lower case, as the design writes them ("8:52 pm").
   static String _time(DateTime at) => formatTime(at).replaceAll('AM', 'am').replaceAll('PM', 'pm');
 
@@ -167,6 +177,18 @@ class TransactionTile extends StatelessWidget {
                       ),
                     ],
                   ),
+                  // What it bought, when that was said: "Rice, Oil +2 · 1 bill".
+                  if (_bought.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        _bought,
+                        key: const ValueKey('tile-bought'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, height: 16 / 12, color: c.tx3),
+                      ),
+                    ),
                   if (isTransfer ||
                       transaction.autoLeg ||
                       pocket != null ||

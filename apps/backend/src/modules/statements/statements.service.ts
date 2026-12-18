@@ -5,12 +5,13 @@ import { Account, CardStatement, CardStatementDoc, EmailConnection } from "../..
 import { learnCycleFromStatement } from "../cards/cards.learn";
 import { GmailNeedsReconnectError, createOAuthClient, withGmail } from "../ingestion/gmail.service";
 import { decryptPassword, encryptionAvailable } from "./statements.crypto";
-import { readStatementFile, saveStatementFile } from "./statements.files";
+import { deleteStatementFile, readStatementFile, saveStatementFile } from "./statements.files";
 import { horizonFor } from "../ledger/ledger.horizon";
 import { allReaders } from "./statements.issuers";
 import { parseStatementRows } from "./statements.parse";
 import { extractStatementRows, StatementLockedError } from "./statements.pdf";
-import { reconcileStatement } from "./statements.reconcile";
+import { reconcileStatement, unpickStatement } from "./statements.reconcile";
+import { blockedStatementPasswords, statementIsBlocked } from "../blocklist/blocklist.match";
 
 /**
  * Finding statements in the mailbox and turning them into reconciliations.
@@ -68,9 +69,15 @@ export async function syncStatements(userId: Types.ObjectId, options?: { days?: 
   // by an account number the same way a card statement does by a card
   // number, and both come from the same mailbox.
   const cards = await Account.find({ userId, accountType: { $in: ["CARD", "BANK"] } });
+  // And the passwords of blocked accounts: their statements still have to
+  // open for the number inside to say they are the blocked account's and
+  // should be skipped (see blocklist.match.ts).
   const passwords = [
     null,
-    ...new Set(cards.map((card) => decryptPassword(card.statementPassword)).filter(Boolean)),
+    ...new Set([
+      ...cards.map((card) => decryptPassword(card.statementPassword)).filter(Boolean),
+      ...(await blockedStatementPasswords(userId)),
+    ]),
   ] as (string | null)[];
 
   // Never further back than the ledger goes. The window asked for is a
@@ -214,6 +221,10 @@ async function readOneStatement(params: {
   const sourceRef = `${params.messageId}#${params.attachment.attachmentId}`;
   const mailKey = `${params.messageId}#${params.attachment.fileName}`;
 
+  // On the user's Blocked list: never read, never stored. Asked again as
+  // the file and then the number inside become known.
+  if (await statementIsBlocked(params.userId, { mailKey, sourceRef })) return "skipped";
+
   // The first and strongest guard against reading the same statement twice,
   // and for a long time it did not hold: it was keyed on the attachment id,
   // which Gmail mints per fetch, so every sync saw every statement as new.
@@ -251,6 +262,7 @@ async function readOneStatement(params: {
   // under a different message id. Found by what the file is rather than by
   // where it came from, and updated in place rather than forked.
   const fileHash = crypto.createHash("sha256").update(file).digest("hex");
+  if (await statementIsBlocked(params.userId, { fileHash })) return "skipped";
 
   const twin = existing ?? (await CardStatement.findOne({ userId: params.userId, fileHash }));
   if (twin && twin.status === "PARSED" && twin.reconciledAt) return "skipped";
@@ -315,6 +327,18 @@ async function readOneStatement(params: {
   // a card and a bank statement to a bank account, and the last four digits
   // alone could otherwise put one on the other.
   const wanted = parsed.kind === "BANK" ? "BANK" : "CARD";
+
+  // A blocked account's statement, or one of an account whose statements
+  // are blocked. Not stored; and one stored before it could be opened -
+  // locked, say - goes now, with anything it added.
+  if (await statementIsBlocked(params.userId, { last4: parsed.last4, kind: wanted })) {
+    if (twin) {
+      await unpickStatement(params.userId, twin._id);
+      await CardStatement.deleteOne({ _id: twin._id, userId: params.userId });
+      await deleteStatementFile(twin._id);
+    }
+    return "skipped";
+  }
   const card = parsed.last4
     ? params.cards.find(
         (candidate) => candidate.last4 === parsed.last4 && candidate.accountType === wanted

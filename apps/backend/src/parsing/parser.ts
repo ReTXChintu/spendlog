@@ -25,8 +25,16 @@ const UNMARKED_AMOUNT_RE = /\b(?:debited|credited)\s+(?:by|with|for)\s+(\d[\d,]*
 // Phrases that mean "this is not a completed transaction" — OTPs, bill
 // reminders, autopay pre-notifications, balance enquiries. Checked before
 // anything else so these never produce a transaction.
+// "One-Time Password" is ICICI's spelling: an OTP for a purchase is not the
+// purchase, which its own "spent using" message reports once it goes
+// through. "Investment processing ... will be processed" is a fund
+// platform confirming a debit the bank has already texted.
+// A card's bill reminder ("Pay Total Amount Due of INR 26,612.49 ... Ignore
+// if paid") names the whole bill and the word "paid", and was booked as a
+// purchase of it. Only a reminder's own wording, though: a card's thanks
+// for a payment can mention what is still due.
 const NOISE_RE =
-  /\b(otp|one time password|will be debited|is due|due on|minimum due|statement|verification code|has been requested|requesting money|collect request)\b/i;
+  /\b(otp|one[\s-]time[\s-]password|will be debited|will be processed|investment processing|is due|due on|minimum due|minimum amount due|pay (?:the |your )?total amount due|payment due date|ignore if (?:already )?paid|statement|verification code|has been requested|requesting money|collect request)\b/i;
 
 // "has (a) credit / debit" is SBI's branch wording: "Your A/C X has credit
 // for BULK of Rs ...", "has a debit by NACH of Rs ...".
@@ -73,7 +81,8 @@ const BANK_PATTERNS: { pattern: RegExp; name: string }[] = [
   { pattern: /\bidfc\b/i, name: "IDFC First Bank" },
   { pattern: /\bindusind\b/i, name: "IndusInd Bank" },
   { pattern: /\b(?:pnb|punjab national)\b/i, name: "Punjab National Bank" },
-  { pattern: /\b(?:bank of baroda|bob)\b/i, name: "Bank of Baroda" },
+  // BOBCARD is Bank of Baroda's card arm: "with your BOBCARD Uni Credit Card".
+  { pattern: /\b(?:bank of baroda|bob(?:card|financial)?)\b/i, name: "Bank of Baroda" },
   { pattern: /\bcanara\b/i, name: "Canara Bank" },
   { pattern: /\bunion bank\b/i, name: "Union Bank" },
   { pattern: /\bfederal bank\b/i, name: "Federal Bank" },
@@ -118,10 +127,15 @@ const MERCHANT_PREFIX_RES = [
   // Ahead of the others because it is the most specific: in "on 15-08-26
   // towards SWIGGY ORDER" the "on" pattern would otherwise swallow the
   // date and the merchant together, and then reject the lot as date-like.
-  /\btowards\s+([A-Za-z0-9&'.\- ]{2,50}?)(?=\s+on\b|\s+ref\b|\s+by\b|[.,]|$)/gi,
-  /\bat\s+([A-Za-z0-9&'.\- ]{2,50}?)(?=\s+on\b|\s+ref\b|\s+by\b|[.,]|$)/gi,
-  /\bto\s+([A-Za-z0-9&'.\- ]{2,50}?)(?=\s+on\b|\s+ref\b|\s+by\b|[.,]|$)/gi,
-  /\bon\s+([A-Za-z0-9&'.\- ]{2,50}?)(?=\s+on\b|\s+ref\b|\s+by\b|[.,]|$)/gi,
+  // Each ends at "using": "towards CRUNCHYROLL using ICICI Bank Credit
+  // Card XX2009" names the card after the shop. A "*" is a payment
+  // gateway's ("on RAZ*CRUNCHYROLL"), taken off in cleanMerchant.
+  /\btowards\s+([A-Za-z0-9&'.*\- ]{2,50}?)(?=\s+on\b|\s+ref\b|\s+by\b|\s+using\b|[.,]|$)/gi,
+  /\bat\s+([A-Za-z0-9&'.*\- ]{2,50}?)(?=\s+on\b|\s+ref\b|\s+by\b|\s+using\b|[.,]|$)/gi,
+  // "to titancompany at 05:57:12 pm on 04-12-2026" (Bank of Baroda's
+  // cards): the payee ends where the time of day begins.
+  /\bto\s+([A-Za-z0-9&'.*\- ]{2,50}?)(?=\s+on\b|\s+ref\b|\s+by\b|\s+using\b|\s+at\s+\d|[.,]|$)/gi,
+  /\bon\s+([A-Za-z0-9&'.*\- ]{2,50}?)(?=\s+on\b|\s+ref\b|\s+by\b|\s+using\b|[.,]|$)/gi,
 ];
 
 const DATE_LIKE_RE = /^\d{1,4}\s*[-/]?\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d)/i;
@@ -142,6 +156,8 @@ function isValidMerchant(candidate: string): boolean {
   const value = candidate.trim();
   if (value.length < 2 || value.length > 60) return false;
   if (/^\d+$/.test(value)) return false;
+  // A masked number ("****1234", "XX1234"), not a name.
+  if (/^(?:[*]+|x{2,})\s*\d/i.test(value) || /^[*]/.test(value)) return false;
   // Phone numbers, reference ids and the like.
   const digitCount = (value.match(/\d/g) ?? []).length;
   if (digitCount / value.length > 0.5) return false;
@@ -151,7 +167,12 @@ function isValidMerchant(candidate: string): boolean {
 }
 
 function cleanMerchant(value: string): string {
-  return value.trim().replace(/\s+/g, " ").replace(/[.,;:\s]+$/, "");
+  return value
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/[.,;:\s]+$/, "")
+    // The gateway it went through: "RAZ*CRUNCHYROLL", "PAYU* SWIGGY".
+    .replace(/^[A-Za-z]{2,6}\s?\*\s?(?=[A-Za-z0-9])/, "");
 }
 
 function extractMerchant(core: string): string | null {

@@ -2,7 +2,7 @@ import { FundCache, FundCacheDoc, FundHolding, FundNav, FundNavDoc } from "../..
 import { IST_OFFSET_MS, istDayKey } from "../../time";
 import { addDays } from "./funds.math";
 import { buildPeerTable, CategoryPeers, groupPeers, looksLikeTradingDay, activeRows, PeerTable, snapshotDays } from "./funds.peers";
-import { fetchNavAll, fetchNavOn, fetchScheme, FundSourceError, NavFileRow } from "./funds.sources";
+import { fetchNavAll, fetchNavOn, fetchScheme, FundSourceError, isBareSchemeName, NavFileRow } from "./funds.sources";
 
 /**
  * Fund prices, kept in Mongo so that reading a portfolio never waits on
@@ -86,11 +86,12 @@ export function refreshScheme(schemeCode: number): Promise<boolean> {
       try {
         const history = await fetchScheme(schemeCode);
         if (!history) throw new FundSourceError("mfapi.in doesn't know that scheme.", 404);
+        const schemeName = await planSchemeName(schemeCode, history.schemeName).catch(() => history.schemeName);
         await FundNav.updateOne(
           { schemeCode },
           {
             $set: {
-              schemeName: history.schemeName,
+              schemeName,
               fundHouse: history.fundHouse,
               schemeType: history.schemeType,
               category: history.category,
@@ -166,6 +167,40 @@ export async function requireScheme(schemeCode: number): Promise<FundNavDoc> {
 }
 
 // ---- The peer table ----
+
+/**
+ * The names the stored peer table knows these schemes by. Every scheme in
+ * it is a direct-growth plan, named with its plan and option, including
+ * those AMFI lists with a bare name (inferBarePlans). Read straight from
+ * Mongo, never fetching: a scheme it doesn't have is simply missing.
+ */
+export async function peerNames(codes: number[]): Promise<Map<number, string>> {
+  if (codes.length === 0) return new Map();
+  const [doc] = await FundCache.aggregate<{ schemes: { code: number; name: string }[] | null }>([
+    { $match: { key: PEERS_KEY } },
+    {
+      $project: {
+        schemes: {
+          $map: {
+            input: { $filter: { input: { $ifNull: ["$data.schemes", []] }, cond: { $in: ["$$this.code", codes] } } },
+            in: { code: "$$this.code", name: "$$this.name" },
+          },
+        },
+      },
+    },
+  ]);
+  return new Map((doc?.schemes ?? []).map((scheme) => [scheme.code, scheme.name]));
+}
+
+/**
+ * The name to keep for a scheme: mfapi's, unless that names neither plan
+ * and the peer table knows the scheme as a direct-growth plan - then the
+ * table's, so the holding reads as direct and growth like any other.
+ */
+export async function planSchemeName(schemeCode: number, name: string): Promise<string> {
+  if (!isBareSchemeName(name)) return name;
+  return (await peerNames([schemeCode])).get(schemeCode) ?? name;
+}
 
 let peersRefresh: Promise<void> | null = null;
 

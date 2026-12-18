@@ -133,6 +133,8 @@ describe("a card bill imported from SMS", () => {
     assert.equal(paid.cardPaymentFor?.toString(), card._id.toString());
     assert.equal(paid.countedAmountMinor, 0);
     assert.equal(paid.countedReason, "CARD_BILL");
+    // Called what it is, not the payee the message printed.
+    assert.equal(paid.merchant, "Credit card bill");
 
     const received = await cardSms(userId, BILL_RECEIVED, "2026-10-06");
     assert.equal(received.type, "CREDIT");
@@ -160,6 +162,7 @@ describe("a card bill imported from SMS", () => {
     assert.equal(paid.isTransfer, true);
     assert.equal(paid.transferAccountId ?? null, null);
     assert.equal(paid.countedAmountMinor, 0);
+    assert.equal(paid.merchant, "Credit card bill", "a bill, whichever card it paid");
     assert.equal(await spent(userId), 0);
 
     const received = await sms(userId, ICICI_RECEIVED, "2026-10-06");
@@ -184,8 +187,23 @@ describe("a card bill imported from SMS", () => {
     const debit = await Transaction.findById(paid._id).orFail();
     assert.equal(debit.cardPaymentFor?.toString(), card._id.toString());
     assert.equal(debit.countedAmountMinor, 0);
+    assert.equal(debit.merchant, "Credit card bill");
     assert.equal(await spent(userId), 0);
     assert.equal(await extraIncome(userId), 0);
+  });
+
+  it("keeps the name a person gave the payment", async () => {
+    const userId = await makeUser();
+    const card = await makeCard(userId, "HDFC Bank", "5678");
+    await makeCard(userId, "ICICI Bank", "2009");
+
+    const paid = await sms(userId, CRED_PLAIN, "2026-10-05");
+    await Transaction.updateOne({ _id: paid._id }, { $set: { merchant: "Settled the month", editedAt: new Date() } });
+    await sms(userId, BILL_RECEIVED, "2026-10-06");
+
+    const debit = await Transaction.findById(paid._id).orFail();
+    assert.equal(debit.cardPaymentFor?.toString(), card._id.toString());
+    assert.equal(debit.merchant, "Settled the month");
   });
 });
 

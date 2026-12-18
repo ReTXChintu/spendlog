@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import { Contact, MerchantPreset } from "../../types";
 import { Icon } from "../Icon";
 
@@ -26,6 +26,8 @@ export function MerchantField({
   onPerson,
   onSavePreset,
   onRemovePreset,
+  below,
+  label = "Merchant",
 }: {
   value: string;
   placeholder: string;
@@ -38,6 +40,10 @@ export function MerchantField({
   onPerson: (contact: Contact) => void;
   onSavePreset: () => void;
   onRemovePreset: (preset: MerchantPreset) => void;
+  /** Shown right under the box: the categories a typed name suggests. */
+  below?: ReactNode;
+  /** The box's name: "Paid to" on a payment. */
+  label?: string;
 }) {
   const [showAll, setShowAll] = useState(false);
   const typed = value.trim().toLowerCase();
@@ -58,7 +64,7 @@ export function MerchantField({
 
   return (
     <div className="form-row">
-      <label htmlFor="e-merchant">Merchant</label>
+      <label htmlFor="e-merchant">{label}</label>
       <input
         id="e-merchant"
         className="filter-input"
@@ -67,6 +73,7 @@ export function MerchantField({
         onChange={(e) => onType(e.target.value)}
         autoComplete="off"
       />
+      {below}
       {matches.length > 0 && (
         <div className="preset-row tx-presets" aria-label="People">
           {matches.map((person) => (

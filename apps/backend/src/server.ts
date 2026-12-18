@@ -16,7 +16,7 @@ import { runCardBillAccountBackfill, runCardBillBackfill } from "./modules/cards
 import { runCardBillLegBackfill } from "./modules/cards/cards.billLeg";
 import { runCardCreditBackfill, runPaymentTwinBackfill, runSelfPaymentRepair } from "./modules/cards/cards.billRepair";
 import { runDailyFundRefresh } from "./modules/funds/funds.cache";
-import { runSipStepsBackfill } from "./modules/funds/funds.backfill";
+import { runPlanNamesBackfill, runSipStepsBackfill } from "./modules/funds/funds.backfill";
 import { runGroupSharesBackfill } from "./modules/groups/groups.backfill";
 import { runGroupMirrorsBackfill } from "./modules/groups/groups.mirrors";
 import { runMonthlyDigests } from "./modules/budget/budget.digest";
@@ -176,6 +176,9 @@ async function start() {
   // Every SIP stored as one amount given a one-step history, the shape a
   // SIP's changes of amount and skipped months are kept in.
   runSipStepsBackfill().catch((err) => console.error("SIP steps backfill failed:", err));
+  // Holdings stored under a bare scheme name (mfapi drops the plan for a
+  // few old schemes) named as the direct-growth plan they are.
+  runPlanNamesBackfill().catch((err) => console.error("Fund plan names backfill failed:", err));
   // Group payments the user made counted at their own share only, the
   // other members' shares owed back rather than spent.
   // Then each member's share of the group payments the others made,
