@@ -380,6 +380,55 @@ function amountPairedWithDate(
   return null;
 }
 
+// One date as statements print them inside a range: "17 NOV 2026",
+// "02 Oct, 2026", "14/11/2026", or ICICI's month-first "November 13, 2026".
+const RANGE_DATE = String.raw`(?:\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}|\d{1,2}[\s\-]*[A-Za-z]{3,9}[\s\-,]*\d{2,4}|[A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{2,4})`;
+const PRINTED_RANGE_RE = new RegExp(`(${RANGE_DATE})\\s*(?:-|–|to|till|until)\\s*(${RANGE_DATE})`, "i");
+const PERIOD_LABEL_RE = /period|billing|cycle|statement|from/i;
+// How far above a range its label may sit: IndusInd puts the table's own
+// heading row between "Statement Period" and "14/11/2026 To 13/12/2026".
+const PERIOD_LABEL_ROWS = 3;
+const MONTH_FIRST_RE = /^([a-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{2,4})$/i;
+
+function parseRangeDate(raw: string): Date | null {
+  const value = raw.trim();
+  const monthFirst = value.match(MONTH_FIRST_RE);
+  if (monthFirst) {
+    const month = MONTHS[monthFirst[1].slice(0, 3).toLowerCase()];
+    return month === undefined ? null : buildDate(Number(monthFirst[2]), month, Number(monthFirst[3]));
+  }
+  return parseStatementDate(value);
+}
+
+/**
+ * The billing period the statement prints - "17 NOV 2026 - 16 DEC 2026",
+ * "Billing Period 02 Oct, 2026 - 01 Nov, 2026", "Statement period :
+ * November 13, 2026 to December 12, 2026". Only a range on a row of its
+ * own or labelled as a period just above, and only one a statement could
+ * cover (a week to two months): an offer's "valid 01/01/2027 to
+ * 31/03/2027" further down is neither.
+ *
+ * The first and last lines are no stand-in for it: a quiet first week, or
+ * a purchase posted late from the cycle before, moved the period with
+ * them, and the cycle the bill was for came out days off.
+ */
+function findPrintedPeriod(rows: string[]): { start: Date; end: Date } | null {
+  for (let index = 0; index < rows.length; index += 1) {
+    const match = rows[index].match(PRINTED_RANGE_RE);
+    if (!match) continue;
+    const ownRow = rows[index].trim() === match[0].trim();
+    const context = rows.slice(Math.max(0, index - PERIOD_LABEL_ROWS), index + 1).join(" ");
+    const labelled = PERIOD_LABEL_RE.test(context.slice(0, context.length - rows[index].length + (match.index ?? 0)));
+    if (!ownRow && !labelled) continue;
+    const start = parseRangeDate(match[1]);
+    const end = parseRangeDate(match[2]);
+    if (!start || !end) continue;
+    const days = (end.getTime() - start.getTime()) / 86_400_000;
+    if (days >= 6 && days <= 62) return { start, end };
+  }
+  return null;
+}
+
 function findLabelledDate(rows: string[], label: RegExp): Date | null {
   for (let index = 0; index < rows.length; index += 1) {
     const match = rows[index].match(label);
@@ -507,6 +556,16 @@ export function parseStatementRows(extracted: string[]): ParsedStatement {
     }
   }
 
+  // The period as printed; the lines' own span only when none is.
+  const printed = findPrintedPeriod(rows);
+  // A card's statement is made on its period's last day. ICICI prints the
+  // date itself in a font that comes out unreadable, and the period is all
+  // there is to go on.
+  if (statementDate === null && printed && reader.kind !== "BANK") statementDate = printed.end;
+  // Nothing is due on a bank account. The "due date" a bank statement has
+  // is some other date's - Federal Bank's "Re-KYC Due Date: 31/12/2027".
+  if (reader.kind === "BANK") dueDate = null;
+
   return {
     issuer: reader.name,
     kind: reader.kind,
@@ -514,8 +573,8 @@ export function parseStatementRows(extracted: string[]): ParsedStatement {
     last4: findCardLast4(rows),
     statementDate,
     dueDate,
-    periodStart: dated.length ? new Date(Math.min(...dated)) : null,
-    periodEnd: dated.length ? new Date(Math.max(...dated)) : null,
+    periodStart: printed?.start ?? (dated.length ? new Date(Math.min(...dated)) : null),
+    periodEnd: printed?.end ?? (dated.length ? new Date(Math.max(...dated)) : null),
     totalDueMinor,
     minimumDueMinor,
   };

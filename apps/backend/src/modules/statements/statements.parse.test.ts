@@ -12,6 +12,49 @@ const FIXTURES = path.join(__dirname, "fixtures");
 const plain = () => fs.readFileSync(path.join(FIXTURES, "statement.pdf"));
 const locked = () => fs.readFileSync(path.join(FIXTURES, "statement-locked.pdf"));
 
+describe("the billing period a statement prints", () => {
+  const period = (rows: string[]) => {
+    const parsed = parseStatementRows(rows);
+    return [parsed.periodStart, parsed.periodEnd, parsed.statementDate].map((date) => (date ? istDayKey(date) : null));
+  };
+
+  it("is read as printed, whatever the first and last lines' dates", () => {
+    // Jupiter's Edge+: the range on a row of its own, a purchase posted late from the cycle before.
+    assert.deepEqual(
+      period([
+        "EDGE CSB BANK CREDIT CARD STATEMENT", "17 OCT 2026 - 16 NOV 2026", "BISWAJIT PANDA",
+        "Rs. 13,567 01 Dec 2026", "Rs. 500.00 17/11/2026",
+        "Rupay Transactions - 6623", "15 Oct 26 MYNTRADESIGNSPVTLTD BANGALORE kaIN Rs. 357.00", "13 Nov 26 Swiggy Ltd Rs. 178.00",
+      ]),
+      ["2026-10-17", "2026-11-16", "2026-11-17"]
+    );
+    // HDFC: labelled on the same row, "01 Nov, 2026" with its comma.
+    assert.deepEqual(
+      period(["Statement Date 01 Nov, 2026", "AHMEDABAD 380059 GUJ", "Billing Period 02 Oct, 2026 - 01 Nov, 2026"]).slice(0, 2),
+      ["2026-10-02", "2026-11-01"]
+    );
+    // IndusInd: the label, then the table's heading, then the range.
+    assert.deepEqual(
+      period(["Statement Period", "Date Transaction Details Merchant Category CRED Points Amount", "14/11/2026 To 13/12/2026"]).slice(0, 2),
+      ["2026-11-14", "2026-12-13"]
+    );
+  });
+
+  it("dates a card statement on its period's last day when the date itself can't be read", () => {
+    // ICICI prints the statement date in a font that extracts as noise.
+    assert.deepEqual(
+      period(["STATEMENT DATE STATEMENT DATE", "ëÉÉÉël»æén", "Statement period : November 13, 2026 to December 12, 2026"]),
+      ["2026-11-13", "2026-12-12", "2026-12-12"]
+    );
+  });
+
+  it("is no offer's dates, nor a range no statement covers", () => {
+    const parsed = parseStatementRows(["Get 5% back on fuel. Offer valid 01/01/2027 to 31/03/2027 at partner outlets.", "Year 01/01/2026 - 31/12/2026"]);
+    assert.equal(parsed.periodStart, null);
+    assert.equal(parsed.periodEnd, null);
+  });
+});
+
 describe("parseStatementDate", () => {
   it("reads the Indian day-first formats a statement prints", () => {
     for (const raw of ["02/09/2026", "02-09-2026", "02.09.26", "02 Sep 2026", "2-September-2026"]) {

@@ -173,7 +173,8 @@ describe("finding which account a bank statement is for", () => {
 const FEDERAL_ROWS = [
   "Federal Bank",
   "ACCOUNT STATEMENT",
-  "Customer ID (UCIC): XXXXX303 | Date of Issue: 05/10/2026",
+  "Customer ID (UCIC): XXXXX303 | Date of Issue: 05/10/2026 | Statement Period: 05/09/2026 to 04/10/2026",
+  "Re-KYC Due Date: 31/12/2027 Branch Name: DHENKANAL",
   ...Array.from({ length: 25 }, (_, index) => `Summary line ${index + 1}`),
   "Savings Account Account Number: XXXXX5130",
   "Available Balance: 3,649.88",
@@ -207,5 +208,10 @@ describe("reading a Federal Bank statement", () => {
 
   it("keeps the narration without the transaction type and id", () => {
     assert.equal(parsed.lines[0].description, "UPIOUT/661497713819/Q6-44052013@ybl/Paid via /5812");
+  });
+
+  it("covers the period it prints, and nothing is due - the Re-KYC date is no bill", () => {
+    assert.deepEqual([parsed.periodStart, parsed.periodEnd].map((date) => date && istDayKey(date)), ["2026-09-05", "2026-10-04"]);
+    assert.equal(parsed.dueDate, null);
   });
 });
