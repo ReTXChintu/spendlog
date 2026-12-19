@@ -1,7 +1,7 @@
 name: spendlog
 description: SpendLog — auto-imports transactions from SMS and Gmail.
 publish_to: "none"
-version: 0.10.5+89
+version: 0.10.6+90
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
