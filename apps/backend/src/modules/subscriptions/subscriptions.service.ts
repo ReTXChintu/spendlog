@@ -169,22 +169,34 @@ export async function linkCharge(sub: Sub, row: HydratedDocument<TransactionDoc>
  * early or a little late, and either way it is still that month's.
  * Nothing open within a quarter means this payment is not a renewal of
  * anything, and the caller is told so rather than given a wrong month.
+ *
+ * A renewal already gone by with nothing said about it is open too: its
+ * payment was taken off it. The schedule stays past it, since going back
+ * would have the next check find that same payment and link it again.
  */
 export function renewalNearest(sub: SubscriptionDoc, dayKey: string, forRow?: Types.ObjectId): string | null {
-  const open = renewalsIn(sub, addDays(dayKey, -95), addDays(dayKey, 95)).filter((renewal) => {
-    if (renewal.status === "skipped") return false;
-    const saved = sub.renewals.find((entry) => entry.dueOn === renewal.on);
-    // One already paid by a different payment is somebody else's month;
-    // the row being re-saved still owns the one it had.
-    if (saved?.status === "paid" && saved.transactionId && !(forRow && saved.transactionId.equals(forRow))) {
-      return false;
-    }
-    return true;
-  });
-  if (open.length === 0) return null;
-  return open.reduce((best, renewal) =>
-    Math.abs(daysBetween(renewal.on, dayKey)) < Math.abs(daysBetween(best.on, dayKey)) ? renewal : best
-  ).on;
+  const from = addDays(dayKey, -95);
+  const to = addDays(dayKey, 95);
+  const open = renewalsIn(sub, from, to)
+    .filter((renewal) => {
+      if (renewal.status === "skipped") return false;
+      const saved = sub.renewals.find((entry) => entry.dueOn === renewal.on);
+      // One already paid by a different payment is somebody else's month;
+      // the row being re-saved still owns the one it had.
+      if (saved?.status === "paid" && saved.transactionId && !(forRow && saved.transactionId.equals(forRow))) {
+        return false;
+      }
+      return true;
+    })
+    .map((renewal) => renewal.on);
+  const unanswered = renewalsBetween(sub.anchorOn, frequencyOf(sub), from, to).filter(
+    (day) => day < sub.nextRenewalOn && !sub.renewals.some((entry) => entry.dueOn === day)
+  );
+  const days = [...unanswered, ...open];
+  if (days.length === 0) return null;
+  return days.reduce((best, day) =>
+    Math.abs(daysBetween(day, dayKey)) < Math.abs(daysBetween(best, dayKey)) ? day : best
+  );
 }
 
 /**

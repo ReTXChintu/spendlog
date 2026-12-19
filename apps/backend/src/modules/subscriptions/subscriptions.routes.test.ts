@@ -426,6 +426,42 @@ describe("marking a payment as a subscription from the payment's own side", () =
     assert.equal(after.renewals.some((renewal) => renewal.transactionId?.equals(row._id)), false);
   });
 
+  it("moves a renewal from one payment to another, on a yearly plan too", async () => {
+    const crunchyroll = await track({ name: "Crunchy Roll", amountMinor: 450_00, unit: "year", nextRenewalOn: day(-1) });
+    // Charged, refunded, and charged again the next day on another card.
+    const refunded = await charge({ amountMinor: 450_00, merchant: "Crunchy Roll", occurredAt: at(day(-1)) });
+    const kept = await charge({ amountMinor: 450_00, merchant: "Crunchy Roll", occurredAt: at(day(0)) });
+    const mark = (row: { _id: unknown }, subscriptionId: string | null) =>
+      call(`/transactions/${row._id}`, { method: "PATCH", body: { subscriptionId } });
+
+    assert.equal((await mark(refunded, crunchyroll.id)).status, 200);
+    const next = (await stored(crunchyroll.id)).nextRenewalOn;
+    assert.equal((await mark(refunded, null)).status, 200);
+    // Looking at the list doesn't quietly put the old one back.
+    await call("/subscriptions");
+    assert.equal((await stored(crunchyroll.id)).renewals.length, 0);
+
+    const moved = await mark(kept, crunchyroll.id);
+    assert.equal(moved.status, 200, JSON.stringify(moved.body));
+    const after = await stored(crunchyroll.id);
+    assert.deepEqual(
+      after.renewals.map((renewal) => [renewal.dueOn, renewal.status, renewal.transactionId?.toString()]),
+      [[day(-1), "paid", kept._id.toString()]]
+    );
+    assert.equal(after.nextRenewalOn, next);
+  });
+
+  it("puts a payment back on the month it was taken off, not the next", async () => {
+    const netflix = await track({ nextRenewalOn: day(0) });
+    const row = await charge({ amountMinor: 649_00, merchant: "Netflix" });
+    for (const subscriptionId of [netflix.id, null, netflix.id]) {
+      const saved = await call(`/transactions/${row._id}`, { method: "PATCH", body: { subscriptionId } });
+      assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    }
+    const after = await stored(netflix.id);
+    assert.deepEqual(after.renewals.map((renewal) => renewal.dueOn), [day(0)]);
+  });
+
   it("refuses a month another payment already answered for", async () => {
     const netflix = await track({ nextRenewalOn: day(0) });
     const first = await charge({ amountMinor: 649_00, merchant: "Netflix" });
