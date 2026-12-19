@@ -276,3 +276,41 @@ describe("repairs for rows stored before", () => {
     assert.equal(await mergeReportedTwice(userId), 0, "a second pass changes nothing");
   });
 });
+
+describe("the same amount on two cards, minutes apart", () => {
+  const ICICI_SMS =
+    "INR 450.00 spent using ICICI Bank Card XX2009 on 19-Dec-26 on RAZ*CRUNCHYROLL. Avl Limit: INR 70,890.68. If not you, call 1800 2662/SMS BLOCK 2009 to 9215676766.";
+  const HDFC_SMS =
+    "Amount Spent: Rs.450 with HDFC Bank Credit Card 9249 at RAZ*CRUNCHYROLL INDIA on 2026-12-19:22:52:16 This transaction was completed without any additional authentication factor mandated by RBI. Not You? To Block and Reissue, please call 18002586161 or SMS BLOCK CC 9249 to 7308080808";
+  const HDFC_MAIL = "Thank you for using your HDFC Bank Card XX9249 for Rs. 450.0 at RAZ*CRUNCHYROLL INDIA on 19-12-2026 22:52:17";
+  const ICICI_MAIL =
+    "Your ICICI Bank Credit Card XX2009 has been used for a transaction of INR 450.00 on Dec 19, 2026 at 10:50:36 PM. Info: RAZ*CRUNCHYROLL INDIA PRI.";
+  const icici: Message = { rawText: ICICI_SMS, source: "SMS", sourceRef: "AX-1", receivedAt: ist("2026-12-19T22:50:53") };
+  const hdfc: Message = { rawText: HDFC_SMS, source: "SMS", sourceRef: "JD-1", receivedAt: ist("2026-12-19T22:52:21") };
+  const iciciMail: Message = { rawText: ICICI_MAIL, source: "EMAIL", sourceRef: "m-1", receivedAt: ist("2026-12-19T22:50:50") };
+  const hdfcMail: Message = { rawText: HDFC_MAIL, source: "EMAIL", sourceRef: "m-2", receivedAt: ist("2026-12-19T22:52:26") };
+
+  for (const [name, order] of [
+    ["SMS first", [icici, hdfc, iciciMail, hdfcMail]],
+    ["email first", [iciciMail, hdfcMail, icici, hdfc]],
+  ] as const) {
+    it(`is two payments, each with its SMS and its email (${name})`, async () => {
+      const userId = await makeUser();
+      await deliver(userId, [...order]);
+
+      const rows = await Transaction.find({ userId }).sort({ occurredAt: 1 }).populate<{ accountId: { last4: string } }>("accountId");
+      assert.deepEqual(rows.map((row) => row.accountId.last4), ["2009", "9249"]);
+      assert.deepEqual(rows[0].sources.map((entry) => entry.sourceRef).sort(), ["AX-1", "m-1"]);
+      assert.deepEqual(rows[1].sources.map((entry) => entry.sourceRef).sort(), ["JD-1", "m-2"]);
+    });
+  }
+
+  it("still finds a row the user moved to another account", async () => {
+    const userId = await makeUser();
+    await deliver(userId, [icici]);
+    const other = await Account.create({ userId, bankName: "HDFC Bank", last4: "1377", accountType: "CARD" });
+    await Transaction.updateOne({ userId }, { $set: { accountId: other._id, editedAt: new Date() } });
+    await deliver(userId, [iciciMail]);
+    assert.equal(await Transaction.countDocuments({ userId }), 1);
+  });
+});

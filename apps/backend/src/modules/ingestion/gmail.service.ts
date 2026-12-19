@@ -4,6 +4,7 @@ import { Types } from "mongoose";
 import { env } from "../../env";
 import { EmailConnection } from "../../models";
 import { ingestRawMessage } from "../../parsing/ingest";
+import { alertSentence } from "../../parsing/emailAlert";
 import { htmlToText } from "../../parsing/reference";
 
 export const GMAIL_READONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
@@ -204,8 +205,12 @@ function extractHtmlText(payload: gmail_v1.Schema$MessagePart | undefined): stri
   return null;
 }
 
+// The last two are card alerts that use none of the usual words: HDFC's
+// "Thank you for using your HDFC Bank Card" and ICICI's "has been used for
+// a transaction".
 const TRANSACTION_QUERY =
-  '(debited OR credited OR "has been debited" OR "has been credited" OR UPI OR "a/c" OR spent)';
+  '(debited OR credited OR "has been debited" OR "has been credited" OR UPI OR "a/c" OR spent' +
+  ' OR "thank you for using your" OR "has been used for a transaction")';
 
 /**
  * Pulls transaction-looking emails received since the connection's last
@@ -251,9 +256,9 @@ async function syncConnection(
 
       const message = await gmail.users.messages.get({ userId: "me", id: ref.id, format: "full" });
       const plainText = extractPlainText(message.data.payload);
-      const bodyText = plainText ?? message.data.snippet ?? "";
       const detailText = plainText ?? extractHtmlText(message.data.payload);
       const receivedAt = message.data.internalDate ? new Date(Number(message.data.internalDate)) : new Date();
+      const bodyText = alertSentence(detailText, receivedAt) ?? plainText ?? message.data.snippet ?? "";
 
       // One email that can't be read must not stop the rest: thrown, it
       // would end the sync before lastSyncedAt moved, and every sync after

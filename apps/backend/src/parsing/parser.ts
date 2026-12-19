@@ -40,7 +40,7 @@ const NOISE_RE =
 // for BULK of Rs ...", "has a debit by NACH of Rs ...".
 const CREDIT_RE = /\b(credited|received|deposited|refund(?:ed)?|credit of|added to|has (?:a )?credit)\b/i;
 const DEBIT_RE =
-  /\b(debited|spent|paid|sent|withdrawn|deducted|charged|purchase of|debit of|used for|was used|has (?:a )?debit|standing instruction has been (?:successfully )?executed)\b/i;
+  /\b(debited|spent|paid|sent|withdrawn|deducted|charged|purchase of|debit of|used for|was used|thank you for using your|has (?:a )?debit|standing instruction has been (?:successfully )?executed)\b/i;
 
 // "Digital Gold India Private Limited has received Rs 500.00 from your A/c
 // 5130 via NEFT": the bank saying a payment reached its payee. "Received"
@@ -67,9 +67,11 @@ const GENERIC_TXN_RE = /\b(txn|transaction)\b/i;
 // Bank/card-issuer safety boilerplate. Everything from the first of these
 // markers onward is dropped before extracting a merchant, so helpline
 // numbers ("SMS BLOCK 2009 to 9215676766"), reference ids, and running
-// balances can't be mistaken for transaction details.
+// balances can't be mistaken for transaction details. HDFC opens with a
+// thank-you that is the payment itself ("Thank you for using your HDFC Bank
+// Card XX9249 for Rs. 450.0 at ..."), so one naming an amount stays.
 const BOILERPLATE_RE =
-  /(not you\??|if not you|to raise an issue|to report|thank you for using|call \d{6,}|call \d{4}\s\d{4}|sms block|avl\.?\s*(?:bal|limit)|available balance|ref(?:erence)?\.?\s*(?:no\.?|#)?\s*:?\s*\d{6,}|\bbal\b\s*rs)/i;
+  /(not you\??|if not you|to raise an issue|to report|thank you for using(?! your [^.]{0,50}\bcard\b[^.]{0,20}\bfor (?:rs|inr|₹))|call \d{6,}|call \d{4}\s\d{4}|sms block|avl\.?\s*(?:bal|limit)|available balance|ref(?:erence)?\.?\s*(?:no\.?|#)?\s*:?\s*\d{6,}|\bbal\b\s*rs)/i;
 
 const BANK_PATTERNS: { pattern: RegExp; name: string }[] = [
   { pattern: /\bhdfc\b/i, name: "HDFC Bank" },
@@ -121,6 +123,9 @@ const CARD_CONTEXT_RE = /\b(credit card|debit card|rupay|visa|mastercard|card)\b
 const VPA_RE = /\b([\w.\-]{2,64}@[\w.\-]{2,20})\b/;
 
 const MERCHANT_PREFIX_RES = [
+  // ICICI's card emails give the payee its own label: "on Dec 19, 2026 at
+  // 10:50:36 PM. Info: RAZ*CRUNCHYROLL INDIA PRI."
+  /\binfo:\s*([A-Za-z0-9&'*\- ]{2,50}?)(?=[.,]|$)/gi,
   // SBI's branch alerts name what moved the money rather than who: "has
   // credit for BULK of Rs", "has a debit by NACH of Rs".
   /\b(?:debit|credit)\s+(?:by|for)\s+([A-Za-z][A-Za-z ]{1,30}?)\s+of\b/gi,
@@ -138,7 +143,8 @@ const MERCHANT_PREFIX_RES = [
   /\bon\s+([A-Za-z0-9&'.*\- ]{2,50}?)(?=\s+on\b|\s+ref\b|\s+by\b|\s+using\b|[.,]|$)/gi,
 ];
 
-const DATE_LIKE_RE = /^\d{1,4}\s*[-/]?\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d)/i;
+const DATE_LIKE_RE =
+  /^(?:\d{1,4}\s*[-/]?\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d)|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}$)/i;
 const NON_MERCHANT_RE = /^(vpa|upi|your|a\/?c|account|card|the|ref|rs|inr|atm|no|info)\b/i;
 
 function parseAmountToMinor(raw: string): number {

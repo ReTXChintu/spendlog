@@ -3,6 +3,7 @@ import { Account, Transaction, TransactionDoc } from "../models";
 import { TransactionType } from "../types";
 import { transferCategoryId } from "../modules/categories/categories.system";
 import { hasStatedTime } from "./moment";
+import { parseTransactionText } from "./parser";
 import { ReferenceKind, TransactionReference, conflictingReferences } from "./reference";
 
 const DEDUPE_WINDOW_MINUTES = 20;
@@ -127,7 +128,8 @@ export async function findDuplicate(params: {
       ...candidate.sources.map((entry) => Math.abs(new Date(entry.receivedAt).getTime() - receivedAt.getTime()))
     );
   const sameAccount = await onSameAccount(params.accountId, candidates);
-  const pool = sameAccount.length > 0 ? sameAccount : candidates;
+  const pool = sameAccount.length > 0 ? sameAccount : await notOnAnother(params.accountId, candidates);
+  if (pool.length === 0) return null;
   return pool.reduce((best, candidate) => (distance(candidate) < distance(best) ? candidate : best));
 }
 
@@ -156,6 +158,42 @@ async function onSameAccount(
     return Boolean(
       mine && theirs && mine.bankName === theirs.bankName && mine.accountType === theirs.accountType && (!mine.last4 || !theirs.last4)
     );
+  });
+}
+
+/**
+ * The candidates that are not plainly some other account's payment.
+ *
+ * One subscription tried on two cards is two payments, however close: a
+ * Rs 450 charge on an HDFC card two minutes after the same on an ICICI one
+ * was taken for the ICICI one's second message, and never seen again. Two
+ * accounts are plainly different when each has a number, the numbers
+ * differ, and they are of one type or at two banks. One bank's card and
+ * account are left alone: its SMS can name the account a debit card's
+ * email names by the card.
+ *
+ * A row the user moved to another account is judged by the account its own
+ * messages name as well, so its bank's email still finds it.
+ */
+async function notOnAnother(
+  accountId: Types.ObjectId | null,
+  candidates: HydratedDocument<TransactionDoc>[]
+): Promise<HydratedDocument<TransactionDoc>[]> {
+  if (!accountId) return candidates;
+  const accounts = await Account.find({
+    _id: { $in: [accountId, ...candidates.flatMap((c) => (c.accountId ? [c.accountId] : []))] },
+  })
+    .select("bankName last4 accountType")
+    .lean();
+  const byId = new Map(accounts.map((account) => [String(account._id), account]));
+  const mine = byId.get(String(accountId));
+  if (!mine?.last4) return candidates;
+
+  return candidates.filter((c) => {
+    const theirs = c.accountId ? byId.get(String(c.accountId)) : null;
+    if (!theirs?.last4 || theirs.last4 === mine.last4) return true;
+    if (theirs.bankName === mine.bankName && theirs.accountType !== mine.accountType) return true;
+    return c.sources.some((entry) => parseTransactionText(entry.rawText ?? "")?.account?.last4 === mine.last4);
   });
 }
 

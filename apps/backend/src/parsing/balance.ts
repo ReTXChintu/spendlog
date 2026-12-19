@@ -40,9 +40,9 @@ const BALANCE_RE =
   /\b(?:(?:avl|avail|available|a\/c|ac|acct|account|clear|clr|total|closing|current|net|updated|new|ledger|eff(?:ective)?)\.?\s*)?(?<!\b(?:points?|pts|rewards?)\s*)bal(?:ance)?\b\.?(?!\s*(?:points?|pts)\b)[^\d\n]{0,20}?(?:rs\.?|inr|₹)?\s*(-?\d[\d,]*(?:\.\d{1,2})?)(?!\d)(?![-/]\d)/i;
 
 // "Avl Limit: INR 44,021.93", "Avl Lmt Rs 1,20,000", "Available credit
-// limit is Rs. 50,000.00".
+// limit is Rs. 50,000.00", "Available Credit Limit on your card is INR 70,890.68".
 const LIMIT_RE =
-  /\b(?:avl|avail|available)\.?\s*(?:credit\s*)?(?:limit|lmt)\b[^\d\n]{0,12}?(?:rs\.?|inr|₹)?\s*(\d[\d,]*(?:\.\d{1,2})?)(?!\d)(?![-/]\d)/i;
+  /\b(?:avl|avail|available)\.?\s*(?:credit\s*)?(?:limit|lmt)\b[^\d\n]{0,20}?(?:rs\.?|inr|₹)?\s*(\d[\d,]*(?:\.\d{1,2})?)(?!\d)(?![-/]\d)/i;
 
 function toMinor(raw: string): number | null {
   const value = Number.parseFloat(raw.replace(/,/g, ""));

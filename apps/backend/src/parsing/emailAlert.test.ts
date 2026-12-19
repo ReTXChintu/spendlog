@@ -1,0 +1,97 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { alertSentence } from "./emailAlert";
+import { parseStatedFigures } from "./balance";
+import { statedMoment } from "./moment";
+import { parseTransactionText } from "./parser";
+import { transactionReference } from "./reference";
+
+// The emails as htmlToText leaves them, small print included.
+const ist = (wall: string) => new Date(`${wall}+05:30`);
+
+const HDFC_CHARGE = `Dear Customer,
+Thank you for using your HDFC Bank Card XX9249 for Rs. 450.0 at RAZ*CRUNCHYROLL INDIA on 19-12-2026 22:52:17 .
+Authorization code: 049716
+Please note that this transaction was conducted without OTP/PIN.
+Important Note:
+If you did not authorise this transaction, please act immediately.`;
+
+const HDFC_UPI = `Dear Customer ,
+Greetings from HDFC Bank!
+We're sharing this alert to help you quickly check a recent UPI transaction made using your RuPay Credit Card.
+Transaction Details:
+Rs.50.00 has been debited from your RuPay Credit Card (ending 1377)
+Paid to ******7464@ybl
+Date: 19-12-26
+UPI Transaction Reference Number: 635339750914
+Important Note:
+If you made this transaction, no action is needed.`;
+
+const icici = (at: string) => `Dear Customer,
+Your ICICI Bank Credit Card XX2009 has been used for a transaction of INR 450.00 on Dec 19, 2026 at ${at}. Info: RAZ*CRUNCHYROLL INDIA PRI.
+The Available Credit Limit on your card is INR 70,890.68 and Total Credit Limit is INR 1,00,000.00.
+Never share your OTP, URN, CVV or passwords with anyone.`;
+
+describe("a bank's alert email", () => {
+  it("is read when HDFC charges a card without an OTP", () => {
+    const at = ist("2026-12-19T22:52:26");
+    const text = alertSentence(HDFC_CHARGE, at)!;
+    const parsed = parseTransactionText(text)!;
+    assert.equal(parsed.amountMinor, 45000);
+    assert.equal(parsed.type, "DEBIT");
+    assert.equal(parsed.merchant, "CRUNCHYROLL INDIA");
+    assert.deepEqual(parsed.account, { bankName: "HDFC Bank", last4: "9249", accountType: "CARD" });
+    assert.equal(statedMoment(text, at)?.toISOString(), ist("2026-12-19T22:52:17").toISOString());
+  });
+
+  it("is read for HDFC's UPI on a RuPay card, with its reference", () => {
+    const text = alertSentence(HDFC_UPI, ist("2026-12-19T09:29:05"))!;
+    const parsed = parseTransactionText(text)!;
+    assert.equal(parsed.amountMinor, 5000);
+    assert.equal(parsed.type, "DEBIT");
+    assert.deepEqual(parsed.account, { bankName: "HDFC Bank", last4: "1377", accountType: "CARD" });
+    assert.deepEqual(transactionReference(text), { kind: "RRN", value: "635339750914" });
+  });
+
+  it("is read for ICICI, whose clock doesn't say AM or PM", () => {
+    const at = ist("2026-12-19T22:50:50");
+    const text = alertSentence(icici("10:50:36"), at)!;
+    const parsed = parseTransactionText(text)!;
+    assert.equal(parsed.amountMinor, 45000);
+    assert.equal(parsed.type, "DEBIT");
+    assert.equal(parsed.merchant, "CRUNCHYROLL INDIA PRI");
+    assert.deepEqual(parsed.account, { bankName: "ICICI Bank", last4: "2009", accountType: "CARD" });
+    assert.equal(parseStatedFigures(text).availableLimitMinor, 7089068);
+    assert.equal(statedMoment(text, at)?.toISOString(), ist("2026-12-19T22:50:36").toISOString());
+  });
+
+  it("tells morning from night, and either side of midnight and noon", () => {
+    const read = (clock: string, arrived: string) => {
+      const at = ist(arrived);
+      return statedMoment(alertSentence(icici(clock), at), at)?.toISOString();
+    };
+    assert.equal(read("09:41:31", "2026-12-19T09:41:36"), ist("2026-12-19T09:41:31").toISOString());
+    assert.equal(read("12:05:00", "2026-12-19T12:06:00"), ist("2026-12-19T12:05:00").toISOString());
+    assert.equal(read("12:05:00", "2026-12-19T00:06:00"), ist("2026-12-19T00:05:00").toISOString());
+    assert.equal(read("11:58:00", "2026-12-20T00:02:00"), ist("2026-12-19T23:58:00").toISOString());
+  });
+
+  it("is read when the shop's name is one letter", () => {
+    const email = icici("07:35:35").replace("RAZ*CRUNCHYROLL INDIA PRI", "W");
+    const text = alertSentence(email, ist("2026-12-19T19:35:40"));
+    assert.equal(parseTransactionText(text ?? "")?.amountMinor, 45000);
+  });
+
+  it("is left alone when it isn't one of these", () => {
+    const at = ist("2026-12-19T22:55:34");
+    assert.equal(alertSentence("CRUNCHYROLL INDIA PRIVATE LIMITED ₹ 450.00 Refund has been initiated", at), null);
+    assert.equal(alertSentence("Your OTP for INR 450.00 at CRUNCHYROLL is 123456", at), null);
+    assert.equal(alertSentence(null, at), null);
+  });
+});
+
+describe("a thank-you that isn't a payment", () => {
+  it("is still boilerplate", () => {
+    assert.equal(parseTransactionText("Thank you for using your HDFC Bank Card. Enjoy Rs 500 off at Myntra"), null);
+  });
+});
