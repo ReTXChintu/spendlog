@@ -10,6 +10,13 @@
 # "cd … && npm run …" fails with "Unable to find deploy-hook command cd".
 set -euo pipefail
 
+# Running as a container, the web server picks the new certificate up by
+# itself, and restarting PM2 here would start the old copy beside it.
+if docker --host unix:///var/run/docker-suite.sock inspect pp-spendlog-web > /dev/null 2>&1; then
+  echo "certbot deploy hook: SpendLog runs as a container and reloads the certificate itself."
+  exit 0
+fi
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 

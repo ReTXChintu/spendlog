@@ -102,6 +102,17 @@ async function start() {
     }
   });
 
+  // As a container's first process, Node gets no default handling of these:
+  // without it a stop waits out its whole grace period and ends in a kill.
+  // Requests under way are answered first.
+  for (const signal of ["SIGTERM", "SIGINT"] as const) {
+    process.once(signal, () => {
+      server.close(() => process.exit(0));
+      server.closeIdleConnections();
+      setTimeout(() => process.exit(0), 10_000).unref();
+    });
+  }
+
   // One-off repairs, once per user (see backfill.ts). In the background:
   // a slow pass must not keep the server from answering.
   runLendingBackfill().catch((err) => console.error("Lent & borrowed backfill failed:", err));

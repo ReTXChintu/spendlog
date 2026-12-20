@@ -117,6 +117,21 @@ npm run dev -- -d emulator-5554
 (Ctrl+C) stops all three. You can also run each app individually with
 `npm run dev:backend`, `npm run dev:frontend`, or `npm run dev:mobile`.
 
+## As a container
+
+`.github/workflows/image.yml` tests and builds one image for each `v*` tag (or
+by hand, for a commit) and keeps it at `ghcr.io/retxchintu/spendlog`. It holds
+two parts, started with the same settings:
+
+| Part | Command | Port | Page to check |
+| --- | --- | --- | --- |
+| Backend | the image's own | `PORT` | `/health` |
+| Web server | `node apps/frontend/server.js` | `FRONTEND_PORT` | `/api/health` |
+
+`/data` holds what must outlive it: `statements`, `receipts` and
+`releases/SpendLog.apk`. The web server picks up a renewed certificate by
+itself.
+
 ## Deploying to a VPS (PM2)
 
 ```

@@ -1,0 +1,104 @@
+name: Image
+
+# Tests the backend, builds it with the web app as one image for a version tag
+# (or by hand, for the commit it is run on), starts both parts once to see that
+# they really work, and keeps it on ghcr.io. Putting a version live is done in
+# the pass-port admin panel, not here.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:8.0
+        ports: ["27017:27017"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Cache the mongod the tests run against
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}
+      - run: npm test
+
+      - name: Name the image
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"; else tag="main-${GITHUB_SHA::7}"; fi
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:$tag" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$IMAGE" .
+
+      # Run the way the panel runs it: both parts with the same settings, no extra
+      # rights, and their files from outside.
+      - name: Try it
+        run: |
+          set -euo pipefail
+          mkdir -p data/releases && echo apk > data/releases/SpendLog.apk && echo private > data/secret.txt
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -keyout key.pem -out cert.pem 2>/dev/null
+          sudo chown -R root:root data key.pem cert.pem
+          run=(docker run -d --network host --cap-drop ALL --security-opt no-new-privileges --memory 1g
+            -e PORT=50003 -e BACKEND_HOST=127.0.0.1 -e BACKEND_TLS=false -e FRONTEND_PORT=50002 -e FRONTEND_URL=https://localhost:50002
+            -e DATABASE_URL=mongodb://127.0.0.1:27017/spendlog-try -e "JWT_SECRET=$(openssl rand -hex 32)" -e "STATEMENT_ENCRYPTION_KEY=$(openssl rand -hex 32)"
+            -e SSL_CERT_PATH=/tls/cert.pem -e SSL_KEY_PATH=/tls/key.pem
+            -v "$PWD/data:/data" -v "$PWD/cert.pem:/tls/cert.pem:ro" -v "$PWD/key.pem:/tls/key.pem:ro")
+          site=https://127.0.0.1:50002
+          "${run[@]}" --name backend "$IMAGE"
+          "${run[@]}" --name web "$IMAGE" node apps/frontend/server.js
+          for _ in $(seq 40); do
+            sleep 1
+            curl -fsSk -o /dev/null "$site/api/health" 2>/dev/null && break
+          done
+          docker logs backend; docker logs web
+          version="$(node -p 'require("./package.json").version')"
+          curl -fsSk "$site/api/health" | grep -F "\"version\":\"$version\""
+          curl -fsSk "$site/" | grep -q '<div id="root">'
+          curl -fsSkI "$site/SpendLog.apk" | grep -i 'application/vnd.android.package-archive'
+          # Only the Android app is served from /data.
+          ! curl -fsSk --path-as-is "$site/../secret.txt" | grep private
+          ! curl -fsSk "$site/secret.txt" | grep private
+          [ "$(curl -sk -o /dev/null -w '%{http_code}' "$site/api/accounts")" = 401 ]
+          # A statement is read, kept encrypted in the folder outside, and comes back.
+          node -e '
+            const { PDFDocument } = require("pdf-lib");
+            PDFDocument.create().then(async (pdf) => { pdf.addPage().drawText("Total due 450.00"); process.stdout.write(Buffer.from(await pdf.save())); });' > try.pdf
+          docker exec -i backend node -e '
+            const { extractStatementRows } = require("/app/apps/backend/dist/modules/statements/statements.pdf.js");
+            const files = require("/app/apps/backend/dist/modules/statements/statements.files.js");
+            (async () => {
+              const pdf = require("fs").readFileSync(0);
+              console.log("read:", await extractStatementRows(pdf));
+              const id = "a".repeat(24);
+              const bytes = await files.saveStatementFile(id, pdf);
+              const back = await files.readStatementFile(id);
+              if (bytes !== pdf.length || !back || !back.equals(pdf)) throw new Error("the statement did not come back");
+            })().catch((e) => { console.error(e); process.exit(1); });' < try.pdf | tee read.txt
+          grep -F 'Total due 450.00' read.txt
+          sudo ls data/statements | grep '\.enc$'
+          for part in web backend; do
+            [ "$(docker inspect "$part" --format '{{.State.Running}} {{.RestartCount}}')" = "true 0" ]
+            docker stop -t 30 "$part" >/dev/null
+            # 137 would mean it had to be killed.
+            [ "$(docker inspect "$part" --format '{{.State.ExitCode}}')" = 0 ]
+          done
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Keep it
+        run: docker push "$IMAGE" || { sleep 15; docker push "$IMAGE"; }

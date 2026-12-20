@@ -1,0 +1,15 @@
+*
+!package.json
+!package-lock.json
+!apps/backend
+!apps/frontend
+!scripts/ensure-certs.js
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.log
+**/*.tsbuildinfo
+apps/backend/data
+apps/backend/key.json
+apps/frontend/public/SpendLog.apk*

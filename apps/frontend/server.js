@@ -59,6 +59,11 @@ const API_TARGET = setting("API_PROXY_TARGET", `http://127.0.0.1:${setting("PORT
 const ROOTS = [path.join(__dirname, "dist"), path.join(__dirname, "public")];
 const INDEX = path.join(ROOTS[0], "index.html");
 
+// The Android app is released on its own, so a container keeps it outside the
+// image. Only that one file is ever served from this folder.
+const RELEASES_DIR = setting("RELEASES_DIR", "");
+const APK = "SpendLog.apk";
+
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -83,6 +88,11 @@ function resolveFile(urlPath) {
   // Strip the query/hash and normalise away any ../ traversal attempts.
   const decoded = decodeURIComponent(urlPath.split("?")[0].split("#")[0]);
   const relative = path.normalize(decoded).replace(/^([/\\])+/, "");
+
+  if (RELEASES_DIR && relative === APK) {
+    const apk = path.join(RELEASES_DIR, APK);
+    if (fs.existsSync(apk)) return apk;
+  }
 
   for (const root of ROOTS) {
     const candidate = path.join(root, relative);
@@ -209,6 +219,26 @@ function readCredentials() {
 
 const useHttps = Boolean(CERT_PATH && KEY_PATH);
 const server = useHttps ? https.createServer(readCredentials(), handler) : http.createServer(handler);
+
+if (useHttps) {
+  // A renewed certificate is picked up within half a day, without a restart.
+  setInterval(() => {
+    try {
+      server.setSecureContext({ cert: fs.readFileSync(CERT_PATH), key: fs.readFileSync(KEY_PATH) });
+    } catch (err) {
+      console.error("Couldn't reload the certificate:", err.message);
+    }
+  }, 12 * 60 * 60_000).unref();
+}
+
+// As a container's first process, Node gets no default handling of these.
+for (const signal of ["SIGTERM", "SIGINT"]) {
+  process.once(signal, () => {
+    server.close(() => process.exit(0));
+    server.closeIdleConnections();
+    setTimeout(() => process.exit(0), 10_000).unref();
+  });
+}
 
 server.listen(PORT, () => {
   console.log(`Frontend listening on ${useHttps ? "https" : "http"}://0.0.0.0:${PORT}`);
