@@ -2,6 +2,7 @@ import { HydratedDocument, Types } from "mongoose";
 import { Account, Transaction, TransactionDoc } from "../models";
 import { TransactionType } from "../types";
 import { transferCategoryId } from "../modules/categories/categories.system";
+import { parseStatedFigures } from "./balance";
 import { hasStatedTime } from "./moment";
 import { parseTransactionText } from "./parser";
 import { ReferenceKind, TransactionReference, conflictingReferences } from "./reference";
@@ -23,6 +24,20 @@ export function firstArrival(row: Pick<TransactionDoc, "sources" | "occurredAt">
  * times this far apart, are about two payments.
  */
 const STATED_WINDOW_MS = 2 * 60 * 1000;
+
+/** How far apart two copies of one SMS may be delivered. */
+const REDELIVERY_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+const CLOCK_TIME_RE = /\b\d{1,2}:\d{2}:\d{2}\b/;
+
+/**
+ * Whether a message can only be about one payment: it says when to the
+ * second, or what was left afterwards. "Rs 20 spent at METRO" can be sent
+ * word for word for two rides; "Avl Limit: INR 70,890.68" cannot.
+ */
+function describesOnePayment(text: string): boolean {
+  const { balanceMinor, availableLimitMinor } = parseStatedFigures(text);
+  return balanceMinor !== null || availableLimitMinor !== null || CLOCK_TIME_RE.test(text);
+}
 
 /** Every reference a row's messages quoted, and its own. */
 export function referencesOf(row: Pick<TransactionDoc, "reference" | "referenceKind" | "sources">): TransactionReference[] {
@@ -65,6 +80,8 @@ export async function findDuplicate(params: {
   receivedAt?: Date;
   /// The bank's reference this message quotes, if any.
   reference?: TransactionReference | null;
+  /// The message itself, to know a second delivery of it.
+  rawText?: string;
 }): Promise<HydratedDocument<TransactionDoc> | null> {
   if (params.sourceRef) {
     const bySourceRef = await Transaction.findOne({
@@ -88,12 +105,36 @@ export async function findDuplicate(params: {
     if (byReference) return byReference;
   }
 
+  const receivedAt = params.receivedAt ?? params.occurredAt;
+
+  // The same SMS delivered again: a network can send one a second time half
+  // an hour on, with a new arrival time and so a new id. Two cards' Rs 450
+  // charges were each counted twice that way, 25 minutes apart.
+  const text = params.rawText;
+  if (text && describesOnePayment(text)) {
+    const redelivered = await Transaction.findOne({
+      userId: params.userId,
+      amountMinor: params.amountMinor,
+      type: params.type,
+      offLedger: { $ne: true },
+      sources: {
+        $elemMatch: {
+          rawText: text,
+          receivedAt: {
+            $gte: new Date(receivedAt.getTime() - REDELIVERY_WINDOW_MS),
+            $lte: new Date(receivedAt.getTime() + REDELIVERY_WINDOW_MS),
+          },
+        },
+      },
+    });
+    if (redelivered) return redelivered;
+  }
+
   const windowMs = DEDUPE_WINDOW_MINUTES * 60 * 1000;
   const around = (instant: Date) => ({
     $gte: new Date(instant.getTime() - windowMs),
     $lte: new Date(instant.getTime() + windowMs),
   });
-  const receivedAt = params.receivedAt ?? params.occurredAt;
   const found = await Transaction.find({
     userId: params.userId,
     amountMinor: params.amountMinor,

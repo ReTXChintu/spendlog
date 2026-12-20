@@ -152,6 +152,7 @@ export async function ingestRawMessage(params: {
     sourceRef: params.sourceRef,
     receivedAt: params.receivedAt,
     reference,
+    rawText: params.rawText,
   });
   // A leg SpendLog wrote in is not a message, so the time window alone
   // does not make it this one: only on the account this message names.

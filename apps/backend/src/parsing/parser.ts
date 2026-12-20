@@ -36,6 +36,18 @@ const UNMARKED_AMOUNT_RE = /\b(?:debited|credited)\s+(?:by|with|for)\s+(\d[\d,]*
 const NOISE_RE =
   /\b(otp|one[\s-]time[\s-]password|will be debited|will be processed|investment processing|is due|due on|minimum due|minimum amount due|pay (?:the |your )?total amount due|payment due date|ignore if (?:already )?paid|statement|verification code|has been requested|requesting money|collect request)\b/i;
 
+// "RAZ*CRUNCHYROLL INDIA PRI refund of Rs 1.00 credited to ICICI Bank Credit
+// Card XX2009 on 19-DEC-26. Revised total due Rs 0, minimum due Rs .00":
+// money that has landed, followed by what the bill comes to now. Read whole,
+// its "minimum due" made it a bill reminder and the refund was never seen.
+// Only that tail is taken off; every other noise word still counts.
+const REFUND_LANDED_RE =
+  /\brefund of (?:rs\.?|inr|₹)\s?[\d,]+(?:\.\d{1,2})?\s+(?:(?:has been|is|was)\s+)?credited to\b/i;
+const REVISED_DUE_RE = /\brevised total (?:amount )?due\b[\s\S]*$/i;
+// Who gave it back, ahead of the word rather than after "from".
+const REFUND_FROM_RE =
+  /^\s*(?:dear\s+customer\s*[,:-]?\s*)?([A-Za-z0-9&'.*\- ]{2,50}?)\s+refund of\s+(?:rs\b|inr\b|₹)/i;
+
 // "has (a) credit / debit" is SBI's branch wording: "Your A/C X has credit
 // for BULK of Rs ...", "has a debit by NACH of Rs ...".
 const CREDIT_RE = /\b(credited|received|deposited|refund(?:ed)?|credit of|added to|has (?:a )?credit)\b/i;
@@ -185,6 +197,12 @@ function extractMerchant(core: string): string | null {
   const payee = core.match(PAYEE_RECEIVED_RE);
   if (payee) return cleanMerchant(payee[1]);
 
+  const refundFrom = core.match(REFUND_FROM_RE);
+  if (refundFrom) {
+    const candidate = cleanMerchant(refundFrom[1]);
+    if (isValidMerchant(candidate)) return candidate;
+  }
+
   const vpa = core.match(VPA_RE);
   if (vpa) return cleanMerchant(vpa[1]);
 
@@ -320,7 +338,8 @@ function detectType(core: string): TransactionType | null {
  * (OTP, promo, bill-due reminder, balance enquiry) so callers can silently
  * ignore it.
  */
-export function parseTransactionText(text: string): ParsedTransaction | null {
+export function parseTransactionText(message: string): ParsedTransaction | null {
+  const text = REFUND_LANDED_RE.test(message) ? message.replace(REVISED_DUE_RE, "") : message;
   if (NOISE_RE.test(text)) return null;
 
   const core = stripBoilerplate(text);
