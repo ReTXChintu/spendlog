@@ -132,6 +132,11 @@ two parts, started with the same settings:
 `releases/SpendLog.apk`. The web server picks up a renewed certificate by
 itself.
 
+This is how the live site runs. `npm run release` tags a version; `release.yml`
+then publishes the Android app and `image.yml` builds the container, which is
+put live by deploying the tag from the pass-port admin panel. The PM2 steps
+below are the older way, for a server without Docker.
+
 ## Deploying to a VPS (PM2)
 
 ```

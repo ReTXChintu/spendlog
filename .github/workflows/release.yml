@@ -5,9 +5,10 @@ name: Release
 # APK attached, so cutting a release needs no browser step.
 #
 # Tests and builds everything on the runner first, then builds the Android
-# APK, publishes it to the VPS, and updates the web apps there to the same
-# tag — so the phone and the website are never running different versions
-# of SpendLog, and nothing ships at all if the tests do not pass.
+# APK and publishes it to the VPS. Nothing ships at all if the tests do not
+# pass. The website and API are a container: image.yml builds it for the same
+# tag, and it is put live from the pass-port admin panel. The phone app offers
+# the update once the server runs the new version, so deploy soon after.
 on:
   push:
     tags: ["v*"]
@@ -19,7 +20,7 @@ on:
         required: true
 
 env:
-  APP_DIR: /opt/var/spendlog
+  RELEASES_DIR: /opt/var/spendlog-data/releases
   ARTIFACT_NAME: SpendLog.apk
 
 jobs:
@@ -242,9 +243,7 @@ jobs:
           printf 'Host *\n  ConnectTimeout 30\n  ConnectionAttempts 6\n  ServerAliveInterval 20\n  ServerAliveCountMax 6\n' >> ~/.ssh/config
           chmod 600 ~/.ssh/config
 
-      # The APK lands first so the build that follows copies it into dist/
-      # along with everything else in public/ — one build, no second step to
-      # make the download live.
+      # Into the folder the container serves it from.
       - name: Publish the APK to the VPS
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -258,76 +257,13 @@ jobs:
 
           # Upload beside the target first, then move into place, so a
           # partial transfer can never be served as a broken download.
-          $SSH "mkdir -p $APP_DIR/apps/frontend/public"
           scp -i ~/.ssh/deploy_key -P "$PORT" "$APK" \
-            "$VPS_USER@$VPS_HOST:$APP_DIR/apps/frontend/public/$ARTIFACT_NAME.tmp"
+            "$VPS_USER@$VPS_HOST:$RELEASES_DIR/$ARTIFACT_NAME.tmp"
           $SSH "set -e
-            cd $APP_DIR
-            mv apps/frontend/public/$ARTIFACT_NAME.tmp apps/frontend/public/$ARTIFACT_NAME
-            ls -lh apps/frontend/public/$ARTIFACT_NAME"
-
-      # Deploys through the same npm scripts that work by hand on the box,
-      # so there's one way to do this and it's the documented one.
-      - name: Deploy the web apps
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_PORT: ${{ secrets.VPS_PORT }}
-          TAG: ${{ steps.release.outputs.tag }}
-        run: |
-          set -euo pipefail
-
-          # Piped in rather than passed as an argument so that \$ can mark
-          # what the server expands (its own HOME) as opposed to the runner.
-          ssh -i ~/.ssh/deploy_key -p "${VPS_PORT:-22}" "$VPS_USER@$VPS_HOST" bash -s <<REMOTE
-          set -e
-          cd $APP_DIR
-
-          # Moves main to the released tag rather than pulling whatever is
-          # at the head of the branch, so the server runs exactly what was
-          # released even if main has since moved on — while still sitting
-          # on main afterwards, which is where anyone looking expects to
-          # find it.
-          #
-          # -B resets the branch rather than refusing because it exists.
-          # This is a deploy checkout, so having main point at the released
-          # commit is the whole idea; a later `git pull` fast-forwards it.
-          git fetch --tags --force origin
-          git checkout -B main '$TAG'
-          git --no-pager log -1 --oneline
-          git --no-pager status --short --branch
-
-          # Node is installed with nvm, which only reaches PATH through an
-          # interactive shell's profile — and a command sent over SSH runs
-          # with neither, so npm has to be found the same way the certbot
-          # deploy hook finds it.
-          export NVM_DIR="\${NVM_DIR:-\$HOME/.nvm}"
-          if [ -s "\$NVM_DIR/nvm.sh" ]; then
-            . "\$NVM_DIR/nvm.sh" > /dev/null 2>&1 || true
-            # nvm's default can point at nothing - "lts/*" goes dangling the
-            # moment nvm learns of a newer LTS than the one installed - and
-            # then no node is loaded at all. Fall back to the newest one that
-            # is installed rather than failing the release on it.
-            if ! command -v npm > /dev/null 2>&1; then
-              nvm use node > /dev/null 2>&1 || true
-            fi
-          fi
-          if ! command -v npm > /dev/null 2>&1; then
-            echo "npm is not on PATH, and no nvm install was found at \$NVM_DIR." >&2
-            exit 1
-          fi
-
-          npm ci
-          npm run build
-
-          # pm2:restart needs the processes to already exist; pm2:start is
-          # startOrRestart, which covers a first deploy or a wiped daemon.
-          npm run pm2:restart || npm run pm2:start
-          npm run pm2:save
-          npm run pm2:status
-
-          node -p "'deployed version: ' + require('./package.json').version"
-          REMOTE
+            cd $RELEASES_DIR
+            chmod 644 $ARTIFACT_NAME.tmp
+            mv $ARTIFACT_NAME.tmp $ARTIFACT_NAME
+            ls -lh $ARTIFACT_NAME"
 
       - name: Clean up SSH key
         if: always()
