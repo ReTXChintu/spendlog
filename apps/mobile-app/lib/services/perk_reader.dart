@@ -4,20 +4,16 @@ import 'api_client.dart';
 
 /// Reading a coupon off a picture.
 ///
-/// The model runs on your own server, on its processor, so this takes
-/// tens of seconds rather than the moment an API would. Every picture goes
-/// through the background import, and the perks it writes arrive marked
-/// for review.
+/// Gemini reads it, with the user's own key. Every picture goes through
+/// the background import, and the perks it writes arrive marked for review.
 ///
-/// The picture is shrunk before it leaves the phone. A vision model turns
-/// an image into tiles and the count grows with the area, so a full phone
-/// photo costs minutes on CPU cores where a 1024px one costs seconds — and
-/// a coupon is large text on a plain background, which survives it
-/// completely. image_picker does the shrinking itself, so there is no
-/// decoding to do here.
+/// The picture is shrunk before it leaves the phone: forty full-size photos
+/// are far more than one upload should carry, and a coupon's text survives
+/// it. image_picker does the shrinking itself, so there is no decoding to
+/// do here.
 
-/// Longest side, in pixels. Comfortably enough to read a coupon.
-const double _maxEdge = 1024;
+/// Longest side, in pixels. A tall phone screenshot keeps its small print.
+const double _maxEdge = 1600;
 
 class PerkDraft {
   final String kind;
@@ -146,9 +142,9 @@ class PerkReader {
 
   final ImagePicker _picker = ImagePicker();
 
-  /// Whether this server has a model to read with. Asked before the button
-  /// is drawn: a deployment without one hides it rather than offering
-  /// something that fails.
+  /// Whether there is a Gemini key to read with. Asked before the button
+  /// is drawn: without one it hides rather than offering something that
+  /// fails.
   Future<bool> available() async {
     try {
       final json = await ApiClient.instance.get('/perks/reader') as Map<String, dynamic>;

@@ -197,7 +197,7 @@ describe("reading a pile of screenshots", () => {
 
     const done = await models.PerkImport.findById(job._id).orFail();
     assert.equal(done.status, "FAILED");
-    assert.match(done.problem ?? "", /No vision model/);
+    assert.match(done.problem ?? "", /Gemini API key/);
     assert.equal(await models.Perk.countDocuments({ userId }), 0);
   });
 });

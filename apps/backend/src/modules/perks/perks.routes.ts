@@ -5,10 +5,11 @@ import { currentUserId, requireAuth } from "../../middleware/auth";
 import { validObjectIdParam } from "../../middleware/validate";
 import { Account, Perk, PerkImport, PerkImportDoc } from "../../models";
 import { PERK_KINDS } from "../../types";
+import { AiError } from "../ai/ai.gemini";
 import { cardStatuses } from "../cards/cards.status";
 import { extractPerk } from "./perks.extract";
 import { createImport, runImport } from "./perks.import";
-import { visionProvider, VisionUnavailableError } from "./perks.vision";
+import { NO_KEY, visionProviderFor, VisionUnavailableError } from "./perks.vision";
 import {
   bestMerchantStrength,
   comparePerks,
@@ -54,12 +55,12 @@ const perkSchema = z.object({
 /**
  * GET /perks/reader — whether a picture can be read at all.
  *
- * Asked before the button is drawn. A deployment with no model set up
- * hides it rather than offering something that will fail: reading a
- * picture is an extra way to add a coupon and never the only one.
+ * Asked before the button is drawn. Without a Gemini key it hides rather
+ * than offering something that will fail: reading a picture is an extra
+ * way to add a coupon and never the only one.
  */
-perksRouter.get("/reader", (_req, res) => {
-  const provider = visionProvider();
+perksRouter.get("/reader", async (req, res) => {
+  const provider = await visionProviderFor(currentUserId(req));
   res.json({ available: provider !== null, model: provider?.name ?? null });
 });
 
@@ -80,14 +81,9 @@ perksRouter.post(
   "/read",
   express.raw({ type: ["image/jpeg", "image/png", "image/webp"], limit: "12mb" }),
   async (req, res) => {
-    const provider = visionProvider();
-    if (!provider) {
-      return res.status(503).json({
-        error:
-          "No vision model is set up on this server. Set VISION_BASE_URL in the .env at the repo " +
-          "root — see docs/coupon-reading.md.",
-      });
-    }
+    // Nothing to wait for: somebody is watching this one.
+    const provider = await visionProviderFor(currentUserId(req), []);
+    if (!provider) return res.status(409).json({ error: NO_KEY });
 
     const image = req.body;
     if (!Buffer.isBuffer(image) || image.length === 0) {
@@ -112,6 +108,7 @@ perksRouter.post(
       if (error instanceof VisionUnavailableError) {
         return res.status(503).json({ error: error.message });
       }
+      if (error instanceof AiError) return res.status(error.status).json({ error: error.message });
       throw error;
     }
   }
@@ -121,23 +118,18 @@ perksRouter.post(
  * POST /perks/import — a pile of screenshots, read in the background.
  *
  * Returns as soon as the pictures are on disk, with a job to ask about.
- * The reading itself takes tens of seconds each and nobody is going to
+ * The reading itself takes several seconds each and nobody is going to
  * watch twenty of those - a request held open that long is one a proxy
  * would cut anyway.
  *
  * The images arrive base64 in JSON rather than as raw bytes, because
  * there are several of them and this is the one shape that needs no
- * multipart parser. They are already shrunk to 1024px by the client, so
+ * multipart parser. They are already shrunk by the client, so
  * the third that base64 adds is a third of very little.
  */
 perksRouter.post("/import", express.json({ limit: "32mb" }), async (req, res) => {
-  if (!visionProvider()) {
-    return res.status(503).json({
-      error:
-        "No vision model is set up on this server. Set VISION_BASE_URL in the .env at the repo " +
-        "root — see docs/coupon-reading.md.",
-    });
-  }
+  const provider = await visionProviderFor(currentUserId(req));
+  if (!provider) return res.status(409).json({ error: NO_KEY });
 
   const parsed = importSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -158,7 +150,7 @@ perksRouter.post("/import", express.json({ limit: "32mb" }), async (req, res) =>
   // Deliberately not awaited. The response is the point of the request;
   // the reading is what happens afterwards. A failure inside is recorded
   // on the job, which is where anybody would look for it.
-  void runImport(job._id, visionProvider()).catch(() => undefined);
+  void runImport(job._id, provider).catch(() => undefined);
 
   res.status(202).json(summariseImport(job));
 });

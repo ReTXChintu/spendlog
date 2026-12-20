@@ -5,16 +5,13 @@ const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:4000";
 /**
  * Sending a picture of a coupon to be read.
  *
- * The shrinking is the important part. A vision model turns an image into
- * tiles and the count grows with the area, so a 12-megapixel phone photo
- * costs minutes on CPU cores where a 1024px one costs seconds — and a
- * coupon is large text on a plain background, which survives the
- * shrinking completely. Done here rather than on the server because the
- * browser already has a decoder and it saves the upload too.
+ * Shrunk first: forty full-size phone photos are far more than one upload
+ * should carry, and a coupon's text survives it. Done here rather than on
+ * the server because the browser already has a decoder.
  */
 
-/** Longest side, in pixels. Comfortably enough to read a coupon. */
-const MAX_EDGE = 1024;
+/** Longest side, in pixels. A tall phone screenshot keeps its small print. */
+const MAX_EDGE = 1600;
 
 /** What the model is told it is looking at. */
 const TYPE = "image/jpeg";

@@ -28,9 +28,9 @@ export function PerksPage() {
   /// "All", a source name, or NO_SOURCE.
   const [sourceFilter, setSourceFilter] = useState<string>(ALL);
 
-  /// Whether this server has a model to read a picture with. Asked before
-  /// the button is drawn: a deployment without one hides it rather than
-  /// offering something that fails.
+  /// Whether there is a Gemini key to read a picture with. Asked before
+  /// the button is drawn: without one it hides rather than offering
+  /// something that fails.
   const [reader, setReader] = useState<{ available: boolean } | null>(null);
   /// What the upload just said: accepted (and what happens next), or why not.
   const [notice, setNotice] = useState<{ tone: "ok" | "warn"; text: string } | null>(null);

@@ -4,14 +4,15 @@ import path from "node:path";
 import { HydratedDocument, Types } from "mongoose";
 import { Perk, PerkImport, PerkImportDoc } from "../../models";
 import { PerkDraft, extractPerk } from "./perks.extract";
-import { VisionProvider } from "./perks.vision";
+import { sniffReceiptType } from "../receipts/receipts.files";
+import { NO_KEY, VisionProvider } from "./perks.vision";
 
 /**
  * Reading a pile of coupon screenshots, in the background.
  *
- * The model takes tens of seconds an image and runs on the same cores as
- * everything else, so twenty pictures is ten minutes. Nobody is going to
- * watch that, and a request that hangs for ten minutes is a request a
+ * Each picture takes several seconds, and a free key has to wait between
+ * some of them, so twenty can be several minutes. Nobody is going to
+ * watch that, and a request that hangs that long is a request a
  * proxy will cut anyway - so the upload returns immediately with a job to
  * ask about, and the reading carries on without it.
  *
@@ -81,7 +82,7 @@ export async function runImport(
 
   if (!provider) {
     job.status = "FAILED";
-    job.problem = "No vision model is set up on this server.";
+    job.problem = NO_KEY;
     job.finishedAt = new Date();
     await job.save();
     return;
@@ -102,9 +103,9 @@ export async function runImport(
       const draft = await extractPerk({
         userId: job.userId,
         image,
-        // The clients send JPEG; the extractor only passes this through to
-        // the data URL, and a wrong label would only confuse the model.
-        mimeType: "image/jpeg",
+        // What the bytes are, not what the phone called them: a screenshot
+        // can stay a PNG, and Gemini is told the type.
+        mimeType: sniffReceiptType(image) ?? "image/jpeg",
         provider,
       });
 

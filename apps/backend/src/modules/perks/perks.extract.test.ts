@@ -71,8 +71,8 @@ async function promptSeen(now: Date): Promise<string> {
     now,
     provider: {
       name: "test-model",
-      describe: async ({ prompt }) => {
-        seen = prompt;
+      describe: async ({ instruction }) => {
+        seen = instruction;
         return "{}";
       },
     },

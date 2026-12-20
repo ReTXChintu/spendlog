@@ -1,24 +1,34 @@
-import { env } from "../../env";
+import { Types } from "mongoose";
+import { User } from "../../models";
+import { AiError, askForJson, withModel } from "../ai/ai.gemini";
+import { decryptPassword } from "../statements/statements.crypto";
 
 /**
  * Whatever is reading the picture.
  *
- * One interface with the model behind it, because the choice is going to
- * change. Right now it is Qwen2.5-VL on the VPS, reached over localhost
- * through llama.cpp's OpenAI-shaped endpoint; a hosted API would be a
- * different implementation of the same two lines and nothing above here
- * would notice.
- *
- * Nothing in this file knows what a coupon is. It takes an image and a
- * question and hands back whatever the model said, so the part that does
- * know about coupons can be read, tested and argued with on its own.
+ * One interface with the model behind it, so the part that knows what a
+ * coupon is (perks.extract.ts) can be read, tested and argued with on its
+ * own. Behind it is Gemini, with the user's own key - the same key and the
+ * same choice of model the bill reader uses. It was a small model on the
+ * server's own processor once, which held five gigabytes of memory all day
+ * to read a few screenshots a week.
  */
+
+export interface VisionRequest {
+  image: Buffer;
+  mimeType: string;
+  /// The rules, kept apart from the picture so that words printed on a
+  /// coupon are never taken for them.
+  instruction: string;
+  schema: Record<string, unknown>;
+}
 
 export interface VisionProvider {
   /// What to call it on screen when something goes wrong, so an error can
   /// say which model failed rather than "the model".
   readonly name: string;
-  describe(params: { image: Buffer; mimeType: string; prompt: string }): Promise<string>;
+  /// The model's answer as it gave it: JSON, as text.
+  describe(request: VisionRequest): Promise<string>;
 }
 
 export class VisionUnavailableError extends Error {
@@ -28,127 +38,75 @@ export class VisionUnavailableError extends Error {
   }
 }
 
-/**
- * A 3B model on eight CPU cores takes tens of seconds for one image, and
- * two at once take four times as long rather than twice - they fight over
- * the same cores and the same memory bandwidth. So one at a time, and a
- * queue for anybody who asks while it is busy.
- */
-let inFlight: Promise<unknown> = Promise.resolve();
-
-function oneAtATime<T>(run: () => Promise<T>): Promise<T> {
-  const next = inFlight.then(run, run);
-  // Kept off the chain so one failure does not poison every request after
-  // it, and unhandled-rejection warnings do not fire for a chain nobody
-  // is awaiting.
-  inFlight = next.then(
-    () => undefined,
-    () => undefined
-  );
-  return next;
-}
+export const NO_KEY = "Add a Gemini API key in Settings to read coupons from pictures.";
 
 /**
- * llama.cpp's server, which speaks enough of the OpenAI chat API to take
- * an image as a data URL.
- *
- * Deliberately not streaming. There is one JSON object at the end of this
- * and nobody watching it arrive - the useful progress to show is "reading
- * it", which the client can say on its own.
+ * How long to wait out a full quota. A free key allows a handful of
+ * requests a minute, and a pile of twenty screenshots goes past that on
+ * its own - but a minute later the same key works again.
  */
-class LlamaCppVision implements VisionProvider {
-  readonly name: string;
+const QUOTA_WAITS_MS = [20_000, 45_000];
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** The call to Gemini, so a test can stand in for it. */
+type AskModel = (model: string, request: VisionRequest) => Promise<unknown>;
+
+export class GeminiVision implements VisionProvider {
+  readonly name = "Gemini";
+  /// Set once waiting has not helped: the day's quota is gone, and every
+  /// picture left in the pile would only wait for the same answer.
+  private quotaGone = false;
 
   constructor(
-    private readonly baseUrl: string,
-    private readonly model: string,
-    private readonly timeoutMs: number
-  ) {
-    this.name = model;
-  }
+    private readonly model: string | null,
+    private readonly askModel: AskModel,
+    private readonly waits: number[] = QUOTA_WAITS_MS
+  ) {}
 
-  async describe({
-    image,
-    mimeType,
-    prompt,
-  }: {
-    image: Buffer;
-    mimeType: string;
-    prompt: string;
-  }): Promise<string> {
-    return oneAtATime(async () => {
-      // A local model is slow rather than unreliable, so the timeout is
-      // generous and the failure it catches is a server that is not
-      // running at all.
-      const abort = AbortSignal.timeout(this.timeoutMs);
-
-      let response: Response;
+  async describe(request: VisionRequest): Promise<string> {
+    for (let attempt = 0; ; attempt += 1) {
       try {
-        response = await fetch(`${this.baseUrl}/v1/chat/completions`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: abort,
-          body: JSON.stringify({
-            model: this.model,
-            // Zero, because this is transcription rather than writing. A
-            // coupon's expiry is not a thing to be creative about.
-            temperature: 0,
-            // Room for the full text and the terms as well as the fields.
-            max_tokens: 1400,
-            messages: [
-              {
-                role: "user",
-                content: [
-                  {
-                    type: "image_url",
-                    image_url: { url: `data:${mimeType};base64,${image.toString("base64")}` },
-                  },
-                  { type: "text", text: prompt },
-                ],
-              },
-            ],
-          }),
-        });
+        const { result } = await withModel(this.model, (candidate) => this.askModel(candidate, request));
+        return JSON.stringify(result);
       } catch (error) {
-        throw new VisionUnavailableError(
-          error instanceof Error && error.name === "TimeoutError"
-            ? `The model took longer than ${Math.round(this.timeoutMs / 1000)}s. A first run loads ` +
-              "the weights from disk and is much slower than the ones after it."
-            : `Could not reach the model at ${this.baseUrl}. Is llama-server running?`
-        );
+        if (!(error instanceof AiError) || error.status !== 429) throw error;
+        if (this.quotaGone || attempt >= this.waits.length) {
+          this.quotaGone = true;
+          throw error;
+        }
+        await pause(this.waits[attempt]);
       }
-
-      if (!response.ok) {
-        throw new VisionUnavailableError(
-          `The model answered ${response.status}. ${await response.text().catch(() => "")}`.trim()
-        );
-      }
-
-      const body = (await response.json()) as {
-        choices?: { message?: { content?: string } }[];
-      };
-
-      const said = body.choices?.[0]?.message?.content;
-      if (!said) throw new VisionUnavailableError("The model answered with nothing.");
-
-      return said;
-    });
+    }
   }
 }
 
 /**
- * The provider this deployment is configured for, or null when none is.
+ * The reader for this user, or null when they have given no Gemini key.
  *
  * Null rather than throwing: reading a picture is an extra way to add a
- * coupon and never the only one, so a server without a model set up
- * should hide the button rather than break the page.
+ * coupon and never the only one, so without a key the button hides rather
+ * than breaking the page. `waits` is empty for somebody watching a spinner.
  */
-export function visionProvider(): VisionProvider | null {
-  if (!env.visionBaseUrl) return null;
+export async function visionProviderFor(userId: Types.ObjectId, waits?: number[]): Promise<VisionProvider | null> {
+  const user = await User.findById(userId).select("geminiApiKeyEnc geminiModel");
+  const key = decryptPassword(user?.geminiApiKeyEnc);
+  if (!user || !key) return null;
 
-  return new LlamaCppVision(
-    env.visionBaseUrl.replace(/\/+$/, ""),
-    env.visionModel,
-    env.visionTimeoutMs
+  return new GeminiVision(
+    user.geminiModel ?? null,
+    (model, request) =>
+      askForJson<unknown>(
+        key,
+        model,
+        request.instruction,
+        "Read this picture.",
+        request.schema,
+        { mimeType: request.mimeType, data: request.image },
+        // Transcription, not writing. The fields and the full text fit
+        // easily; anything longer is a loop.
+        { temperature: 0, maxOutputTokens: 4096 }
+      ),
+    waits
   );
 }
