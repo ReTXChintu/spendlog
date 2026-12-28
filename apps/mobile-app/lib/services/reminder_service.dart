@@ -10,6 +10,7 @@ import 'package:timezone/data/latest_10y.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:workmanager/workmanager.dart';
 import '../config.dart';
+import '../models/savings_game_models.dart';
 import 'credential_store.dart';
 import 'perk_reader.dart';
 import 'plan_warning_rule.dart';
@@ -73,6 +74,28 @@ const int _billNotificationId = 3;
 const int _couponNotificationId = 4;
 const int _planNotificationId = 5;
 const int _otherPaidNotificationId = 6;
+
+/// A savings game's reminder, one per kind of game: off until switched on
+/// in that game. The key is this prefix and the kind ("DAY_365").
+const String _gameEnabledPrefix = 'spendlog_reminder_game_';
+
+/// The kinds of savings game, in the server's order: a game's reminder has
+/// the notification id [_gameNotificationBase] plus its place here.
+const List<String> savingsGameKinds = [
+  'DAY_365',
+  'WEEK_52',
+  'NO_SPEND',
+  'ROUND_UP',
+  'LEFTOVER_SWEEP',
+  'MERCHANT_DETOX',
+  'RAISE_MATCH',
+];
+const int _gameNotificationBase = 20;
+
+int _gameNotificationId(String kind) => _gameNotificationBase + savingsGameKinds.indexOf(kind).clamp(0, 50);
+
+/// When a savings game's reminder comes, IST.
+const int gameReminderHour = 9;
 
 /// What the evening "did anyone else pay?" opens, as a push's data type.
 const String otherPaidType = 'OTHER_PAID';
@@ -291,6 +314,50 @@ class ReminderService {
     return true;
   }
 
+  Future<bool> gameReminderEnabled(String kind) async =>
+      (await SharedPreferences.getInstance()).getBool('$_gameEnabledPrefix$kind') ?? false;
+
+  /// A savings game's reminder, at 9 am: a tile game's suggestion for the
+  /// day (the 365 Challenge each morning, the 52-week ladder on the first
+  /// day of each week); an amount game's own prompt (the round-up jar
+  /// weekly, the leftover sweep on the day before salary, the raise share
+  /// as each month begins).
+  ///
+  /// It is one alarm at a time, not a repeating one: what it says changes
+  /// with every transfer, so it is armed for the next time with what the
+  /// game says then, each time the game is opened and each time the
+  /// background task runs (armGameReminder).
+  Future<bool> setGameReminderEnabled(bool enabled, {required SavingsGame game}) async {
+    await init();
+    final prefs = await SharedPreferences.getInstance();
+    final key = '$_gameEnabledPrefix${game.kind}';
+    if (!enabled) {
+      await prefs.setBool(key, false);
+      await _plugin.cancel(id: _gameNotificationId(game.kind));
+      await _rescheduleBackgroundTask();
+      return false;
+    }
+    if (!await requestPermission()) {
+      await prefs.setBool(key, false);
+      return false;
+    }
+    await prefs.setBool(key, true);
+    await _armGame(_plugin, game);
+    await _rescheduleBackgroundTask();
+    return true;
+  }
+
+  /// Arms the game's next reminder from [game] as it stands now.
+  Future<void> armGameReminder(SavingsGame game) async {
+    await init();
+    await _armGame(_plugin, game);
+  }
+
+  Future<void> cancelGameReminder(String kind) async {
+    await init();
+    await _plugin.cancel(id: _gameNotificationId(kind));
+  }
+
   /// Make sure the background task is there while an import is being
   /// waited on, so it can still say "done" after the app is closed.
   Future<void> ensureBackgroundTask() async {
@@ -483,6 +550,7 @@ class ReminderService {
     final wanted = (prefs.getBool(_nagEnabledKey) ?? false) ||
         (prefs.getBool(_billsEnabledKey) ?? false) ||
         (prefs.getBool(_planEnabledKey) ?? true) ||
+        _anyGameReminder(prefs) ||
         prefs.getString(perkImportWatchKey) != null;
 
     if (!wanted) {
@@ -542,6 +610,7 @@ void reminderTaskDispatcher() {
     final bills = await _tellAboutNewBills();
     await _tellAboutFinishedImport();
     await _warnAboutSavingsPlan();
+    await _armSavingsGameReminder();
     return unfiled && bills;
   });
 }
@@ -828,5 +897,97 @@ Future<void> _warnAboutSavingsPlan() async {
     await prefs.setInt(_planCountKey, next.shownThatDay);
   } catch (_) {
     // Offline, no plan, no key: nothing worth waking anyone for.
+  }
+}
+
+/// Whether any savings game's reminder is on.
+bool _anyGameReminder(SharedPreferences prefs) =>
+    savingsGameKinds.any((kind) => prefs.getBool('$_gameEnabledPrefix$kind') ?? false);
+
+/// When a game's next reminder goes, and what it says; null for none.
+///
+/// A tile game: the next 9 am IST with its suggestion for that day -
+/// today's if it is still before nine, tomorrow's otherwise. A weekly game
+/// (the 52-week ladder) only on a week's first day: the server sends
+/// tomorrow's suggestion only when tomorrow starts a week, and today's
+/// counts only when today does. A game that is finished, left, over or
+/// not started, or a day with nothing due, has nothing to say.
+///
+/// An amount game: 9 am IST on the day its prompt names, if that is still
+/// to come.
+({tz.TZDateTime at, String title, String body})? gameReminderFor(SavingsGame game, tz.TZDateTime now) {
+  if (!game.isRunning) return null;
+  final nine = tz.TZDateTime(now.location, now.year, now.month, now.day, gameReminderHour);
+  if (!game.isTile) {
+    final prompt = game.prompt;
+    final day = prompt == null ? null : DateTime.tryParse(prompt.on);
+    if (prompt == null || day == null) return null;
+    final at = tz.TZDateTime(now.location, day.year, day.month, day.day, gameReminderHour);
+    if (!at.isAfter(now)) return null;
+    return (at: at, title: prompt.title, body: prompt.body);
+  }
+  if (game.isComplete) return null;
+  final beforeNine = nine.isAfter(now);
+  final todayCounts = !game.isWeekly || (game.cycle?.week?.startsToday ?? false);
+  final tiles = beforeNine && todayCounts ? game.suggestion : game.tomorrow;
+  final at = beforeNine && todayCounts ? nine : nine.add(const Duration(days: 1));
+  if (tiles == null || tiles.tiles.isEmpty || tiles.optional) return null;
+  final text = gameReminderText(game, tiles);
+  return (at: at, title: text.title, body: text.body);
+}
+
+Future<void> _armGame(FlutterLocalNotificationsPlugin plugin, SavingsGame game) async {
+  final id = _gameNotificationId(game.kind);
+  final next = gameReminderFor(game, tz.TZDateTime.now(tz.local));
+  if (next == null) {
+    await plugin.cancel(id: id);
+    return;
+  }
+  await plugin.zonedSchedule(
+    id: id,
+    title: next.title,
+    body: next.body,
+    scheduledDate: next.at,
+    notificationDetails: NotificationDetails(
+      android: AndroidNotificationDetails(
+        'spendlog-savings-game',
+        'Savings games',
+        channelDescription: 'What your savings games ask you to move into savings, when they ask it.',
+        importance: Importance.defaultImportance,
+        styleInformation: BigTextStyleInformation(next.body),
+      ),
+    ),
+    androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+  );
+}
+
+/// Re-arms the savings games' reminders from the server, so they stay right
+/// on days the app is not opened.
+Future<void> _armSavingsGameReminder() async {
+  final prefs = await SharedPreferences.getInstance();
+  final kinds = savingsGameKinds.where((kind) => prefs.getBool('$_gameEnabledPrefix$kind') ?? false).toList();
+  if (kinds.isEmpty) return;
+  final token = await CredentialStore.instance.ownerToken();
+  if (token == null) return;
+  try {
+    final response = await http.get(
+      Uri.parse('$apiBaseUrl/savings-games'),
+      headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) return;
+    final list = SavingsGamesList.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+    tz_data.initializeTimeZones();
+    tz.setLocalLocation(tz.getLocation('Asia/Kolkata'));
+    final plugin = await _backgroundPlugin();
+    for (final kind in kinds) {
+      final game = list.gamesOf(kind).where((game) => game.isRunning && !game.isComplete).firstOrNull;
+      if (game == null) {
+        await plugin.cancel(id: _gameNotificationId(kind));
+      } else {
+        await _armGame(plugin, game);
+      }
+    }
+  } catch (_) {
+    // Offline: the alarms already armed still go off.
   }
 }

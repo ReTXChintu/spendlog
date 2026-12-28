@@ -13,6 +13,7 @@ export 'home_models.dart';
 export 'merchant_models.dart';
 export 'paid_for_models.dart';
 export 'passbook_models.dart';
+export 'savings_game_models.dart';
 export 'savings_goal_models.dart';
 
 class Category {

@@ -15,6 +15,7 @@ import 'investments/investments_screen.dart';
 import 'loans_screen.dart';
 import 'people_screen.dart';
 import 'perks_screen.dart';
+import 'savings_games_screen.dart';
 import 'savings_goals_screen.dart';
 import 'settings_screen.dart';
 import 'sign_out.dart';
@@ -124,6 +125,8 @@ class _HomeShellState extends State<HomeShell> {
         await push(const FamilyScreen());
       case MenuPlace.savingsGoals:
         await push(const SavingsGoalsScreen());
+      case MenuPlace.savingsGames:
+        await push(const SavingsGamesScreen());
       case MenuPlace.settings:
         await SettingsScreen.open(context);
       case MenuPlace.about:

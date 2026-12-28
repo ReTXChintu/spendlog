@@ -16,6 +16,7 @@ import { fundsRouter } from "./modules/funds/funds.routes";
 import { goalsRouter } from "./modules/funds/goals.routes";
 import { depositsRouter } from "./modules/deposits/deposits.routes";
 import { savingsGoalsRouter } from "./modules/goals/savingsGoals.routes";
+import { savingsGamesRouter } from "./modules/games/savingsGames.routes";
 import { metalsRouter } from "./modules/metals/metals.routes";
 import { metalHoldingsRouter } from "./modules/metals/metals.holdings.routes";
 import { investmentsRouter } from "./modules/metals/investments.overview";
@@ -94,6 +95,7 @@ app.use("/funds", fundsRouter);
 app.use("/goals", goalsRouter);
 app.use("/deposits", depositsRouter);
 app.use("/savings-goals", savingsGoalsRouter);
+app.use("/savings-games", savingsGamesRouter);
 // Before /metals, whose router would otherwise take /metals/holdings.
 app.use("/metals/holdings", metalHoldingsRouter);
 app.use("/metals", metalsRouter);

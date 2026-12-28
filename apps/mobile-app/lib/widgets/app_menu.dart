@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'ds/ds.dart';
 
 /// The places in the menu, in the order they appear.
-enum MenuPlace { profile, accounts, budget, subscriptions, loans, people, family, savingsGoals, settings, about }
+enum MenuPlace { profile, accounts, budget, subscriptions, loans, people, family, savingsGoals, savingsGames, settings, about }
 
 /// The hamburger menu: everything with a home of its own that is not used
 /// often enough for the bottom bar.
@@ -37,6 +37,7 @@ class AppMenu extends StatelessWidget {
             _Item(glyph: DsIcons.users, label: 'People', onTap: () => onOpen(MenuPlace.people)),
             _Item(glyph: DsIcons.home, label: 'Family', onTap: () => onOpen(MenuPlace.family)),
             _Item(glyph: DsIcons.piggyBank, label: 'Savings goals', onTap: () => onOpen(MenuPlace.savingsGoals)),
+            _Item(glyph: DsIcons.trophy, label: 'Savings games', onTap: () => onOpen(MenuPlace.savingsGames)),
             const SizedBox(height: 8),
             Divider(height: 1, color: c.ln),
             const SizedBox(height: 8),

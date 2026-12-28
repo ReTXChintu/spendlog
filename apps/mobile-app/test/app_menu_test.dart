@@ -74,6 +74,7 @@ void main() {
         'Loans & EMIs',
         'People',
         'Savings goals',
+        'Savings games',
         'Settings',
         'About',
         'Log out',

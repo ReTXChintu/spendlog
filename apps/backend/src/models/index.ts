@@ -3643,3 +3643,262 @@ const jobRunSchema = new Schema<JobRunDoc>({
 });
 
 export const JobRun = model<JobRunDoc>("JobRun", jobRunSchema);
+
+/**
+ * A savings game: a way of putting money into the savings account a
+ * little at a time (see modules/games). The tile games (the 365 Challenge,
+ * the 52-week ladder) run a calendar year, tile n worth n units times the
+ * multiplier; the others (no-spend days, round-up jar, leftover sweep,
+ * merchant detox, raise matching) ask for amounts and run until left.
+ *
+ * What is paid is never typed in. It is the transfers into the game's
+ * account during its span, each claiming what it paid for (a
+ * SavingsGameClaim), worked out from the ledger whenever the game is read
+ * - so a transfer deleted or corrected anywhere puts its tiles back.
+ *
+ * Every game is opt-in: this document is the user's enrolment, made when
+ * they press Start. Without one, nothing about the game runs for them -
+ * no matching, no suggestions, no reminders. Leaving (leftAt) stops all
+ * of it and freezes the game as it stood, its claims kept unless the user
+ * chose to release them.
+ */
+// The one list of kinds the schema accepts, in the order the games list
+// shows them; what each is lives in modules/games/savingsGames.rules.ts
+// (GAME_KINDS). The tile games (a board of tiles, one game a calendar
+// year) come first; the rest ask for amounts ("transfer ₹X") and run
+// from the day they are started until the user leaves.
+export const SAVINGS_GAME_KINDS = [
+  "DAY_365",
+  "WEEK_52",
+  "NO_SPEND",
+  "ROUND_UP",
+  "LEFTOVER_SWEEP",
+  "MERCHANT_DETOX",
+  "RAISE_MATCH",
+] as const;
+export type SavingsGameKind = (typeof SAVINGS_GAME_KINDS)[number];
+
+/// How a transfer came to be claimed: it was the amount of a plan, of
+/// exactly one open tile, a split the user accepted, or what they chose.
+/// ACCEPTED: on a game without tiles, counted as it was, for no plan.
+export const GAME_CLAIM_HOWS = ["PLAN", "EXACT", "SPLIT", "CHOSEN", "ACCEPTED"] as const;
+export type GameClaimHow = (typeof GAME_CLAIM_HOWS)[number];
+
+/// A plan is open until a transfer of its total pays it, the user cancels
+/// it, or a tile in it is paid some other way.
+export const GAME_PLAN_STATUSES = ["OPEN", "PAID", "CANCELLED"] as const;
+export type GamePlanStatus = (typeof GAME_PLAN_STATUSES)[number];
+
+/**
+ * "Transfer ₹X to savings": an amount a game asked for, which a transfer
+ * of exactly that amount pays. Tiles on a tile game; a game that asks for
+ * an amount without tiles (a round-up, a sweep) leaves them empty.
+ */
+export interface GamePlan {
+  _id: Types.ObjectId;
+  tiles: number[];
+  /// What to transfer for it; a transfer of exactly this pays it.
+  totalMinor: number;
+  status: GamePlanStatus;
+  /// The transfer that paid it.
+  transactionId?: Types.ObjectId | null;
+  /// On a game without tiles, what the plan is for, so the game can tell
+  /// whether it already asked: "sweep:2027-03" for March's leftover,
+  /// "raise:2027-04", "nospend:2027-05-02", "roundup:2027-05-09:0",
+  /// "detox:<id>:0". Null on a tile game's plans.
+  key?: string | null;
+  /// How the app names it ("March's leftover").
+  label?: string | null;
+  createdAt: Date;
+  closedAt?: Date | null;
+}
+
+/// A round-up step in force from a day: payments that day on round up to
+/// the next multiple of stepMinor.
+export interface RoundUpStep {
+  from: string;
+  stepMinor: number;
+}
+
+/**
+ * What a game without tiles was set up with. Each kind reads only its own
+ * fields; the rest stay unset.
+ */
+export interface SavingsGameSettings {
+  /// NO_SPEND: no-spend days aimed for in a calendar month.
+  monthlyTarget?: number | null;
+  /// NO_SPEND: offer to move the average day's spending on a day with none.
+  suggestMove?: boolean | null;
+  /// ROUND_UP: the step, and every change of it, oldest first. A payment
+  /// rounds up by the step in force on its day.
+  roundSteps?: RoundUpStep[];
+  /// RAISE_MATCH: the share of the raise saved each month, in percent.
+  sharePercent?: number | null;
+  /// RAISE_MATCH: the salary before and after the raise, a month's worth.
+  oldSalaryMinor?: number | null;
+  newSalaryMinor?: number | null;
+  /// RAISE_MATCH: found in the salary credits, or typed in by the user.
+  raiseSource?: "DETECTED" | "MANUAL" | null;
+  /// RAISE_MATCH: the first of the user's months (budget.months key) whose
+  /// share is asked for.
+  raiseFromMonth?: string | null;
+}
+
+export const DETOX_TARGETS = ["MERCHANT", "CATEGORY"] as const;
+export type DetoxTarget = (typeof DETOX_TARGETS)[number];
+
+/**
+ * MERCHANT_DETOX: 30 days with a cap on one merchant or one category. The
+ * baseline is worked out once, at the start, so it does not drift with
+ * the spending it is measured against.
+ */
+export interface GameDetox {
+  _id: Types.ObjectId;
+  target: DetoxTarget;
+  /// The merchant, as the merchant list names it; matched without case.
+  merchant?: string | null;
+  categoryId?: Types.ObjectId | null;
+  /// The merchant or category name, as it read at the start.
+  label: string;
+  /// At most this much in the 30 days; 0 is quitting it outright.
+  capMinor: number;
+  /// First and last day (YYYY-MM-DD, IST), both included: 30 days.
+  startOn: string;
+  endOn: string;
+  /// Average spend on it a month over the three full months before.
+  baselineMinor: number;
+  /// Stopped early by the user.
+  stoppedAt?: Date | null;
+  createdAt: Date;
+}
+
+export interface SavingsGameDoc {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  kind: SavingsGameKind;
+  /// A tile game: the calendar year it runs, 1 January to 31 December.
+  /// Any other: the year it was started (it runs until left).
+  year: number;
+  /// Each tile is worth this many times its base value. Changeable only
+  /// while nothing is paid. 1 on a game without tiles.
+  multiplier: number;
+  /// The savings account the money goes into.
+  accountId: Types.ObjectId;
+  /// The day it was started (YYYY-MM-DD, IST), or 1 January for a game
+  /// started the year before. Transfers from before it are not claimed by
+  /// themselves; they wait in "not counted yet" for the user to say.
+  startedOn: string;
+  plans: GamePlan[];
+  /// Transfers into savings the user said are not for this game.
+  ignoredTransactionIds: Types.ObjectId[];
+  /// A game without tiles: how it was set up.
+  settings?: SavingsGameSettings;
+  /// MERCHANT_DETOX: every detox, running or done.
+  detoxes?: GameDetox[];
+  /// When the user left the game. Set, it is frozen: read-only history,
+  /// matched against nothing, suggesting nothing.
+  leftAt?: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const gamePlanSchema = new Schema<GamePlan>({
+  tiles: { type: [Number], default: [] },
+  totalMinor: { type: Number, required: true, min: 1 },
+  status: { type: String, enum: GAME_PLAN_STATUSES, default: "OPEN" },
+  transactionId: { type: Schema.Types.ObjectId, ref: "Transaction", default: null },
+  key: { type: String, default: null },
+  label: { type: String, default: null },
+  createdAt: { type: Date, required: true },
+  closedAt: { type: Date, default: null },
+});
+
+const gameSettingsSchema = new Schema<SavingsGameSettings>(
+  {
+    monthlyTarget: { type: Number, default: null, min: 1, max: 31 },
+    suggestMove: { type: Boolean, default: null },
+    roundSteps: { type: [new Schema<RoundUpStep>({ from: String, stepMinor: Number }, { _id: false })], default: undefined },
+    sharePercent: { type: Number, default: null, min: 1, max: 100 },
+    oldSalaryMinor: { type: Number, default: null, min: 0 },
+    newSalaryMinor: { type: Number, default: null, min: 0 },
+    raiseSource: { type: String, enum: ["DETECTED", "MANUAL"], default: null },
+    raiseFromMonth: { type: String, default: null },
+  },
+  { _id: false }
+);
+
+const gameDetoxSchema = new Schema<GameDetox>({
+  target: { type: String, enum: DETOX_TARGETS, required: true },
+  merchant: { type: String, default: null },
+  categoryId: { type: Schema.Types.ObjectId, ref: "Category", default: null },
+  label: { type: String, required: true },
+  capMinor: { type: Number, required: true, min: 0 },
+  startOn: { type: String, required: true },
+  endOn: { type: String, required: true },
+  baselineMinor: { type: Number, required: true, min: 0 },
+  stoppedAt: { type: Date, default: null },
+  createdAt: { type: Date, required: true },
+});
+
+const savingsGameSchema = new Schema<SavingsGameDoc>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    kind: { type: String, enum: SAVINGS_GAME_KINDS, required: true },
+    year: { type: Number, required: true },
+    multiplier: { type: Number, required: true, min: 1, max: 100 },
+    accountId: { type: Schema.Types.ObjectId, ref: "Account", required: true },
+    startedOn: { type: String, required: true },
+    plans: { type: [gamePlanSchema], default: [] },
+    ignoredTransactionIds: { type: [Schema.Types.ObjectId], default: [] },
+    settings: { type: gameSettingsSchema, default: () => ({}) },
+    detoxes: { type: [gameDetoxSchema], default: [] },
+    leftAt: { type: Date, default: null },
+  },
+  { timestamps: true, ...serialization }
+);
+// One game of each kind a year. (A game without tiles is kept to one of
+// its kind altogether by the route that starts it.)
+savingsGameSchema.index({ userId: 1, kind: 1, year: 1 }, { unique: true });
+
+export const SavingsGame = model<SavingsGameDoc>("SavingsGame", savingsGameSchema);
+
+/**
+ * A transfer into savings counted by a savings game, and what it paid
+ * there: tiles on a tile game, or just the amount on a game without them.
+ *
+ * Its own collection, unique by transaction, so one transfer is only ever
+ * counted by one game, whichever kind. Every game reads the transfers into
+ * its account less those another game holds (see transfersInto).
+ */
+export interface SavingsGameClaimDoc {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  gameId: Types.ObjectId;
+  transactionId: Types.ObjectId;
+  tiles: number[];
+  /// The transfer's amount when it was claimed. A transfer whose amount
+  /// has changed since lets its tiles go.
+  amountMinor: number;
+  how: GameClaimHow;
+  planId?: Types.ObjectId | null;
+  /// The transfer's IST day and how it read, kept so a game the user has
+  /// left can still show its history without reading the ledger.
+  on: string;
+  label: string;
+  claimedAt: Date;
+}
+
+const savingsGameClaimSchema = new Schema<SavingsGameClaimDoc>({
+  userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+  gameId: { type: Schema.Types.ObjectId, ref: "SavingsGame", required: true, index: true },
+  transactionId: { type: Schema.Types.ObjectId, ref: "Transaction", required: true, unique: true },
+  tiles: { type: [Number], default: [] },
+  amountMinor: { type: Number, required: true, min: 1 },
+  how: { type: String, enum: GAME_CLAIM_HOWS, required: true },
+  planId: { type: Schema.Types.ObjectId, default: null },
+  on: { type: String, required: true },
+  label: { type: String, default: "Transfer" },
+  claimedAt: { type: Date, required: true },
+});
+
+export const SavingsGameClaim = model<SavingsGameClaimDoc>("SavingsGameClaim", savingsGameClaimSchema);
