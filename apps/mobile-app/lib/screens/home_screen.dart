@@ -62,7 +62,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             builder: (context, _) {
               final at = (_tabs.animation?.value ?? _tabs.index.toDouble()).round();
               return DsSegmented<int>(
-                segments: const [(0, 'Dashboard'), (1, 'Analytics')],
+                segments: const [(0, 'Today'), (1, 'Insights')],
                 selected: at,
                 height: 36,
                 onChanged: (i) => _tabs.animateTo(i),

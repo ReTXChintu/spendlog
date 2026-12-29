@@ -15,7 +15,11 @@ import 'statement_detail_screen.dart';
 /// written, and nothing ever showed one — so "5 statements could not be
 /// read" was the whole of what anybody knew. This is that list.
 class StatementsScreen extends StatefulWidget {
-  const StatementsScreen({super.key, this.onlyAccountId, this.title, this.dueMonth});
+  const StatementsScreen({super.key, this.onlyAccountId, this.title, this.dueMonth, this.embedded = false});
+
+  /// Inside an account's page in Accounts & cards: no bar and no scrolling
+  /// of its own, and the account's statements open as soon as they load.
+  final bool embedded;
 
   /// Which account's statements to show. Null shows every account's, which
   /// is how the pile with no account is reached.
@@ -399,6 +403,7 @@ class _StatementsScreenState extends State<StatementsScreen> {
   Widget build(BuildContext context) {
     final c = context.c;
     final due = widget.dueMonth;
+    if (widget.embedded) return _embedded();
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -406,6 +411,48 @@ class _StatementsScreenState extends State<StatementsScreen> {
       body: due == null || widget.onlyAccountId == null
           ? _list()
           : Column(children: [_dueBanner(due), Expanded(child: _list())]),
+    );
+  }
+
+  /// The same statements as a plain column, for the account's own page.
+  Widget _embedded() {
+    final c = context.c;
+    if (_loading) return const DsSkeletonRows(count: 3, caption: 'Loading statements…');
+    if (_shown.isEmpty) {
+      return DsCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'No statements yet',
+              style: TextStyle(fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w700, color: c.tx),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Read them with the button at the top of this page. They come from the same mailbox as the '
+              'transaction alerts.',
+              style: TextStyle(fontSize: 13, height: 18 / 13, color: c.tx2),
+            ),
+          ],
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_duplicates > 0) ...[_resetCard(), const SizedBox(height: kCardGap)],
+        // The page already says whose these are, so the months go straight in.
+        for (final group in _shown)
+          for (final month in group.months) ...[
+            DsLabel(month.label, padding: const EdgeInsets.fromLTRB(0, 4, 0, 8)),
+            for (final statement in month.statements)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _row(statement),
+              ),
+            const SizedBox(height: 4),
+          ],
+      ],
     );
   }
 

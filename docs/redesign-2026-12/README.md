@@ -55,8 +55,14 @@ Drawn on a 48 grid: a plate with corner radius 14, and three bars 6.5 high with 
 
 ## Build stages
 
-1. **The new look everywhere (built, on the `redesign` branch).** Three looks with Pop as default, the new fonts, logo B and the app icon, the new bottom bar (Play holds savings games; Circle holds Family, Groups and People; Deals is what Perks was), Wealth moved into the menu, and the limit bar on card faces.
-2. **Screens.** Home as in the prototype (budget hero, warnings, "Needs you" with show more, wallet, investments, today, this month), the Spends list and the payment editor restyled, Accounts with statements under each account, Insights, and the "Everything" hub in place of the drawer.
+1. **The new look everywhere (built, on the `redesign` branch).** Three looks with Pop as default, the new fonts, logo B and the app icon, the new bottom bar (Play holds savings games; Circle holds Family, Groups and People; Deals is what Perks was), Wealth moved out of the bar, and the limit bar on card faces.
+2. **Screens (built for the phone, on the `redesign` branch).**
+   - Home greets you by name with the date, and its two halves are called Today and Insights.
+   - The budget card is the coloured "Safe to spend today" hero, with limits, biggest payments, the savings bucket and subscriptions in a card under it.
+   - "Needs you" shows four jobs and keeps the rest behind "Show N more".
+   - The avatar at the top opens **Everything**, a page of tiles that replaces the drawer: Wealth, Accounts & cards, Budget, Subscriptions, Loans & EMIs, Savings goals, Ask AI, Entries to check, Blocked, Settings, About, and Log out.
+   - In Accounts & cards each account has three sides: **Overview**, **Statements** (its statement password and its statements by month) and **Details** (the vault). The separate Statements screen is now only for the pile that belongs to no account.
+   - The Spends list and the payment editor keep their structure, which already had everything the prototype shows, and take the new look.
 3. **New things that need the server.** Coins, levels and streaks; daily quests; the morning stories; the family league; the one-tap sorter; notifications rewritten in the three voices; the Deals feed.
 4. **The web app.** The same looks, logo and screens in `apps/frontend`.
 

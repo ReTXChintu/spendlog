@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../services/api_client.dart';
 import '../services/push_service.dart';
 import '../services/deep_links.dart';
@@ -8,8 +9,10 @@ import '../widgets/app_menu.dart';
 import '../widgets/ds/ds.dart';
 import 'accounts_screen.dart';
 import 'ask_screen.dart';
+import 'blocked_screen.dart';
 import 'circle_screen.dart';
 import 'dashboard_screen.dart';
+import 'flagged_entries_screen.dart';
 import 'home_screen.dart';
 import 'investments/investments_screen.dart';
 import 'loans_screen.dart';
@@ -100,7 +103,16 @@ class _HomeShellState extends State<HomeShell> {
   /// Settings, at the assistant's card: where a Gemini key is added.
   void _openAssistantSettings() => SettingsScreen.open(context, showAssistant: true);
 
-  /// Opens a place from the menu. The menu closes first, and the dashboard
+  /// "Everything": the page of places that are not on the bar.
+  void _openEverything() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => EverythingScreen(name: _name, email: _email, onOpen: _openFromMenu, onLogOut: _logOutFromMenu),
+      ),
+    );
+  }
+
+  /// Opens a place from Everything. That page closes first, and the dashboard
   /// is refreshed after, since most of these change something it counts.
   Future<void> _openFromMenu(MenuPlace place) async {
     final navigator = Navigator.of(context);
@@ -121,6 +133,12 @@ class _HomeShellState extends State<HomeShell> {
         await LoansScreen.open(context);
       case MenuPlace.savingsGoals:
         await push(const SavingsGoalsScreen());
+      case MenuPlace.ask:
+        await _openAsk();
+      case MenuPlace.check:
+        await push(const FlaggedEntriesScreen());
+      case MenuPlace.blocked:
+        await push(const BlockedScreen());
       case MenuPlace.settings:
         await SettingsScreen.open(context);
       case MenuPlace.about:
@@ -154,21 +172,67 @@ class _HomeShellState extends State<HomeShell> {
     ];
 
     final c = context.c;
+    final shown = (_name ?? '').trim().isNotEmpty ? _name!.trim() : (_email ?? '');
+    final initial = shown.isEmpty ? '?' : shown.characters.first.toUpperCase();
+    final first = (_name ?? '').trim().isEmpty ? null : _name!.trim().split(RegExp(r'\s+')).first;
     return Scaffold(
-      drawer: AppMenu(name: _name, email: _email, onOpen: _openFromMenu, onLogOut: _logOutFromMenu),
       appBar: AppBar(
-        // The menu button comes first on its own, as the drawer's leading.
-        titleSpacing: 0,
+        // You, first: the avatar opens Everything.
+        leadingWidth: 60,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: Center(
+            child: Tooltip(
+              message: 'Everything',
+              child: InkResponse(
+                onTap: _openEverything,
+                radius: 26,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: c.hi,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: c.acFill, width: 2),
+                  ),
+                  child: Text(initial, style: dsDisplay(context, 17, color: c.hiTx)),
+                ),
+              ),
+            ),
+          ),
+        ),
+        titleSpacing: 10,
         title: Row(
           children: [
             const DsLogoMark(size: 28),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Flexible(
-              child: Text(
-                _titles[_index],
-                overflow: TextOverflow.ellipsis,
-                style: dsDisplay(context, 22, height: 28 / 22),
-              ),
+              child: _index == 0 && first != null
+                  // Home greets you; the other tabs say where you are.
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          DateFormat('EEEE, d MMMM').format(DateTime.now()),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, height: 15 / 12, fontWeight: FontWeight.w500, color: c.tx3),
+                        ),
+                        Text(
+                          'Hey $first',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: dsDisplay(context, 20, height: 25 / 20),
+                        ),
+                      ],
+                    )
+                  : Text(
+                      _titles[_index],
+                      overflow: TextOverflow.ellipsis,
+                      style: dsDisplay(context, 22, height: 28 / 22),
+                    ),
             ),
           ],
         ),

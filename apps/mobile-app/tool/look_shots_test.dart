@@ -3,6 +3,7 @@
 // build/look/, so a change to the theme can be looked at without a phone.
 //
 //   flutter test tool/look_shots_test.dart --update-goldens
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:spendlog/screens/accounts_screen.dart';
 import 'package:spendlog/screens/home_shell.dart';
 import 'package:spendlog/services/credential_store.dart';
 import 'package:spendlog/services/install_info.dart';
@@ -59,6 +61,71 @@ http.Client fakeServer() => MockClient((request) async {
         _ => '{}',
       };
       return http.Response(body, 200);
+    });
+
+http.Client accountsServer() => MockClient((request) async {
+      final path = request.url.path;
+      Object body = <Object>[];
+      if (path.endsWith('/accounts/overview')) {
+        body = [
+          {
+            'id': 'k1',
+            'bankName': 'HDFC Bank',
+            'nickname': 'Regalia',
+            'last4': '4521',
+            'accountType': 'CARD',
+            'cardNetwork': 'VISA',
+            'creditLimitMinor': 30000000,
+            'statementDay': 12,
+            'dueDay': 1,
+            'hasCardDetails': true,
+            'hasStatementPassword': true,
+            'cycle': {
+              'cycleKnown': true,
+              'creditLimitMinor': 30000000,
+              'outstandingMinor': 1842000,
+              'usedMinor': 1842000,
+              'availableMinor': 28158000,
+              'availableSource': 'sms',
+              'unbilledMinor': 624000,
+              'billedUnpaidMinor': 1218000,
+              'state': 'ok',
+            },
+            'month': {'spentMinor': 624000},
+          },
+          {'id': 'b1', 'bankName': 'HDFC Bank', 'last4': '8830', 'accountType': 'BANK', 'month': {'spentMinor': 0}},
+        ];
+      } else if (path.endsWith('/statements/filed')) {
+        body = [
+          {
+            'accountId': 'k1',
+            'name': 'HDFC Bank Regalia',
+            'last4': '4521',
+            'months': [
+              {
+                'month': '2026-12',
+                'statements': [
+                  {
+                    'id': 's1',
+                    'status': 'PARSED',
+                    'kind': 'CARD',
+                    'subject': 'HDFC Regalia statement, 13 Nov – 12 Dec',
+                    'issuer': 'HDFC Bank',
+                    'statementDate': '2026-12-12',
+                    'lineCount': 45,
+                    'counts': {'added': 2, 'matched': 42},
+                    'statementSpendMinor': 1842000,
+                    'knownSpendMinor': 1758000,
+                  },
+                ],
+              },
+            ],
+          },
+        ];
+      } else if (path.endsWith('/statements/reset') || path.contains('/vault')) {
+        body = <String, Object>{};
+      }
+      return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json; charset=utf-8'});
     });
 
 void main() {
@@ -118,6 +185,23 @@ void main() {
       await tester.pumpAndSettle();
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('../build/look/${look.name}_cards.png'));
     });
+    for (final tab in ['Overview', 'Statements', 'Details']) {
+      testWidgets('${look.name} accounts $tab', (tester) async {
+        await http.runWithClient(() async {
+          SharedPreferences.setMockInitialValues({});
+          tester.view.physicalSize = const Size(1080, 3600);
+          tester.view.devicePixelRatio = 3;
+          addTearDown(tester.view.reset);
+          await tester.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: look.theme, home: const AccountsScreen()));
+          await tester.pumpAndSettle();
+          if (tab != 'Overview') {
+            await tester.tap(find.text(tab));
+            await tester.pumpAndSettle();
+          }
+          await expectLater(find.byType(MaterialApp), matchesGoldenFile('../build/look/${look.name}_accounts_${tab.toLowerCase()}.png'));
+        }, accountsServer);
+      });
+    }
     testWidgets('${look.name} budget', (tester) async {
       tester.view.physicalSize = const Size(1080, 3000);
       tester.view.devicePixelRatio = 3;
@@ -160,7 +244,7 @@ void main() {
       await tester.pumpAndSettle();
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('../build/look/${look.name}_budget.png'));
     });
-    for (final tab in ['Home', 'Spends', 'Play', 'Circle', 'Deals']) {
+    for (final tab in ['Home', 'Spends', 'Play', 'Circle', 'Deals', 'Everything']) {
       testWidgets('${look.name} $tab', (tester) async {
         await http.runWithClient(() async {
           SharedPreferences.setMockInitialValues({});
@@ -169,7 +253,10 @@ void main() {
           addTearDown(tester.view.reset);
           await tester.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: look.theme, home: const HomeShell()));
           await tester.pumpAndSettle();
-          if (tab != 'Home') {
+          if (tab == 'Everything') {
+            await tester.tap(find.byTooltip('Everything'));
+            await tester.pumpAndSettle();
+          } else if (tab != 'Home') {
             await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(tab)));
             await tester.pumpAndSettle();
           }

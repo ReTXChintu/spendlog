@@ -59,10 +59,10 @@ void main() {
     }, fakeServer);
   });
 
-  testWidgets('the menu has a place for everything, with who is signed in on top', (tester) async {
+  testWidgets('Everything has a place for the rest, with who is signed in on top', (tester) async {
     await http.runWithClient(() async {
       await pumpShell(tester);
-      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.tap(find.byTooltip('Everything'));
       await tester.pumpAndSettle();
 
       expect(find.text('Asha Rao'), findsOneWidget);

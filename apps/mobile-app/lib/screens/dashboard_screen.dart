@@ -794,10 +794,47 @@ class _Todos extends StatelessWidget {
           children: [
             DsSectionHeader('Needs you', badge: DsCountBadge(jobs.length)),
             const SizedBox(height: 4),
-            for (var i = 0; i < jobs.length; i++) _JobRow(job: jobs[i], last: i == jobs.length - 1),
+            _JobList(jobs: jobs),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The jobs, most pressing first. Four are shown; the rest wait behind
+/// "Show N more", so a busy day reads as a short list rather than a wall.
+class _JobList extends StatefulWidget {
+  const _JobList({required this.jobs});
+
+  final List<_Job> jobs;
+
+  @override
+  State<_JobList> createState() => _JobListState();
+}
+
+class _JobListState extends State<_JobList> {
+  static const _first = 4;
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final jobs = widget.jobs;
+    final shown = _all || jobs.length <= _first ? jobs.length : _first;
+    final hidden = jobs.length - shown;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < shown; i++) _JobRow(job: jobs[i], last: i == shown - 1 && hidden == 0),
+        if (hidden > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 8),
+            child: TextButton(
+              onPressed: () => setState(() => _all = true),
+              child: Text('Show $hidden more'),
+            ),
+          ),
+      ],
     );
   }
 }

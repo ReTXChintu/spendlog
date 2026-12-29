@@ -173,6 +173,9 @@ class _Overview {
 class _AccountsScreenState extends State<AccountsScreen> {
   List<_Overview>? _accounts;
   late String? _selectedId = widget.initialAccountId;
+
+  /// Which side of the selected account is showing: Overview, Statements or Details.
+  String _tab = 'Overview';
   late bool _editPending = widget.editOnOpen && widget.initialAccountId != null;
   bool _error = false;
   int _unfiled = 0;
@@ -192,9 +195,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
       ]);
       if (!mounted) return;
       setState(() {
-        _accounts = (results[0] as List<dynamic>)
-            .map((a) => _Overview.fromJson(a as Map<String, dynamic>))
-            .toList();
+        _accounts = (results[0] as List<dynamic>).map((a) => _Overview.fromJson(a as Map<String, dynamic>)).toList();
 
         final orphans = (results[1] as List<dynamic>).cast<Map<String, dynamic>>().where(
               (group) => group['accountId'] == 'unfiled',
@@ -203,8 +204,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
             ? 0
             : ((orphans.first['months'] as List<dynamic>?) ?? []).fold<int>(
                 0,
-                (sum, month) =>
-                    sum + (((month as Map<String, dynamic>)['statements'] as List?)?.length ?? 0),
+                (sum, month) => sum + (((month as Map<String, dynamic>)['statements'] as List?)?.length ?? 0),
               );
 
         _error = false;
@@ -589,7 +589,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => setState(() => _selectedId = row.account.id),
+          onTap: () => setState(() {
+            _selectedId = row.account.id;
+            _tab = 'Overview';
+          }),
           child: Container(
             constraints: const BoxConstraints(minHeight: 52),
             padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
@@ -643,8 +646,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final isCard = account.accountType == 'CARD';
     final isDebit = account.accountType == 'DEBIT';
     final isBank = account.accountType == 'BANK';
+    final tabs = ['Overview', if (!isDebit) 'Statements', if (isCard || isDebit || isBank) 'Details'];
+    final tab = tabs.contains(_tab) ? _tab : 'Overview';
 
-    return DsCard(
+    final card = DsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -673,9 +678,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                         },
                         if (account.cardNetwork != null) account.cardNetwork!,
                         if (isDebit)
-                          row.linkedAccount == null
-                              ? 'not linked to an account'
-                              : 'draws on ${row.linkedAccount}',
+                          row.linkedAccount == null ? 'not linked to an account' : 'draws on ${row.linkedAccount}',
                         if (!account.isActive) 'closed',
                       ].join(' · '),
                       style: TextStyle(fontSize: 13, height: 18 / 13, color: c.tx3),
@@ -683,6 +686,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   ],
                 ),
               ),
+            ],
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
               TextButton.icon(
                 onPressed: () => _open(account: account),
                 icon: const DsIcon(DsIcons.pencil, size: 16),
@@ -710,127 +718,164 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 ),
             ],
           ),
+          if (tabs.length > 1) ...[
+            const SizedBox(height: 12),
+            // One account, three sides to it: what it holds, what the bank
+            // sent about it, and the details kept for it.
+            DsSegmented<String>(
+              height: 36,
+              segments: [for (final t in tabs) (t, t)],
+              selected: tab,
+              onChanged: (t) => setState(() => _tab = t),
+            ),
+          ],
           const SizedBox(height: 16),
 
-          // First among the figures when there is one: it is the only one
-          // here that says whether anything has gone missing.
-          if (row.tracksBalance)
-            AccountBalancePanel(
-              key: ValueKey('balance-${account.id}'),
-              accountId: account.id,
-              balance: row.balance,
-              isCash: account.accountType == 'CASH',
-              onChanged: _load,
-            ),
+          if (tab == 'Overview') ...[
+            // First among the figures when there is one: it is the only one
+            // here that says whether anything has gone missing.
+            if (row.tracksBalance)
+              AccountBalancePanel(
+                key: ValueKey('balance-${account.id}'),
+                accountId: account.id,
+                balance: row.balance,
+                isCash: account.accountType == 'CASH',
+                onChanged: _load,
+              ),
 
-          // Row by row, the app's figure beside the bank's - and where
-          // the two parted, when they have.
-          if (row.tracksBalance && row.balance != null) ...[
+            // Row by row, the app's figure beside the bank's - and where
+            // the two parted, when they have.
+            if (row.tracksBalance && row.balance != null) ...[
+              _row(
+                Icons.menu_book_outlined,
+                'Passbook',
+                row.balance!.drift == null
+                    ? 'Every row, with the running balance'
+                    : '${formatMoneyShort(row.balance!.drift!.minor.abs())} off from the bank'
+                        '${row.balance!.drift!.since == null ? '' : ' since ${formatShortDate(row.balance!.drift!.since!)}'}',
+                on: true,
+                warn: row.balance!.drift != null,
+                action: TextButton(
+                  onPressed: () async {
+                    await PassbookScreen.open(context, accountId: account.id);
+                    await _load();
+                  },
+                  child: const Text('Open'),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+
+            // The emergency pot: still tracked here, but left out of the
+            // money-on-hand total on Home so it never looks spendable.
+            if (isBank) ...[
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: account.isSavings,
+                onChanged: (value) => _setSavings(account, value),
+                title: Text(
+                  'This is my savings account',
+                  style: TextStyle(fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w500, color: c.tx),
+                ),
+                subtitle: Text(
+                  'Kept out of money on hand. Only one account can be the savings account.',
+                  style: TextStyle(fontSize: 12, height: 16 / 12, color: c.tx3),
+                ),
+              ),
+              const SizedBox(height: 4),
+            ],
+
+            // A credit card's counterpart to the balance above: what the
+            // bank's app says is left, carried forward from there - with or
+            // without a statement day.
+            if (isCard && row.availability != null)
+              CardAvailablePanel(
+                key: ValueKey('available-${account.id}'),
+                accountId: account.id,
+                availability: row.availability!,
+                sharedWith: _limitSharedWith(account),
+                onChanged: _load,
+              ),
+
+            // A credit card bills you rather than holding money someone can
+            // be handed, so pocket money is for everything else.
+            if (!isCard) ...[
+              _pocket(row),
+              const SizedBox(height: 12),
+            ],
+
+            if (isCard && row.cycle != null && row.cycle!.cycleKnown)
+              _meter(row.cycle!)
+            else
+              _figure(
+                'This account',
+                switch (account.accountType) {
+                  'BANK' => 'Bank account',
+                  'DEBIT' => 'Debit card',
+                  'CASH' => 'Cash',
+                  _ => 'Credit card',
+                },
+                _standingNote(row, isCard: isCard, isDebit: isDebit),
+              ),
+
+            if (!isDebit) ...[
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _dates(account, row.cycle)),
+                  const SizedBox(width: 12),
+                  Expanded(child: _latestBill(row.bill)),
+                ],
+              ),
+            ],
+
+            // The card's EMIs, and the way to add one that began before
+            // SpendLog - here, where the card's limit and bills already are.
+            if (isCard) ...[
+              const SizedBox(height: 8),
+              EmiSection(key: ValueKey('emis-${account.id}'), accountId: account.id, onChanged: _load),
+            ],
+
+            if (row.debitCards.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _figure(
+                'Debit cards on it',
+                row.debitCards
+                    .map((card) => card.last4 == null ? card.name : '${card.name} ••${card.last4}')
+                    .join('\n'),
+                'This account is where their spending is counted.',
+              ),
+            ],
+
+            // Every account has payments on it, debit cards included, so this
+            // is the one row they all get.
+            const SizedBox(height: 16),
             _row(
-              Icons.menu_book_outlined,
-              'Passbook',
-              row.balance!.drift == null
-                  ? 'Every row, with the running balance'
-                  : '${formatMoneyShort(row.balance!.drift!.minor.abs())} off from the bank'
-                      '${row.balance!.drift!.since == null ? '' : ' since ${formatShortDate(row.balance!.drift!.since!)}'}',
+              DsIcons.list,
+              'Transactions',
+              !isCard
+                  ? 'This month'
+                  : row.cycle?.cycleKnown == true
+                      ? 'This statement cycle'
+                      : 'All of it - no billing date yet',
               on: true,
-              warn: row.balance!.drift != null,
               action: TextButton(
                 onPressed: () async {
-                  await PassbookScreen.open(context, accountId: account.id);
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => TransactionsScreen(initialAccountId: account.id)),
+                  );
+                  // An edit or a new payment there moves this page's figures.
                   await _load();
                 },
                 child: const Text('Open'),
               ),
             ),
-            const SizedBox(height: 12),
-          ],
-
-          // The emergency pot: still tracked here, but left out of the
-          // money-on-hand total on Home so it never looks spendable.
-          if (isBank) ...[
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: account.isSavings,
-              onChanged: (value) => _setSavings(account, value),
-              title: Text(
-                'This is my savings account',
-                style: TextStyle(fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w500, color: c.tx),
-              ),
-              subtitle: Text(
-                'Kept out of money on hand. Only one account can be the savings account.',
-                style: TextStyle(fontSize: 12, height: 16 / 12, color: c.tx3),
-              ),
-            ),
-            const SizedBox(height: 4),
-          ],
-
-          // A credit card's counterpart to the balance above: what the
-          // bank's app says is left, carried forward from there - with or
-          // without a statement day.
-          if (isCard && row.availability != null)
-            CardAvailablePanel(
-              key: ValueKey('available-${account.id}'),
-              accountId: account.id,
-              availability: row.availability!,
-              sharedWith: _limitSharedWith(account),
-              onChanged: _load,
-            ),
-
-          // A credit card bills you rather than holding money someone can
-          // be handed, so pocket money is for everything else.
-          if (!isCard) ...[
-            _pocket(row),
-            const SizedBox(height: 12),
-          ],
-
-          if (isCard && row.cycle != null && row.cycle!.cycleKnown)
-            _meter(row.cycle!)
-          else
-            _figure(
-              'This account',
-              switch (account.accountType) {
-                'BANK' => 'Bank account',
-                'DEBIT' => 'Debit card',
-                'CASH' => 'Cash',
-                _ => 'Credit card',
-              },
-              _standingNote(row, isCard: isCard, isDebit: isDebit),
-            ),
-
-          if (!isDebit) ...[
-            const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: _dates(account, row.cycle)),
-                const SizedBox(width: 12),
-                Expanded(child: _latestBill(row.bill)),
-              ],
-            ),
-          ],
-
-          // The card's EMIs, and the way to add one that began before
-          // SpendLog - here, where the card's limit and bills already are.
-          if (isCard) ...[
-            const SizedBox(height: 8),
-            EmiSection(key: ValueKey('emis-${account.id}'), accountId: account.id, onChanged: _load),
-          ],
-
-          if (row.debitCards.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _figure(
-              'Debit cards on it',
-              row.debitCards
-                  .map((card) => card.last4 == null ? card.name : '${card.name} ••${card.last4}')
-                  .join('\n'),
-              'This account is where their spending is counted.',
-            ),
           ],
 
           // A bank account's number and IFSC are asked for as often as a
           // card's number is - every time someone sends you money.
-          if (isCard || isDebit || isBank)
+          if (tab == 'Details')
             CardVaultPanel(
               key: ValueKey(account.id),
               accountId: account.id,
@@ -840,35 +885,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
               onChanged: _load,
             ),
 
-          // Every account has payments on it, debit cards included, so this
-          // is the one row they all get.
-          const SizedBox(height: 16),
-          _row(
-            DsIcons.list,
-            'Transactions',
-            !isCard
-                ? 'This month'
-                : row.cycle?.cycleKnown == true
-                    ? 'This statement cycle'
-                    : 'All of it - no billing date yet',
-            on: true,
-            action: TextButton(
-              onPressed: () async {
-                await Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => TransactionsScreen(initialAccountId: account.id)),
-                );
-                // An edit or a new payment there moves this page's figures.
-                await _load();
-              },
-              child: const Text('Open'),
-            ),
-          ),
-
           // A debit card emails no statement, so there is no password for
           // one and nothing filed under it. The account it draws on has
           // both, and that is where its spending shows.
-          if (!isDebit) ...[
-            const SizedBox(height: 8),
+          if (tab == 'Statements') ...[
             _row(
               DsIcons.lock,
               'Statement password',
@@ -879,30 +899,27 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 child: Text(account.hasStatementPassword ? 'Change' : 'Add'),
               ),
             ),
-            const SizedBox(height: 8),
-            _row(
-              Icons.folder_outlined,
-              'Statements',
-              'Filed by month',
-              on: true,
-              action: TextButton(
-                onPressed: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => StatementsScreen(
-                        onlyAccountId: account.id,
-                        title: account.label,
-                      ),
-                    ),
-                  );
-                  await _load();
-                },
-                child: const Text('Open'),
-              ),
-            ),
           ],
         ],
       ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        card,
+        // The statements themselves sit under the account they belong to,
+        // filed by month, each with its own actions.
+        if (tab == 'Statements') ...[
+          const SizedBox(height: 12),
+          StatementsScreen(
+            key: ValueKey('statements-${account.id}-${identityHashCode(_accounts)}'),
+            embedded: true,
+            onlyAccountId: account.id,
+            title: account.label,
+          ),
+        ],
+      ],
     );
   }
 

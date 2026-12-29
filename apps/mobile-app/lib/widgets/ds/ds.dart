@@ -591,13 +591,14 @@ class DsChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    final fg = selected ? c.bg : c.tx;
-    final shape = StadiumBorder(side: BorderSide(color: selected ? c.tx : c.ln2));
+    // A picked chip takes the brand fill, like every other filled control.
+    final fg = selected ? c.acFillTx : c.tx;
+    final shape = StadiumBorder(side: BorderSide(color: selected ? c.acFill : c.ln2));
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? c.tx : c.sf,
+        color: selected ? c.acFill : c.sf,
         shape: shape,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
