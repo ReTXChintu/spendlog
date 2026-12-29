@@ -438,7 +438,7 @@ export function TransactionsPage() {
   return (
     <section className="screen txn-page">
       <div className="screen-header">
-        <h1 className="screen-title">Transactions</h1>
+        <h1 className="screen-title">Spends</h1>
 
         {customRange ? (
           <div className="txn-period is-custom" role="group" aria-label="Dates">
@@ -482,7 +482,7 @@ export function TransactionsPage() {
           <Link to="/transactions" className="on" aria-current="page">
             List
           </Link>
-          <Link to="/?tab=analytics">Analytics</Link>
+          <Link to="/insights">Insights</Link>
         </nav>
 
         <div className="screen-actions">
@@ -729,7 +729,7 @@ export function TransactionsPage() {
             {familyMemberId && (
               <p className="field-hint">
                 Payments marked as for {familyMember ? familyMember.name : "this family member"}. Only their part of each
-                counts towards them on the <Link to="/family">Family</Link> page.
+                counts towards them on the <Link to="/circle?tab=family">Family</Link> tab of Circle.
               </p>
             )}
             {cycles && cycles.cycleKnown === false && (

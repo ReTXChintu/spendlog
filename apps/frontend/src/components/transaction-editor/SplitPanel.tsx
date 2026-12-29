@@ -160,7 +160,7 @@ export function SplitPanel({
                 : "Whose money is part of it?"
           }
         />
-        <Link to="/people" className="tx-manage-link">
+        <Link to="/circle?tab=people" className="tx-manage-link">
           Manage people
         </Link>
       </div>

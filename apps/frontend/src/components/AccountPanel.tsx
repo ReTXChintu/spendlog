@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { KeyboardEvent, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { AccountOverview } from "../types";
+import { Account, AccountOverview } from "../types";
 import { api, ApiError } from "../lib/api";
 import { formatMoneyShort as formatMoney } from "../lib/format";
 import { BalancePanel } from "./BalancePanel";
@@ -9,15 +9,31 @@ import { CardVaultPanel } from "./CardVaultPanel";
 import { Icon } from "./Icon";
 import { PocketMoneyPanel } from "./PocketMoneyPanel";
 import { SecretInput } from "./SecretInput";
+import { StatementShelf } from "./StatementShelf";
 
 /**
- * One account, everything about it.
+ * One account, everything about it, on three sides:
  *
- * The figures here were already being computed for the dashboard — what
- * was missing was anywhere to see them per card, alongside the settings
- * that produce them. A limit is much easier to choose next to the number
- * it is being compared against.
+ *  - Overview: where it stands - what a card owes against its limit, its
+ *    dates and latest bill, a bank account's balance, pocket money.
+ *  - Statements: its statement password, and its statements by month. A
+ *    debit card has none: it emails no statement of its own, and its
+ *    spending turns up on the statement of the account it draws on.
+ *  - Details: the vault - the card number, expiry and name, or a bank
+ *    account's details, behind the PIN. Cards and bank accounts only.
+ *
+ * The figures here were already being computed for Home — what was missing
+ * was anywhere to see them per card, alongside the settings that produce
+ * them.
  */
+
+export type AccountSide = "overview" | "statements" | "details";
+
+const SIDE_LABEL: Record<AccountSide, { label: string; icon: string }> = {
+  overview: { label: "Overview", icon: "ic-bar-chart" },
+  statements: { label: "Statements", icon: "ic-mail" },
+  details: { label: "Details", icon: "ic-lock" },
+};
 
 const TYPE_LABEL: Record<string, string> = {
   CARD: "Credit card",
@@ -29,11 +45,20 @@ const TYPE_LABEL: Record<string, string> = {
 
 export function AccountPanel({
   account,
+  accounts,
+  initialSide,
+  onSide,
   onEdit,
   onChanged,
   onDeleted,
 }: {
   account: AccountOverview;
+  /** Every account, for the statements shelf to offer when one is filed elsewhere. */
+  accounts: Account[];
+  /** The side to open on, when a link asks for one. */
+  initialSide?: string | null;
+  /** Told when the side changes, so the address can keep up. */
+  onSide?: (side: AccountSide) => void;
   onEdit: () => void;
   onChanged: () => void;
   onDeleted: () => void;
@@ -54,6 +79,28 @@ export function AccountPanel({
   // the whole app with a blank page. Neither is worth that.
   const month = account.month ?? { spentMinor: 0 };
   const debitCards = account.debitCards ?? [];
+
+  const hasVault = isCard || isDebit || account.accountType === "BANK";
+  const sides: AccountSide[] = ["overview", ...(isDebit ? [] : (["statements"] as const)), ...(hasVault ? (["details"] as const) : [])];
+  const [wantedSide, setWantedSide] = useState<AccountSide>(
+    sides.includes(initialSide as AccountSide) ? (initialSide as AccountSide) : "overview"
+  );
+  const side = sides.includes(wantedSide) ? wantedSide : "overview";
+  const sideRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  function selectSide(next: AccountSide) {
+    setWantedSide(next);
+    onSide?.(next);
+  }
+
+  // Arrow keys move between the sides, as the tabs pattern expects.
+  function onSideKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    event.preventDefault();
+    const next = (index + (event.key === "ArrowRight" ? 1 : sides.length - 1)) % sides.length;
+    selectSide(sides[next]);
+    sideRefs.current[next]?.focus();
+  }
 
   /// Null until Remove is pressed, then the number of transactions that
   /// would be left without an account. Deleting one is refused while
@@ -130,7 +177,7 @@ export function AccountPanel({
         <div className="account-panel-actions">
           {/* Opens on this account's current statement cycle. */}
           <Link className="btn btn-md" to={`/transactions?account=${account.id}`}>
-            <Icon name="ic-list" /> Transactions
+            <Icon name="ic-list" /> Spends
           </Link>
           {/* A bank or cash account's running balance against the bank's. */}
           {(account.accountType === "BANK" || account.accountType === "CASH") && (
@@ -192,6 +239,31 @@ export function AccountPanel({
 
       {error && <p className="callout callout-crit">{error}</p>}
 
+      <div className="tabs account-sides" role="tablist" aria-label={`${account.nickname || account.bankName}: what to show`}>
+        {sides.map((candidate, index) => (
+          <button
+            key={candidate}
+            ref={(element) => {
+              sideRefs.current[index] = element;
+            }}
+            id={`account-side-${candidate}`}
+            role="tab"
+            aria-selected={side === candidate}
+            aria-controls="account-side-panel"
+            tabIndex={side === candidate ? 0 : -1}
+            className={`tab${side === candidate ? " on" : ""}`}
+            onClick={() => selectSide(candidate)}
+            onKeyDown={(event) => onSideKey(event, index)}
+          >
+            <Icon name={SIDE_LABEL[candidate].icon} />
+            {SIDE_LABEL[candidate].label}
+          </button>
+        ))}
+      </div>
+
+      <div id="account-side-panel" className="account-side" role="tabpanel" aria-labelledby={`account-side-${side}`}>
+      {side === "overview" && (
+      <>
       <div className="account-figures">
         {/* Only a credit card has a cycle. A savings account or a debit
             card with an empty progress bar on it would be a figure that
@@ -201,7 +273,7 @@ export function AccountPanel({
             label says which, because a figure whose period is a guess is
             not a figure. */}
         {isCard && cycle?.cycleKnown ? (
-          <Meter cycle={cycle} />
+          <Meter cycle={cycle} bill={account.bill} />
         ) : (
           <div className="figure-card">
             <span className="figure-label">This month</span>
@@ -298,8 +370,10 @@ export function AccountPanel({
       {/* Anything that holds money can be someone's allowance; a credit
           card is borrowing, not a purse to hand over. */}
       {!isCard && <PocketMoneyPanel account={account} onChanged={onChanged} />}
+      </>
+      )}
 
-      {(isCard || isDebit || account.accountType === "BANK") && (
+      {side === "details" && hasVault && (
         <CardVaultPanel
           accountId={account.id}
           last4={account.last4}
@@ -311,7 +385,7 @@ export function AccountPanel({
 
       {/* A debit card emails no statement, so there is no password for
           one. The account it draws on has both. */}
-      {!isDebit && (
+      {side === "statements" && !isDebit && (
       <div className="account-row">
         <span className="account-row-label">
           <span className="icon-tile sm tile-neutral">
@@ -336,7 +410,7 @@ export function AccountPanel({
         </button>
       </div>
       )}
-      {!isDebit && passwordOpen && (
+      {side === "statements" && !isDebit && passwordOpen && (
         <StatementPasswordForm
           accountId={account.id}
           hasPassword={Boolean(account.hasStatementPassword)}
@@ -346,6 +420,13 @@ export function AccountPanel({
           }}
         />
       )}
+
+      {/* A card's statements are that card's paperwork, so they live with
+          it rather than under the mailbox they arrived through. */}
+      {side === "statements" && !isDebit && (
+        <StatementShelf accounts={accounts} onChanged={onChanged} focusAccountId={account.id} />
+      )}
+      </div>
     </div>
   );
 }
@@ -425,20 +506,30 @@ function standingNote(account: AccountOverview, isCard: boolean, isDebit: boolea
 }
 
 /**
- * What a card owes and how much of its credit limit that is: the unpaid
- * part of the last bill and everything charged since, on the card's own
- * cycle. Coloured by the server's state - close from 70%, over from 90%.
+ * What a card owes, and its credit limit as one bar, the way the card's
+ * face draws it: what is used and what is available above the bar, the
+ * limit itself and when the bill is due below it. The used figure is the
+ * unpaid part of the last bill and everything charged since, on the card's
+ * own cycle. Coloured by the server's state - close from 70%, over from 90%.
  */
-function Meter({ cycle }: { cycle: NonNullable<AccountOverview["cycle"]> }) {
+function Meter({ cycle, bill }: { cycle: NonNullable<AccountOverview["cycle"]>; bill: AccountOverview["bill"] }) {
   const owed = cycle.outstandingMinor ?? 0;
   const used = cycle.usedMinor ?? owed;
   const limit = cycle.creditLimitMinor;
-  const share = limit && limit > 0 ? Math.min(1, used / limit) : null;
+  const hasLimit = limit != null && limit > 0;
+  const share = hasLimit ? Math.min(1, used / limit) : null;
+  const available = cycle.availableMinor ?? (hasLimit ? limit - used : null);
   const billed = cycle.billedUnpaidMinor ?? 0;
+  const due = !bill
+    ? "No bill read yet"
+    : bill.isPaid
+      ? "Bill paid"
+      : bill.daysUntilDue == null
+        ? `Bill ${formatMoney(bill.totalDueMinor)}`
+        : bill.daysUntilDue < 0
+          ? `Bill ${formatMoney(bill.totalDueMinor)} · ${Math.abs(bill.daysUntilDue)} days overdue`
+          : `Bill ${formatMoney(bill.totalDueMinor)} due in ${bill.daysUntilDue} ${bill.daysUntilDue === 1 ? "day" : "days"}`;
   const notes = [
-    cycle.availableMinor !== null
-      ? `${formatMoney(cycle.availableMinor)} available`
-      : "Set a credit limit to see what is left",
     billed > 0 ? `${cycle.outstandingIsEstimate ? "about " : ""}${formatMoney(billed)} of the last bill unpaid` : null,
     `${formatMoney(cycle.unbilledMinor ?? 0)} spent since statement`,
   ].filter(Boolean);
@@ -446,15 +537,26 @@ function Meter({ cycle }: { cycle: NonNullable<AccountOverview["cycle"]> }) {
   return (
     <div className={`figure-card is-meter ${cycle.state === "over" ? "is-over" : cycle.state === "close" ? "is-close" : ""}`}>
       <span className="figure-label">Owed on this card</span>
-      <span className="figure-value">
-        {formatMoney(owed)}
-        {limit != null && <span className="figure-of">of {formatMoney(limit)} limit</span>}
-      </span>
-      {share != null && (
-        <div className="meter" role="img" aria-label={`${Math.round(share * 100)}% of the credit limit used`}>
-          <div className="meter-fill" style={{ width: `${Math.round(share * 100)}%` }} />
-        </div>
-      )}
+      <span className="figure-value">{formatMoney(owed)}</span>
+      <div className="limit-line is-top">
+        <span>{hasLimit ? `Used ${formatMoney(used)}` : "No credit limit set"}</span>
+        <span>{available != null ? `${formatMoney(available)} available` : "Set a credit limit to see what is left"}</span>
+      </div>
+      <div
+        className="meter"
+        role="img"
+        aria-label={
+          hasLimit && share != null
+            ? `${formatMoney(used)} used of a ${formatMoney(limit)} limit: ${Math.round(share * 100)}%`
+            : "No credit limit set"
+        }
+      >
+        <div className="meter-fill" style={{ width: `${Math.round((share ?? 0) * 100)}%` }} />
+      </div>
+      <div className="limit-line">
+        <span>{hasLimit ? `Limit ${formatMoney(limit)}` : "Limit —"}</span>
+        <span>{due}</span>
+      </div>
       <span className="figure-note">{notes.join(" · ")}</span>
     </div>
   );

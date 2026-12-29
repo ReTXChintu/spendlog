@@ -3,13 +3,14 @@ import { Layout } from "./components/Layout";
 import { RequireAuth } from "./components/RequireAuth";
 import { AskPage } from "./pages/AskPage";
 import { AuthCallbackPage } from "./pages/AuthCallbackPage";
-import { HomePage } from "./pages/HomePage";
-import { PeoplePage } from "./pages/PeoplePage";
+import { CirclePage, CircleRedirect } from "./pages/CirclePage";
+import { HomePage, InsightsPage } from "./pages/HomePage";
 import { PerksPage } from "./pages/PerksPage";
+import { PlayPage } from "./pages/PlayPage";
 import { LoginPage } from "./pages/LoginPage";
 import { AboutPage, AccountsPage, BudgetPage, ProfilePage, SettingsPage } from "./pages/SettingsPage";
 import { LoansPage } from "./pages/LoansPage";
-import { GroupsPage, LegacyTripsRedirect } from "./pages/GroupsPage";
+import { LegacyTripsRedirect } from "./pages/GroupsPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
 import { FundPage } from "./pages/investments/FundPage";
 import { InvestmentsPage } from "./pages/investments/InvestmentsPage";
@@ -19,7 +20,6 @@ import { SubscriptionsPage } from "./pages/SubscriptionsPage";
 import { MerchantsPage } from "./pages/MerchantsPage";
 import { FlaggedPage } from "./pages/FlaggedPage";
 import { PassbookPage } from "./pages/PassbookPage";
-import { FamilyPage } from "./pages/FamilyPage";
 
 export default function App() {
   return (
@@ -33,17 +33,29 @@ export default function App() {
           </RequireAuth>
         }
       >
-        {/* Home is what you land on: the dashboard, with analytics as its
-            second tab. The ledger keeps its own path rather than sharing
-            the root. */}
+        {/* The five places on the bar: Home, Spends, Play, Circle, Deals.
+            Spends and Deals keep the paths they had as Transactions and
+            Perks, so links and bookmarks from before still land on them. */}
         <Route path="/" element={<HomePage />} />
         <Route path="/transactions" element={<TransactionsPage />} />
+        <Route path="/play" element={<PlayPage />} />
+        <Route path="/circle" element={<CirclePage />} />
         <Route path="/perks" element={<PerksPage />} />
-        <Route path="/groups" element={<GroupsPage />} />
+        {/* The same places by the names the bar gives them. */}
+        <Route path="/spends" element={<Navigate to="/transactions" replace />} />
+        <Route path="/deals" element={<Navigate to="/perks" replace />} />
+        <Route path="/wealth" element={<Navigate to="/investments" replace />} />
+        {/* Family, Groups and People are Circle's tabs now; their old
+            paths land on the right one, with whatever they were asked for. */}
+        <Route path="/family" element={<CircleRedirect tab="family" />} />
+        <Route path="/groups" element={<CircleRedirect tab="groups" />} />
+        <Route path="/people" element={<CircleRedirect tab="people" />} />
         {/* Trippin links to /trips?trip=<id>; old links land on the same group. */}
         <Route path="/trips" element={<LegacyTripsRedirect />} />
-        {/* Old links and bookmarks still land on the analytics. */}
-        <Route path="/analytics" element={<Navigate to="/?tab=analytics" replace />} />
+        {/* Insights was Home's Analytics tab: /?tab=analytics (handled by
+            Home) and /analytics both still land on it. */}
+        <Route path="/insights" element={<InsightsPage />} />
+        <Route path="/analytics" element={<Navigate to="/insights" replace />} />
         <Route path="/settings" element={<SettingsPage />} />
         {/* The menu's places, as on the phone: each its own page. */}
         <Route path="/accounts" element={<AccountsPage />} />
@@ -52,8 +64,6 @@ export default function App() {
         <Route path="/about" element={<AboutPage />} />
         <Route path="/loans" element={<LoansPage />} />
         <Route path="/ask" element={<AskPage />} />
-        <Route path="/people" element={<PeoplePage />} />
-        <Route path="/family" element={<FamilyPage />} />
         <Route path="/investments" element={<InvestmentsPage />} />
         <Route path="/investments/funds/:id" element={<FundPage />} />
         <Route path="/investments/gold/:id" element={<MetalPage />} />

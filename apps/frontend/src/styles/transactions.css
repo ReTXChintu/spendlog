@@ -12,11 +12,11 @@
 .txn-period.is-custom .btn{min-height:32px}
 
 .txn-views{padding:4px}
-.txn-views a{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 18px;border-radius:9px;
-  font-size:14px;font-weight:500;color:var(--tx2);text-decoration:none;white-space:nowrap;
+.txn-views a{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 18px;border-radius:10px;
+  font-size:14px;font-weight:600;color:var(--tx2);text-decoration:none;white-space:nowrap;
   transition:background var(--dur) var(--ease),color var(--dur) var(--ease)}
 .txn-views a:hover{color:var(--tx)}
-.txn-views a.on{background:var(--sf);color:var(--tx);font-weight:600;box-shadow:var(--shadow)}
+.txn-views a.on{background:var(--sf);color:var(--tx);font-weight:700;box-shadow:var(--shadow)}
 
 .select-count{font-size:13px;color:var(--tx3);font-weight:600;margin-right:4px}
 

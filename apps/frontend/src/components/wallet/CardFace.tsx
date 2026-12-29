@@ -13,10 +13,12 @@ import { lookFor } from "./look";
  * A credit card, drawn as the card in your wallet (design-system.md §7.9).
  *
  * The front is what anyone looking over your shoulder could see anyway:
- * the bank, the last four digits, the network. Along the bottom, how much
- * of the limit is in use, coloured by your own spending limit rather than
- * the bank's - a card can sit comfortably inside what the bank allows and
- * well past what you meant to spend.
+ * the bank, the last four digits, the network. Along the bottom, the
+ * card's credit limit as one bar: what is used and what is available above
+ * it, the limit itself and when the bill is due below it. The bar is
+ * coloured by how much of the bank's limit is gone - close from 70%, over
+ * from 90%. There is no personal spending limit per card: that was retired
+ * on purpose and is not coming back.
  *
  * Tapping the card opens its transactions for the statement cycle running
  * now. The eye asks for the PIN and turns the card over to the full
@@ -144,24 +146,27 @@ export function CardFace({ card }: { card: CardFaceData }) {
   );
 }
 
+/** What the limit has lost, by the best figure there is. */
+function creditUsed(card: CardFaceData): number {
+  return card.usedMinor ?? card.outstandingMinor ?? 0;
+}
+
 /** The line under a card: what needs saying that the face can't. */
 function captionFor(card: CardFaceData): { text: string; crit: boolean } | null {
   const limit = card.creditLimitMinor;
   if (!card.cycleKnown) {
     return { text: "Not set up · payments still count, but due dates and cycles are unknown.", crit: false };
   }
+  const parts: string[] = [];
+  // With a limit the face is given over to the bar, so the cycle is said here.
+  if (limit && card.unbilledMinor !== null) parts.push(`This cycle ${formatMoneyShort(card.unbilledMinor)}`);
   if (limit && (card.state === "over" || card.state === "close")) {
-    const used = card.usedMinor ?? card.outstandingMinor ?? 0;
-    const pct = Math.round((used / limit) * 100);
-    return {
-      text: `${pct}% used${card.availableMinor !== null ? ` · ${formatMoneyShort(card.availableMinor)} available` : ""}`,
-      crit: card.state === "over",
-    };
+    parts.push(`${Math.round((creditUsed(card) / limit) * 100)}% of the limit used`);
   }
   if (card.sharesLimitWith.length > 0) {
-    return { text: "Shared limit — the bar shows the whole limit.", crit: false };
+    parts.push(`Shares its limit with ${card.sharesLimitWith.join(", ")} — the bar shows the whole limit`);
   }
-  return null;
+  return parts.length > 0 ? { text: parts.join(" · "), crit: card.state === "over" } : null;
 }
 
 function Front({
@@ -178,10 +183,13 @@ function Front({
   onEye: () => void;
 }) {
   const limit = card.creditLimitMinor;
-  const used = card.usedMinor ?? card.outstandingMinor ?? 0;
+  const hasLimit = limit !== null && limit > 0;
+  const used = creditUsed(card);
+  // The bank's own figure when there is one; otherwise what the limit has left.
+  const available = card.availableMinor ?? (hasLimit ? limit - used : 0);
   // Credit used against the bank's limit, on the card's own cycle. No
   // limit, or no billing date to say what is owed: nothing to measure.
-  const fraction = limit && card.cycleKnown ? used / limit : null;
+  const fraction = hasLimit && card.cycleKnown ? used / limit : null;
   const width = fraction === null ? 0 : Math.min(100, Math.max(0, Math.round(fraction * 100)));
 
   const owing = card.lastStatement !== null && card.lastStatement.isPaid === false;
@@ -209,8 +217,10 @@ function Front({
 
       <div className="wcard-mid">
         <span className="wcard-chip" aria-hidden="true" />
+        {/* Without stored details the button beside it needs the room, so
+            only one masked group stands in for the rest of the number. */}
         <span className="wcard-number">
-          <span aria-hidden="true">•••• •••• ••••</span> {card.last4 ?? "••••"}
+          <span aria-hidden="true">{card.hasCardDetails ? "•••• •••• ••••" : "••••"}</span> {card.last4 ?? "••••"}
         </span>
         {card.hasCardDetails ? (
           <button
@@ -231,26 +241,30 @@ function Front({
         )}
       </div>
 
+      {/* The limit as one bar: what is used and what is left above it, the
+          limit itself and the bill below. */}
       <div className="wcard-bottom">
         {card.cycleKnown ? (
           <>
+            <div className="wcard-limit-row is-top">
+              <span>{hasLimit ? `Used ${formatMoneyShort(used)}` : "No credit limit set"}</span>
+              <span>
+                {hasLimit
+                  ? `${formatMoneyShort(available)} available`
+                  : // No limit, no bar to read: the cycle is the next best thing.
+                    `This cycle ${card.unbilledMinor === null ? "—" : formatMoneyShort(card.unbilledMinor)}`}
+              </span>
+            </div>
             <div
               className="wcard-bar"
               role="img"
-              aria-label={fraction === null ? "No limit to measure against" : `${width}% of the credit limit in use`}
+              aria-label={
+                hasLimit
+                  ? `${formatMoneyShort(used)} used of a ${formatMoneyShort(limit)} limit, ${formatMoneyShort(available)} available`
+                  : "No credit limit set"
+              }
             >
               <div className="wcard-bar-fill" style={{ width: `${width}%` }} />
-            </div>
-            <div className="wcard-usage">
-              {!limit
-                ? "No credit limit set"
-                : card.sharesLimitWith.length > 0
-                  ? `Shares the ${formatMoneyShort(limit)} limit with ${card.sharesLimitWith.join(", ")}${
-                      card.availableMinor !== null ? ` · ${formatMoneyShort(card.availableMinor)} available` : ""
-                    }`
-                  : `${formatMoneyShort(used)} of ${formatMoneyShort(limit)} used${
-                      card.availableMinor !== null ? ` · ${formatMoneyShort(card.availableMinor)} available` : ""
-                    }`}
             </div>
           </>
         ) : (
@@ -263,11 +277,12 @@ function Front({
           </div>
         )}
 
-        <div className="wcard-bill">
+        <div className="wcard-limit-row">
+          <span className="wcard-limit">{hasLimit ? `Limit ${formatMoneyShort(limit)}` : "Limit —"}</span>
           <span className={`wcard-bill-due${soon ? " is-soon" : ""}`}>
             {owing ? (
               <>
-                Bill{owed !== null ? ` ${formatMoneyShort(owed)}` : ""} due{" "}
+                Bill{owed !== null && <span className="wcard-bill-amount"> {formatMoneyShort(owed)}</span>} due{" "}
                 {card.nextDueOn ? formatShortDate(card.nextDueOn) : ""}
                 {dueText ? ` · ${dueText}` : ""}
               </>
@@ -276,11 +291,10 @@ function Front({
                 <Icon name="ic-check" /> Bill paid
               </>
             ) : card.nextDueOn ? (
-              <>Next due {formatShortDate(card.nextDueOn)}</>
-            ) : null}
-          </span>
-          <span className="wcard-cycle">
-            This cycle {card.unbilledMinor === null ? "—" : formatMoneyShort(card.unbilledMinor)}
+              <>Bill due {formatShortDate(card.nextDueOn)}</>
+            ) : (
+              <>No due date</>
+            )}
           </span>
         </div>
       </div>
@@ -449,11 +463,11 @@ export function Wordmark({ network }: { network: CardNetwork | null }) {
   }
 }
 
-/** "in 3 days", "today", "2 days late". */
+/** "in 3d", "today", "2d late": short, to fit beside the limit on the face. */
 function dueLabel(days: number | null): string | null {
   if (days === null) return null;
   if (days === 0) return "today";
   if (days === 1) return "tomorrow";
-  if (days < 0) return `${-days} ${days === -1 ? "day" : "days"} late`;
-  return `in ${days} days`;
+  if (days < 0) return `${-days}d late`;
+  return `in ${days}d`;
 }

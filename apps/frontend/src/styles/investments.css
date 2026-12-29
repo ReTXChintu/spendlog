@@ -69,7 +69,7 @@
 .inv-facts dt{color:var(--tx3)}
 .inv-facts dd{margin:0;overflow-wrap:anywhere}
 .inv-facts-tight{font-size:13px;line-height:18px;gap:6px 12px;margin:12px 0}
-.inv-sip-amount{font-size:22px;line-height:28px;font-weight:600;margin-bottom:4px}
+.inv-sip-amount{font-size:22px;line-height:28px;font-weight:800;margin-bottom:4px; font-family:var(--font-display)}
 .inv-sip-amount span{font-size:14px;font-weight:400;color:var(--tx3)}
 .inv-skips{margin:8px 0}
 .inv-skip{min-height:30px;padding:0 6px 0 12px;font-size:13px}
@@ -82,7 +82,7 @@
 .inv-rates{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}
 .inv-rate{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
 .inv-rate .inv-spark{width:100%}
-.inv-rate-value{font-size:22px;line-height:28px;font-weight:600}
+.inv-rate-value{font-size:22px;line-height:28px;font-weight:800; font-family:var(--font-display)}
 
 /* Adding a fund: the search and what it found. */
 .inv-modal-wide{width:720px}
@@ -96,7 +96,7 @@
 .inv-ipo{display:flex;flex-direction:column;gap:4px}
 .inv-ipo-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 
-.inv-goal-figure{font-size:22px;line-height:28px;font-weight:600;margin-bottom:8px}
+.inv-goal-figure{font-size:22px;line-height:28px;font-weight:800;margin-bottom:8px; font-family:var(--font-display)}
 .inv-goal-figure span{font-size:14px;font-weight:400;color:var(--tx3)}
 .inv-goal .callout{margin-top:4px}
 

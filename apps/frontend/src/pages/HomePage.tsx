@@ -1,69 +1,52 @@
-import { KeyboardEvent, useRef } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
+import { useAuth } from "../lib/auth";
 import { AnalyticsTab } from "./AnalyticsPage";
 import { DashboardTab } from "./DashboardPage";
 import "../styles/home.css";
 
-const TABS = [
-  { id: "dashboard", label: "Dashboard", icon: "ic-home" },
-  { id: "analytics", label: "Analytics", icon: "ic-bar-chart" },
-] as const;
+/** "Tuesday, 29 December", in IST whatever the browser's own timezone is. */
+function todayLabel(): string {
+  return new Date().toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "Asia/Kolkata",
+  });
+}
 
-type TabId = (typeof TABS)[number]["id"];
+/** The first name to greet by, from the name or, failing that, the email. */
+function firstName(user: { name?: string | null; email?: string } | null): string | null {
+  const source = user?.name?.trim() || user?.email?.split("@")[0] || "";
+  const first = source.split(/[\s._-]+/).filter(Boolean)[0];
+  return first ? first[0].toUpperCase() + first.slice(1) : null;
+}
 
 /**
- * Home: the Dashboard (what to know now) and Analytics (what happened),
- * as two tabs of one page.
+ * Home: what to know today. It greets you by name with the date, then the
+ * "Safe to spend today" hero, what needs you, the wallet and the month.
  *
- * The tab lives in the query string, like Settings, so a link can point
- * straight at one — the plan warnings send you to /?tab=analytics#ai.
+ * What happened, month by month, is Insights, a page of its own. It used
+ * to be Home's second tab, so /?tab=analytics still lands there.
  */
 export function HomePage() {
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const tab: TabId = searchParams.get("tab") === "analytics" ? "analytics" : "dashboard";
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const { user } = useAuth();
 
-  function select(next: TabId) {
-    // Replace rather than push, as Settings does: flipping between two tabs
-    // shouldn't fill the back button.
-    setSearchParams(next === "dashboard" ? {} : { tab: next }, { replace: true });
+  if (searchParams.get("tab") === "analytics") {
+    return <Navigate to={{ pathname: "/insights", hash: location.hash }} replace />;
   }
 
-  // Arrow keys move between tabs, as the tabs pattern expects.
-  function onKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-    event.preventDefault();
-    const next = (index + (event.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length;
-    select(TABS[next].id);
-    tabRefs.current[next]?.focus();
-  }
+  const name = firstName(user);
 
   return (
     <section className="screen home">
       <div className="screen-header home-header">
-        <h1 className="screen-title">{tab === "analytics" ? "Analytics" : "Home"}</h1>
-        <div className="tabs home-tabs" role="tablist" aria-label="Home">
-        {TABS.map((candidate, index) => (
-          <button
-            key={candidate.id}
-            ref={(element) => {
-              tabRefs.current[index] = element;
-            }}
-            id={`home-tab-${candidate.id}`}
-            role="tab"
-            aria-selected={tab === candidate.id}
-            aria-controls="home-panel"
-            tabIndex={tab === candidate.id ? 0 : -1}
-            className={`tab${tab === candidate.id ? " on" : ""}`}
-            onClick={() => select(candidate.id)}
-            onKeyDown={(event) => onKey(event, index)}
-          >
-            <Icon name={candidate.icon} />
-            {candidate.label}
-          </button>
-        ))}
+        <div className="screen-heading">
+          <h1 className="screen-title">{name ? `Hey ${name}` : "Hey there"}</h1>
+          <p className="screen-sub">{todayLabel()}. Here is your money today.</p>
         </div>
         <div className="screen-actions">
           <button className="btn" onClick={() => navigate("/ask")}>
@@ -75,9 +58,23 @@ export function HomePage() {
         </div>
       </div>
 
-      <div id="home-panel" role="tabpanel" aria-labelledby={`home-tab-${tab}`}>
-        {tab === "dashboard" ? <DashboardTab /> : <AnalyticsTab />}
+      <DashboardTab />
+    </section>
+  );
+}
+
+/** Insights: what happened, month by month. */
+export function InsightsPage() {
+  return (
+    <section className="screen home">
+      <div className="screen-header home-header">
+        <div className="screen-heading">
+          <h1 className="screen-title">Insights</h1>
+          <p className="screen-sub">Where the money went, month by month.</p>
+        </div>
       </div>
+
+      <AnalyticsTab />
     </section>
   );
 }

@@ -23,7 +23,7 @@ export function FamilyCard({ family }: { family: FamilySpend }) {
       <div className="card-head">
         <h2 id="family-title">Family this month</h2>
         <span className="spacer" />
-        <Link className="btn-link" to="/family">
+        <Link className="btn-link" to="/circle?tab=family">
           See all <Icon name="ic-chevron-right" />
         </Link>
       </div>

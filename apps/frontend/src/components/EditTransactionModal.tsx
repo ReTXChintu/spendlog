@@ -1572,7 +1572,7 @@ export function EditTransactionModal({
                       <button type="button" className="link-button" onClick={() => setAddingMember(true)}>
                         Add someone
                       </button>
-                      <Link to="/family" className="tx-manage-link">
+                      <Link to="/circle?tab=family" className="tx-manage-link">
                         Manage family
                       </Link>
                     </>
@@ -1752,7 +1752,7 @@ export function EditTransactionModal({
                       ))}
                     </select>
                     <span className="field-hint">
-                      Still counts as spending. Sending less than usual is fine — the dashboard says what went
+                      Still counts as spending. Sending less than usual is fine — Home says what went
                       short rather than treating it as unpaid.
                     </span>
                   </div>

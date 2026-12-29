@@ -1,4 +1,4 @@
-import { ReactNode, useCallback, useEffect, useState } from "react";
+import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { AccountModal } from "../components/AccountModal";
 import { AccountPanel } from "../components/AccountPanel";
@@ -12,7 +12,7 @@ import { StatementShelf } from "../components/StatementShelf";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatMoney, formatMoneyShort } from "../lib/format";
-import { ThemeChoice, onThemeChange, setStoredTheme, storedTheme } from "../lib/theme";
+import { LookPicker } from "../components/ThemeToggle";
 import { SecretInput } from "../components/SecretInput";
 import {
   Account,
@@ -93,7 +93,10 @@ export function SettingsPage() {
   return (
     <section className="screen settings-screen">
       <div className="screen-header">
-        <h1 className="screen-title">Settings</h1>
+        <div className="screen-heading">
+          <h1 className="screen-title">Settings</h1>
+          <p className="screen-sub">Look, connections, the AI assistant and shortcuts.</p>
+        </div>
       </div>
 
       <div className="settings-layout">
@@ -119,8 +122,10 @@ function MenuPage({ title, note, children }: { title: string; note: string; chil
   return (
     <section className="screen settings-screen">
       <div className="screen-header">
-        <h1 className="screen-title">{title}</h1>
-        <span className="screen-header-note">{note}</span>
+        <div className="screen-heading">
+          <h1 className="screen-title">{title}</h1>
+          <p className="screen-sub">{note}</p>
+        </div>
       </div>
       {children}
     </section>
@@ -130,7 +135,7 @@ function MenuPage({ title, note, children }: { title: string; note: string; chil
 /** Accounts & cards: every account, its passbook and its statements. */
 export function AccountsPage() {
   return (
-    <MenuPage title="Accounts & cards" note="Every account, its passbook and its statements">
+    <MenuPage title="Accounts & cards" note="Every card, bank and cash in one place, with its statements, passbook and saved details.">
       <AccountsTab />
     </MenuPage>
   );
@@ -177,7 +182,7 @@ const SECTION_SUB: Record<TabId, string> = {
 const NAV_SUB: Record<TabId, string> = {
   connections: "Gmail and the phone app",
   ai: "Gemini key and model",
-  appearance: "Light, dark or the system's",
+  appearance: "Pop, Night or Clean",
   presets: "Merchant shortcuts",
 };
 
@@ -424,9 +429,10 @@ const UNFILED = "unfiled";
  * A single list of accounts told you almost nothing about any of them: to
  * find out where a card stood you opened a modal, and to find its
  * statements you went to a different tab. So each account gets a tab of
- * its own, and under it everything that belongs to it - what it is, where
- * it stands this cycle, when it bills, its stored details, and its
- * statements.
+ * its own, and under it everything that belongs to it, on three sides:
+ * Overview (what it is, where it stands this cycle, when it bills),
+ * Statements (its statement password and its statements by month) and
+ * Details (its stored card or bank details). See AccountPanel.
  *
  * The tab list is a rail on a wide screen and a scrolling strip on a
  * narrow one. Which account is selected lives in the query string, so the
@@ -509,6 +515,8 @@ function AccountsTab() {
   function select(accountId: string) {
     const next = new URLSearchParams(searchParams);
     next.delete("tab");
+    // Another account opens on its Overview.
+    next.delete("side");
     next.set("account", accountId);
     setSearchParams(next, { replace: true });
   }
@@ -681,6 +689,16 @@ function AccountsTab() {
             <AccountPanel
               key={selected.id}
               account={selected}
+              accounts={accounts}
+              initialSide={searchParams.get("side")}
+              onSide={(side) => {
+                const next = new URLSearchParams(searchParams);
+                next.delete("tab");
+                next.set("account", selected.id);
+                if (side === "overview") next.delete("side");
+                else next.set("side", side);
+                setSearchParams(next, { replace: true });
+              }}
               onEdit={() => setEditing({ account: selected })}
               onDeleted={() => {
                 setSearchParams({ tab: "accounts" }, { replace: true });
@@ -691,15 +709,9 @@ function AccountsTab() {
           )
         )}
 
-        {/* A card's statements are that card's paperwork, so they live with
-            it rather than under the mailbox they arrived through. */}
-        {(showingUnfiled || selected?.accountType !== "DEBIT") && (
-          <StatementShelf
-            accounts={accounts}
-            onChanged={reload}
-            focusAccountId={showingUnfiled ? UNFILED : (selected?.id ?? null)}
-          />
-        )}
+        {/* An account's statements are on its own Statements side. Only
+            the pile that belongs to no account is listed out here. */}
+        {showingUnfiled && <StatementShelf accounts={accounts} onChanged={reload} focusAccountId={UNFILED} />}
       </div>
 
       {editing && (
@@ -742,6 +754,16 @@ function AccountListRow({
   const cycle = account.cycle;
   const isCard = account.accountType === "CARD";
   const owed = isCard && cycle?.cycleKnown ? (cycle.usedMinor ?? cycle.outstandingMinor) : null;
+
+  // On a narrow screen the accounts are a strip to swipe along: bring the
+  // open one into it. Sideways only, so the page itself never jumps.
+  const tabRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    const tab = tabRef.current;
+    const rail = tab?.closest<HTMLElement>(".accounts-rail");
+    if (!selected || !tab || !rail || rail.scrollWidth <= rail.clientWidth) return;
+    rail.scrollLeft += tab.getBoundingClientRect().left - rail.getBoundingClientRect().left - 2;
+  }, [selected]);
   const limit = cycle?.creditLimitMinor ?? null;
   const share = owed != null && limit && limit > 0 ? Math.min(1, owed / limit) : null;
   const state = cycle?.state ?? "unset";
@@ -779,6 +801,7 @@ function AccountListRow({
 
   return (
     <button
+      ref={tabRef}
       role="tab"
       aria-selected={selected}
       className={`account-tab${selected ? " on" : ""}${account.isActive ? "" : " is-closed"}`}
@@ -1003,7 +1026,7 @@ function BudgetTab() {
         </div>
 
         <p className="desc">
-          Your month runs from pay day to the day before the next, and the budget, the ledger and Analytics
+          Your month runs from pay day to the day before the next, and the budget, the ledger and Insights
           all go by it. Without a pay day, a month is simply the calendar month.
         </p>
 
@@ -1094,7 +1117,7 @@ function BudgetTab() {
           </button>
         </div>
         <p className="field-hint" style={{ marginTop: 8 }}>
-          Tick one off on the dashboard when it has actually gone out.
+          Tick one off on Home when it has actually gone out.
         </p>
       </div>
 
@@ -1438,70 +1461,11 @@ function AppearanceTab() {
             <p className="set-card-sub">Applies to this browser. Your phone keeps its own.</p>
           </div>
         </div>
-        <AppearanceControl />
+        <p className="t-label look-label">Look</p>
+        <LookPicker />
         <p className="field-hint">
-          Follows the system by default. The choice is remembered in this browser and nowhere else.
+          Pop is the default. The choice is remembered in this browser and nowhere else.
         </p>
-      </div>
-    </div>
-  );
-}
-
-const THEME_OPTIONS: { id: ThemeChoice; label: string }[] = [
-  { id: "light", label: "Light" },
-  { id: "dark", label: "Dark" },
-  { id: "system", label: "System" },
-];
-
-/**
- * Light, Dark or System as a segmented control, with a small preview of
- * each, through the same lib/theme functions the sidebar's toggle uses.
- */
-function AppearanceControl() {
-  const [choice, setChoice] = useState<ThemeChoice>(storedTheme);
-
-  // Follow the sidebar toggle if it changes the theme while this is open.
-  useEffect(() => onThemeChange(setChoice), []);
-
-  function pick(next: ThemeChoice) {
-    setStoredTheme(next);
-    setChoice(next);
-  }
-
-  return (
-    <div className="appearance">
-      <p className="t-label">Theme</p>
-      <div className="seg appearance-seg" role="radiogroup" aria-label="Theme">
-        {THEME_OPTIONS.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            role="radio"
-            aria-checked={choice === option.id}
-            className={choice === option.id ? "on" : ""}
-            onClick={() => pick(option.id)}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-      <div className="theme-previews" aria-hidden="true">
-        {(["light", "dark"] as const).map((look) => (
-          <button
-            type="button"
-            tabIndex={-1}
-            key={look}
-            className={`theme-preview is-${look}${choice === look ? " on" : ""}`}
-            onClick={() => pick(look)}
-          >
-            <span className="theme-preview-name">{look === "light" ? "Light" : "Dark"}</span>
-            <span className="theme-preview-bar">
-              <span className="theme-preview-spent" />
-              <span className="theme-preview-tick" />
-            </span>
-            <span className="theme-preview-figure">₹22,060</span>
-          </button>
-        ))}
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 /* ------------------------------------------------------------ pocket money */
 /* A quiet inner panel in the account view (§7.5 inner tile). Bundled before
-   index.css, so shared classes are scoped. Tokens only, so both themes follow. */
-.pocket-panel { margin-top: 14px; padding: 14px 16px; background: var(--sf2); border: 1px solid var(--ln); border-radius: 14px;
+   index.css, so shared classes are scoped. Tokens only, so all three looks follow. */
+.pocket-panel { margin-top: 14px; padding: 14px 16px; background: var(--sf2); border: 1px solid var(--ln); border-radius: 16px;
   display: flex; flex-direction: column; gap: 10px; }
 .pocket-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .pocket-actions { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -9,7 +9,7 @@
 .pocket-desc { margin: 0; flex: 1; min-width: 220px; }
 
 .pocket-status { display: flex; flex-direction: column; gap: 4px; }
-.pocket-status .figure-value { font-size: 22px; line-height: 28px; font-weight: 600; }
+.pocket-status .figure-value { font-size: 22px; line-height: 28px; }
 .pocket-status .meter .meter-fill { background: var(--tx); }
 .pocket-status.is-close .meter .meter-fill { background: var(--warn-fill); }
 .pocket-status.is-over .meter .meter-fill { background: var(--crit-fill); }

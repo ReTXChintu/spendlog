@@ -143,9 +143,9 @@ export function StatementShelf({
             <Icon name="ic-list" />
           </div>
           <p className="desc">
-            Statements arrive from the same mailbox as everything else. Scan for
-            them under Connections, and they will be filed here under the card
-            they belong to.
+            Statements arrive from the same mailbox as everything else. Press
+            Read statements, and they are filed here under the account they
+            belong to.
           </p>
         </div>
       </div>

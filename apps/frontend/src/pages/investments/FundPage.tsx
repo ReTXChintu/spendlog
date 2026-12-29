@@ -576,7 +576,7 @@ function LinkModal({ detail, onClose, apply, busy, error }: DialogProps) {
       {mine === null ? (
         <div className="inv-loading">Looking for payments…</div>
       ) : mine.length === 0 ? (
-        <p className="field-hint">No unlinked payment looks like this fund's. Open the payment from Transactions and mark it there.</p>
+        <p className="field-hint">No unlinked payment looks like this fund's. Open the payment from Spends and mark it there.</p>
       ) : (
         <div className="inv-rows">
           {mine.map((s) => (

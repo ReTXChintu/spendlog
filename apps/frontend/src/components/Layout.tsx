@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { useAuth } from "../lib/auth";
 import { Icon, IconSprite, LogoMark } from "./Icon";
 import { PerkImportWatcher } from "./PerkImportWatcher";
-import { ThemeToggle } from "./ThemeToggle";
+import { LookPicker } from "./ThemeToggle";
 import { Modal } from "../pages/investments/kit";
 
 type NavEntry = {
@@ -12,44 +12,48 @@ type NavEntry = {
   label: string;
   icon: string;
   /** Whether the current location is this entry's. */
-  match: (path: string, tab: string | null) => boolean;
+  match: (path: string) => boolean;
 };
 
+const under = (root: string) => (path: string) => path === root || path.startsWith(`${root}/`);
+
 /**
- * The places reached most, as the phone app's bottom bar has them: at the
- * top of the sidebar on a wide screen, along the bottom on a phone or a
- * tablet, where the rest of the sidebar moves behind ☰.
+ * The five places reached most, as the phone app's bottom bar has them: at
+ * the top of the sidebar on a wide screen, along the bottom on a phone or a
+ * tablet, where everything else moves behind the avatar.
  */
 const TABS: NavEntry[] = [
   { to: "/", label: "Home", icon: "ic-home", match: (p) => p === "/" },
-  { to: "/transactions", label: "Transactions", icon: "ic-list", match: (p) => p === "/transactions" },
-  { to: "/investments", label: "Invest", icon: "ic-trending-up", match: (p) => p === "/investments" || p.startsWith("/investments/") },
-  { to: "/groups", label: "Groups", icon: "ic-briefcase", match: (p) => p === "/groups" || p === "/trips" },
-  { to: "/perks", label: "Perks", icon: "ic-tag", match: (p) => p === "/perks" },
+  { to: "/transactions", label: "Spends", icon: "ic-list", match: (p) => p === "/transactions" },
+  { to: "/play", label: "Play", icon: "ic-trophy", match: under("/play") },
+  { to: "/circle", label: "Circle", icon: "ic-users", match: under("/circle") },
+  { to: "/perks", label: "Deals", icon: "ic-tag", match: (p) => p === "/perks" },
 ];
 
-/** The menu behind ☰, in the phone app's order: money first, then the rest. */
 const MONEY: NavEntry[] = [
-  { to: "/accounts", label: "Accounts & cards", icon: "ic-credit-card", match: (p) => p === "/accounts" || p.endsWith("/passbook") },
+  { to: "/investments", label: "Wealth", icon: "ic-trending-up", match: under("/investments") },
+  { to: "/accounts", label: "Accounts & cards", icon: "ic-credit-card", match: under("/accounts") },
   { to: "/budget", label: "Budget", icon: "ic-target", match: (p) => p === "/budget" },
   { to: "/subscriptions", label: "Subscriptions", icon: "ic-repeat", match: (p) => p === "/subscriptions" },
   { to: "/loans", label: "Loans & EMIs", icon: "ic-banknote", match: (p) => p === "/loans" },
-  { to: "/people", label: "People", icon: "ic-users", match: (p) => p === "/people" },
-  { to: "/family", label: "Family", icon: "ic-shield", match: (p) => p === "/family" },
   { to: "/savings-goals", label: "Savings goals", icon: "ic-piggy-bank", match: (p) => p === "/savings-goals" },
 ];
 
-/** What the web has beyond the phone's menu: reading the ledger in other ways. */
+/** Reading the ledger in other ways. */
 const INSIGHTS: NavEntry[] = [
-  { to: "/?tab=analytics", label: "Analytics", icon: "ic-bar-chart", match: () => false },
+  { to: "/insights", label: "Insights", icon: "ic-bar-chart", match: (p) => p === "/insights" },
   { to: "/merchants", label: "Merchants", icon: "ic-bag", match: (p) => p === "/merchants" },
   { to: "/flagged", label: "Entries to check", icon: "ic-alert-triangle", match: (p) => p === "/flagged" },
 ];
 
-const REST: NavEntry[] = [
+const YOU: NavEntry[] = [
+  { to: "/ask", label: "Ask AI", icon: "ic-sparkles", match: (p) => p === "/ask" },
   { to: "/settings", label: "Settings", icon: "ic-sliders", match: (p) => p === "/settings" },
   { to: "/about", label: "About", icon: "ic-info", match: (p) => p === "/about" },
 ];
+
+/** Everything that is not on the bottom bar, as the tiles of the menu. */
+const EVERYTHING: NavEntry[] = [...MONEY, ...INSIGHTS, ...YOU];
 
 /** Two initials for the avatar, from a name or, failing that, the email. */
 function initials(user: { name?: string | null; email?: string } | null): string {
@@ -63,21 +67,29 @@ function initials(user: { name?: string | null; email?: string } | null): string
 export function Layout() {
   const { user, logout } = useAuth();
   const location = useLocation();
-  const tab = new URLSearchParams(location.search).get("tab");
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmingLogout, setConfirmingLogout] = useState(false);
+  const menuButton = useRef<HTMLButtonElement | null>(null);
+  const menuClose = useRef<HTMLButtonElement | null>(null);
 
   // A place picked from the menu closes it.
   useEffect(() => setMenuOpen(false), [location.pathname, location.search]);
   useEffect(() => {
     if (!menuOpen) return;
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setMenuOpen(false);
+    menuClose.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenuOpen(false);
+      menuButton.current?.focus();
+    };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [menuOpen]);
 
+  const path = location.pathname;
+
   const link = (item: NavEntry, className: string) => {
-    const active = item.match(location.pathname, tab);
+    const active = item.match(path);
     return (
       <Link key={item.to} to={item.to} className={`${className}${active ? " active" : ""}`} aria-current={active ? "page" : undefined}>
         <Icon name={item.icon} />
@@ -86,16 +98,37 @@ export function Layout() {
     );
   };
 
+  /** Play is the brand's own place: filled, where the others are tinted. */
+  const tabLink = (item: NavEntry, className: string) => {
+    const active = item.match(path);
+    const play = item.to === "/play";
+    return (
+      <Link
+        key={item.to}
+        to={item.to}
+        className={`${className}${play ? " is-play" : ""}${active ? " active" : ""}`}
+        aria-current={active ? "page" : undefined}
+      >
+        <span className="nav-glyph" aria-hidden="true">
+          <Icon name={item.icon} />
+        </span>
+        <span>{item.label}</span>
+      </Link>
+    );
+  };
+
+  const name = user?.name?.trim() || "Your profile";
+
   return (
     <>
       <IconSprite />
-      {/* Here, not on the perks page, so "done reading" reaches you anywhere. */}
+      {/* Here, not on the Deals page, so "done reading" reaches you anywhere. */}
       <PerkImportWatcher />
       <div id="app-shell">
-        {/* A wide screen: everything in the sidebar, in the menu's order. */}
+        {/* A wide screen: everything in the sidebar. */}
         <aside className="sidebar">
           <Link to="/" className="brand-mark" aria-label="SpendLog home">
-            <LogoMark />
+            <LogoMark size={40} />
             <span className="brand-word">SpendLog</span>
           </Link>
 
@@ -105,54 +138,59 @@ export function Layout() {
           </Link>
 
           <nav className="nav" aria-label="Main">
-            {TABS.map((item) => link(item, "nav-item"))}
+            {TABS.map((item) => tabLink(item, "nav-item"))}
             <div className="nav-group">Money</div>
             {MONEY.map((item) => link(item, "nav-item"))}
             <div className="nav-group">Insights</div>
             {INSIGHTS.map((item) => link(item, "nav-item"))}
+            <div className="nav-group">You</div>
+            {YOU.map((item) => link(item, "nav-item"))}
           </nav>
 
           <div className="nav-foot">
-            {REST.map((item) => link(item, "nav-item"))}
-            <ThemeToggle />
-            <Link to="/profile" className={`nav-user${location.pathname === "/profile" ? " active" : ""}`}>
-              <span className="nav-avatar" aria-hidden="true">
-                {initials(user)}
-              </span>
-              <span className="nav-user-meta">
-                <span className="nav-user-name">{user?.name ?? "Your profile"}</span>
-                <span className="nav-user-email">{user?.email ?? ""}</span>
-              </span>
-            </Link>
-            <button className="nav-item nav-logout" onClick={() => setConfirmingLogout(true)}>
-              <Icon name="ic-log-out" />
-              <span>Log out</span>
-            </button>
+            <LookPicker compact />
+            <div className="nav-foot-row">
+              <Link to="/profile" className={`nav-user${path === "/profile" ? " active" : ""}`}>
+                <span className="nav-avatar" aria-hidden="true">
+                  {initials(user)}
+                </span>
+                <span className="nav-user-meta">
+                  <span className="nav-user-name">{name}</span>
+                  <span className="nav-user-email">{user?.email ?? ""}</span>
+                </span>
+              </Link>
+              <button className="nav-logout" onClick={() => setConfirmingLogout(true)} aria-label="Log out" title="Log out">
+                <Icon name="ic-log-out" />
+              </button>
+            </div>
           </div>
         </aside>
 
         <div className="shell-main">
-          {/* A phone or a tablet: ☰ and the logo up top, as the app has them. */}
+          {/* A phone or a tablet: the logo, Ask AI, and the avatar that opens
+              Everything, as the app has them. */}
           <header className="topbar">
-            <button
-              className="topbar-menu"
-              aria-label="Open the menu"
-              aria-expanded={menuOpen}
-              aria-controls="app-menu"
-              onClick={() => setMenuOpen(true)}
-            >
-              <Icon name="ic-menu" />
-            </button>
             <Link to="/" className="brand-mark" aria-label="SpendLog home">
-              <LogoMark />
+              <LogoMark size={32} />
               <span className="brand-word">SpendLog</span>
             </Link>
             <div className="topbar-end">
-              <Link to="/ask" className={`topbar-ask${location.pathname === "/ask" ? " active" : ""}`}>
+              <Link to="/ask" className={`topbar-ask${path === "/ask" ? " active" : ""}`} aria-label="Ask AI">
                 <Icon name="ic-sparkles" />
                 <span>Ask AI</span>
               </Link>
-              <ThemeToggle />
+              <button
+                ref={menuButton}
+                className="topbar-menu"
+                aria-label="Open the menu: everything else"
+                aria-expanded={menuOpen}
+                aria-controls="app-menu"
+                onClick={() => setMenuOpen(true)}
+              >
+                <span className="nav-avatar" aria-hidden="true">
+                  {initials(user)}
+                </span>
+              </button>
             </div>
           </header>
 
@@ -167,40 +205,69 @@ export function Layout() {
 
         {/* A phone or a tablet: the five places along the bottom. */}
         <nav className="tabbar" aria-label="Main">
-          {TABS.map((item) => link(item, "tabbar-item"))}
+          {TABS.map((item) => tabLink(item, "tabbar-item"))}
         </nav>
       </div>
 
       <div className={`drawer-scrim${menuOpen ? " open" : ""}`} onClick={() => setMenuOpen(false)} aria-hidden="true" />
-      <aside id="app-menu" className={`drawer${menuOpen ? " open" : ""}`} aria-label="Menu" aria-hidden={!menuOpen}>
+      {/* "Everything": the places that are not on the bar, as tiles. */}
+      <aside
+        id="app-menu"
+        className={`drawer${menuOpen ? " open" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Everything"
+        aria-hidden={!menuOpen}
+      >
         <div className="drawer-head">
-          <Link to="/profile" className="drawer-profile">
-            <span className="nav-avatar drawer-avatar" aria-hidden="true">
-              {initials(user)}
-            </span>
-            <span className="drawer-who">
-              <span className="drawer-name">{user?.name ?? "Your profile"}</span>
-              <span className="drawer-email">{user?.email ?? ""}</span>
-            </span>
-            <Icon name="ic-chevron-right" />
-          </Link>
-          <button className="drawer-close" aria-label="Close the menu" onClick={() => setMenuOpen(false)}>
+          <h2 className="drawer-title">Everything</h2>
+          <button ref={menuClose} className="drawer-close" aria-label="Close the menu" onClick={() => setMenuOpen(false)}>
             <Icon name="ic-x" />
           </button>
         </div>
-        <nav className="drawer-nav">
-          <div className="nav-group">Money</div>
-          {MONEY.map((item) => link(item, "nav-item"))}
-          <div className="nav-group">Insights</div>
-          {INSIGHTS.map((item) => link(item, "nav-item"))}
-          <div className="drawer-rule" />
-          {REST.map((item) => link(item, "nav-item"))}
-          <button className="nav-item nav-logout" onClick={() => setConfirmingLogout(true)}>
-            <Icon name="ic-log-out" />
-            <span>Log out</span>
+        <div className="drawer-body">
+          <Link to="/profile" className="drawer-profile">
+            <span className="drawer-avatar" aria-hidden="true">
+              {initials(user)}
+            </span>
+            <span className="drawer-who">
+              <span className="drawer-name">{name}</span>
+              <span className="drawer-email">{user?.email || "View profile"}</span>
+            </span>
+            <Icon name="ic-chevron-right" />
+          </Link>
+
+          <nav className="drawer-tiles" aria-label="Everything else">
+            {EVERYTHING.map((item) => {
+              const active = item.match(path);
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={`drawer-tile${active ? " active" : ""}`}
+                  aria-current={active ? "page" : undefined}
+                >
+                  <span className="drawer-tile-icon" aria-hidden="true">
+                    <Icon name={item.icon} />
+                  </span>
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="drawer-look">
+            <p className="t-label">Look</p>
+            <LookPicker compact />
+          </div>
+
+          <button className="btn btn-block drawer-logout" onClick={() => setConfirmingLogout(true)}>
+            <Icon name="ic-log-out" /> Log out
           </button>
-        </nav>
-        <p className="drawer-foot">SpendLog {__APP_VERSION__}</p>
+        </div>
+        <p className="drawer-foot">
+          <LogoMark size={24} /> SpendLog {__APP_VERSION__}
+        </p>
       </aside>
 
       {confirmingLogout && (

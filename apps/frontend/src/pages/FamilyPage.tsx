@@ -113,7 +113,7 @@ export function FamilyPage() {
           </div>
 
           <p className="field-hint family-howto">
-            To mark a payment, open it on Transactions and tick who it was for under <b>For family</b>. One payment can be
+            To mark a payment, open it on Spends and tick who it was for under <b>For family</b>. One payment can be
             split between several people.
           </p>
         </div>

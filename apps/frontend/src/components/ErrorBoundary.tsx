@@ -68,7 +68,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
                 <Icon name="ic-sync" /> Reload
               </button>
               <a className="btn" href="/">
-                Go to the dashboard
+                Go to Home
               </a>
             </div>
 

@@ -38,8 +38,10 @@ export function InvestmentsPage() {
   return (
     <section className="screen inv-screen">
       <div className="screen-header">
-        <h1 className="screen-title">Investments</h1>
-        <span className="screen-header-note">Values at the latest NAV and IBJA rate</span>
+        <div className="screen-heading">
+          <h1 className="screen-title">Wealth</h1>
+          <p className="screen-sub">Funds, gold, deposits, IPOs, goals and advice. Values at the latest NAV and IBJA rate.</p>
+        </div>
       </div>
 
       <div className="tabs inv-tabs" role="tablist" aria-label="Investments">

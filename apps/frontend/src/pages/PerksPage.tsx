@@ -144,7 +144,7 @@ export function PerksPage() {
   return (
     <section className="screen perks-screen">
       <div className="screen-header">
-        <h1 className="screen-title">Perks</h1>
+        <h1 className="screen-title">Deals</h1>
         {perks.length > 0 && (
           <span className="badge badge-neutral">
             {coupons} {coupons === 1 ? "coupon" : "coupons"}

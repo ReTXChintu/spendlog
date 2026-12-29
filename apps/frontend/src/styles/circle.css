@@ -1,0 +1,15 @@
+/* Circle: Family, Groups and People under one header. Each tab is the page
+ * it always was; under Circle its own title is dropped and its header
+ * becomes a row of controls above its content. Tokens only.
+ */
+.screen-header.circle-header .tabs { margin: 0 0 0 auto; }
+@media (max-width: 720px) {
+  .screen-header.circle-header .tabs { margin: 0; width: 100%; }
+  .screen-header.circle-header .tab { flex: 1; padding: 0 10px; }
+}
+
+.circle-body .screen-header { min-height: 0; margin: 0 0 16px; padding: 0; background: none; }
+.circle-body .screen-title { display: none; }
+/* A header that held nothing but its title leaves no gap behind. */
+.circle-body .screen-header:not(:has(> :not(.screen-title))) { display: none; }
+.circle-body .screen-header .screen-actions:first-of-type { margin-left: auto; }

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { BudgetEditor } from "../components/budget/BudgetEditor";
-import { MonthlyBudgetCard } from "../components/budget/MonthlyBudgetCard";
+import { BudgetDetailsCard, MonthlyBudgetCard } from "../components/budget/MonthlyBudgetCard";
 import { CardPicker } from "../components/CardPicker";
+import { EditTransactionModal } from "../components/EditTransactionModal";
 import { EarmarksCard } from "../components/home/EarmarksCard";
 import { FamilyCard } from "../components/home/FamilyCard";
 import { PlanWarnings } from "../components/home/PlanWarnings";
@@ -14,25 +15,29 @@ import { Wallet } from "../components/wallet/Wallet";
 import { api } from "../lib/api";
 import { formatMoney, formatMoneyShort, formatShortDate } from "../lib/format";
 import {
+  Account,
+  Category,
   DashboardData,
   FixedCommitment,
   Loan,
   PocketMoneyStatus,
+  Transaction,
   UpcomingBill,
   commitmentAmountLabel,
 } from "../types";
 
 /**
- * The Dashboard tab of Home: what you need to know now.
+ * Home, today: what you need to know now.
  *
  * Everything here passes one test — could you act on it before closing the
  * app? A card near its limit changes which card comes out of the wallet; a
- * chart of last March changes nothing, and lives on the Analytics tab.
+ * chart of last March changes nothing, and lives on Insights.
  *
- * Laid out as the design lays it out: the month's "Free to spend" hero
- * beside the "Needs you" queue, then the wallet of cards and accounts
- * across the full width, then this month's figures and the card to use
- * today, then fixed costs, loans and earmarked money.
+ * Laid out as the design lays it out: the month's "Safe to spend today"
+ * hero beside the "Needs you" queue, the budget's detail under them, then
+ * the wallet of cards and accounts across the full width, then this
+ * month's figures and the card to use today, then fixed costs, loans and
+ * earmarked money.
  *
  * One request draws the whole thing. Seven round trips to paint the screen
  * you land on is the slowest possible place to spend them.
@@ -43,6 +48,13 @@ export function DashboardTab() {
   const [editingLoan, setEditingLoan] = useState<Loan | null>(null);
   // The budget editor, and the total it starts from when there is none yet.
   const [editingBudget, setEditingBudget] = useState<{ startFromMinor: number | null } | null>(null);
+  // One of the month's biggest payments, open in the editor, with what the editor needs.
+  const [editingPayment, setEditingPayment] = useState<{
+    transaction: Transaction;
+    categories: Category[];
+    accounts: Account[];
+  } | null>(null);
+  const navigate = useNavigate();
 
   const load = useCallback(() => {
     api
@@ -55,6 +67,21 @@ export function DashboardTab() {
   }, []);
 
   useEffect(load, [load]);
+
+  // Opens a payment where it can be checked or corrected. If it can't be
+  // fetched just now, Spends has it.
+  async function openPayment(transactionId: string) {
+    try {
+      const [transaction, categories, accounts] = await Promise.all([
+        api.get<Transaction>(`/transactions/${transactionId}`),
+        api.get<Category[]>("/categories"),
+        api.get<Account[]>("/accounts"),
+      ]);
+      setEditingPayment({ transaction, categories, accounts });
+    } catch {
+      navigate("/transactions");
+    }
+  }
 
   async function togglePaid(commitment: FixedCommitment, paid: boolean) {
     await api.post(`/budget/commitments/${commitment.id}/paid`, { paid }).catch(() => undefined);
@@ -98,18 +125,22 @@ export function DashboardTab() {
 
   return (
     <div className="home-dash">
-      <div className="flow">
-        {budget && (
-          <div className="span-8">
-            <MonthlyBudgetCard
-              budget={budget}
-              onEdit={(startFromMinor) => setEditingBudget({ startFromMinor: startFromMinor ?? null })}
-              onSaved={load}
-            />
+      <div className="home-top">
+        {(budget || (data.planWarnings ?? []).length > 0) && (
+          <div className="stack home-top-main">
+            {budget && (
+              <MonthlyBudgetCard
+                budget={budget}
+                onEdit={(startFromMinor) => setEditingBudget({ startFromMinor: startFromMinor ?? null })}
+                onSaved={load}
+              />
+            )}
+            {/* The plan's broken rules, while there is still month left to fix them. */}
+            <PlanWarnings warnings={data.planWarnings ?? []} />
           </div>
         )}
 
-        <div className="span-4 stack">
+        <div className="stack home-top-side">
           {/* Jobs before figures: the things that want doing are the reason
               to have opened the app at all. */}
           <NeedsYou
@@ -119,11 +150,18 @@ export function DashboardTab() {
             bills={bills}
             pocketMoney={pocketMoney}
           />
-
-          {/* The plan's broken rules, while there is still month left to fix them. */}
-          <PlanWarnings warnings={data.planWarnings ?? []} />
         </div>
       </div>
+
+      {/* Where the budget went: limits, the biggest payments, the bucket, what renews. */}
+      {budget && (
+        <BudgetDetailsCard
+          budget={budget}
+          subscriptions={data.subscriptions}
+          onEdit={() => setEditingBudget({ startFromMinor: null })}
+          onOpenPayment={openPayment}
+        />
+      )}
 
       {/* What there is, card by card and account by account: every other
           figure on the page is a question about it. */}
@@ -141,7 +179,7 @@ export function DashboardTab() {
           </div>
 
           <div className="tile-grid home-tiles">
-            <Link className="stat-tile" to="/?tab=analytics">
+            <Link className="stat-tile" to="/insights">
               <span className="label">
                 <Icon name="ic-list" /> Spent so far
               </span>
@@ -205,7 +243,7 @@ export function DashboardTab() {
             )}
 
             {owed.balanceMinor !== 0 && (
-              <Link className="stat-tile" to="/people">
+              <Link className="stat-tile" to="/circle?tab=people">
                 <span className="label">
                   <Icon name="ic-users" /> Split bills
                 </span>
@@ -378,6 +416,24 @@ export function DashboardTab() {
         />
       )}
 
+      {editingPayment && (
+        <EditTransactionModal
+          key={editingPayment.transaction.id}
+          transaction={editingPayment.transaction}
+          categories={editingPayment.categories}
+          accounts={editingPayment.accounts}
+          onSaved={() => {
+            setEditingPayment(null);
+            load();
+          }}
+          onDeleted={() => {
+            setEditingPayment(null);
+            load();
+          }}
+          onClose={() => setEditingPayment(null)}
+        />
+      )}
+
       {editingLoan && (
         <LoanModal
           loan={editingLoan}
@@ -397,14 +453,14 @@ function HomeSkeleton() {
   return (
     <div className="home-dash" aria-busy="true">
       <p className="skel-caption">Loading your month…</p>
-      <div className="flow">
-        <div className="card card-hero span-8 home-skel">
+      <div className="home-top">
+        <div className="card card-hero home-skel">
           <span className="skel skel-line" style={{ width: "24%" }} />
-          <span className="skel" style={{ width: "40%", height: 44 }} />
+          <span className="skel" style={{ width: "40%", height: 56 }} />
           <span className="skel skel-line sm" style={{ width: "32%" }} />
           <span className="skel" style={{ width: "100%", height: 14, borderRadius: 7 }} />
         </div>
-        <div className="card span-4 home-skel">
+        <div className="card home-skel">
           {[0, 1, 2].map((row) => (
             <div className="skel-row" key={row}>
               <span className="skel skel-circle" />
@@ -423,9 +479,13 @@ function HomeSkeleton() {
 
 type Job = { to: string; icon: string; tone: "ac" | "warn" | "crit" | "neutral"; text: string; verb: string; urgent?: boolean };
 
+/** How many jobs show before "Show N more", so a busy day reads as a short list. */
+const JOBS_SHOWN = 4;
+
 /**
  * "Needs you": the jobs, as a calm queue of rows, each with one verb-led
- * action. An empty queue is one quiet line.
+ * action. Four are shown; the rest wait behind "Show N more". An empty
+ * queue is one quiet line.
  */
 function NeedsYou({
   needsCategory,
@@ -440,6 +500,7 @@ function NeedsYou({
   bills: UpcomingBill[];
   pocketMoney: (PocketMoneyStatus & { accountId: string; name: string })[];
 }) {
+  const [showAll, setShowAll] = useState(false);
   const jobs: Job[] = [];
 
   if (needsCategory.yesterday > 0) {
@@ -519,6 +580,9 @@ function NeedsYou({
     });
   }
 
+  const shown = showAll || jobs.length <= JOBS_SHOWN ? jobs : jobs.slice(0, JOBS_SHOWN);
+  const hidden = jobs.length - shown.length;
+
   return (
     <section className="card needs" aria-labelledby="needs-title">
       <div className="card-head">
@@ -530,7 +594,7 @@ function NeedsYou({
         <p className="needs-empty">Nothing needs you right now.</p>
       ) : (
         <ul className="needs-list">
-          {jobs.map((job) => (
+          {shown.map((job) => (
             <li className="list-row" key={job.text}>
               <span className={`icon-tile tile-${job.tone}`} aria-hidden="true">
                 <Icon name={job.icon} />
@@ -546,6 +610,11 @@ function NeedsYou({
             </li>
           ))}
         </ul>
+      )}
+      {hidden > 0 && (
+        <button type="button" className="btn btn-block needs-more" onClick={() => setShowAll(true)}>
+          Show {hidden} more
+        </button>
       )}
     </section>
   );

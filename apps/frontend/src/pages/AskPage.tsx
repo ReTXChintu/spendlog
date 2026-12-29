@@ -89,7 +89,7 @@ export function AskPage() {
     return (
       <section className="screen">
         <div className="screen-header">
-          <h1 className="screen-title">Ask</h1>
+          <h1 className="screen-title">Ask AI</h1>
         </div>
         <StateBlock
           icon="ic-wifioff"
@@ -111,7 +111,7 @@ export function AskPage() {
     return (
       <section className="screen">
         <div className="screen-header">
-          <h1 className="screen-title">Ask</h1>
+          <h1 className="screen-title">Ask AI</h1>
         </div>
         <StateBlock
           icon="ic-spark"
@@ -130,7 +130,7 @@ export function AskPage() {
   return (
     <section className="screen ask-screen">
       <div className="screen-header">
-        <h1 className="screen-title">Ask</h1>
+        <h1 className="screen-title">Ask AI</h1>
         <div className="screen-actions">
           {turns.length > 0 && (
             <button className="btn" onClick={() => setTurns([])} disabled={asking}>

@@ -128,7 +128,7 @@ export function PeoplePicker({
                 : needle
                   ? `No one called “${query.trim()}”.`
                   : "Everyone's already picked."}{" "}
-              <Link to="/people">Add people</Link>
+              <Link to="/circle?tab=people">Add people</Link>
             </p>
           )}
         </div>

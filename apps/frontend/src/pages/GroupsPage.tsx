@@ -65,7 +65,7 @@ function plural(count: number, one: string, many = `${one}s`): string {
 export function LegacyTripsRedirect() {
   const [params] = useSearchParams();
   const id = params.get("trip") ?? params.get("group");
-  return <Navigate to={id ? `/groups?group=${encodeURIComponent(id)}` : "/groups"} replace />;
+  return <Navigate to={id ? `/circle?tab=groups&group=${encodeURIComponent(id)}` : "/circle?tab=groups"} replace />;
 }
 
 /**

@@ -31,9 +31,9 @@
   border:2px solid transparent;transition:background var(--dur-fast) var(--ease)}
 .tx-hero-input:hover{background:var(--sf2)}
 .tx-hero-input:focus-within{border-color:var(--ac);background:var(--sf)}
-.tx-hero-sign{font-size:34px;line-height:40px;font-weight:600;letter-spacing:-.02em;color:var(--tx)}
+.tx-hero-sign{font-size:34px;line-height:40px;font-weight:800;letter-spacing:0;color:var(--tx); font-family:var(--font-display)}
 .tx-hero-input input{flex:1;min-width:0;width:100%;padding:0;border:none;outline:none;background:transparent;color:var(--tx);
-  font:inherit;font-size:34px;line-height:40px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums lining-nums}
+  font:inherit;font-family:var(--font-display);font-size:34px;line-height:40px;font-weight:800;letter-spacing:0}
 .tx-hero.is-credit .tx-hero-sign,.tx-hero.is-credit input{color:var(--good)}
 .tx-dir{flex-shrink:0;width:148px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .tx-dir button{min-height:40px}
@@ -56,7 +56,7 @@
   font-weight:500;background:var(--sf);border:1px solid var(--ln2);border-radius:var(--r-full);color:var(--tx);cursor:pointer;
   font-family:inherit}
 .preset-chip:hover{background:var(--sf2)}
-.preset-chip.is-current{background:var(--tx);border-color:var(--tx);color:var(--bg)}
+.preset-chip.is-current{background:var(--ac-fill);border-color:var(--ac-fill);color:var(--ac-fill-tx)}
 .preset-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
 .preset-remove{border:none;background:none;padding:0 0 0 2px;color:var(--tx3);font-size:16px;line-height:1;cursor:pointer}
 .preset-remove:hover{color:var(--crit)}
@@ -134,8 +134,8 @@
   transition:background var(--dur) var(--ease)}
 .tx-switch-track::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:10px;background:var(--sf);
   transition:transform var(--dur) var(--ease)}
-.tx-switch input:checked+.tx-switch-track{background:var(--ac)}
-.tx-switch input:checked+.tx-switch-track::after{transform:translateX(18px);background:var(--ac-tx)}
+.tx-switch input:checked+.tx-switch-track{background:var(--ac-fill)}
+.tx-switch input:checked+.tx-switch-track::after{transform:translateX(18px);background:var(--ac-fill-tx)}
 .tx-switch input:focus-visible+.tx-switch-track{outline:3px solid var(--ac);outline-offset:3px}
 
 /* ---------------------------------------------------------------- footer */

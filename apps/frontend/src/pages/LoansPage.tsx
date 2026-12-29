@@ -28,8 +28,10 @@ export function LoansPage() {
   return (
     <section className="screen inv-screen">
       <div className="screen-header">
-        <h1 className="screen-title">Loans & EMIs</h1>
-        <span className="screen-header-note">Everything you pay back a month at a time</span>
+        <div className="screen-heading">
+          <h1 className="screen-title">Loans & EMIs</h1>
+          <p className="screen-sub">Everything you pay back a month at a time</p>
+        </div>
         <div className="screen-actions">
           <button className="btn btn-primary" onClick={() => setEditing({ loan: null })}>
             <Icon name="ic-plus" /> Add a loan

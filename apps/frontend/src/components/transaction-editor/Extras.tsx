@@ -519,9 +519,9 @@ export function useExtras(args: ExtrasArgs) {
           </button>
         ))}
       </div>
-      {invest === "deposit" && partList(deposits, depositParts, setDepositParts, "No RDs or FDs yet — add one in Investments.")}
+      {invest === "deposit" && partList(deposits, depositParts, setDepositParts, "No RDs or FDs yet — add one in Wealth.")}
       {invest === "gold" &&
-        partList(metals, metalParts, setMetalParts, "No gold or silver yet — add what you hold in Investments.", (id) =>
+        partList(metals, metalParts, setMetalParts, "No gold or silver yet — add what you hold in Wealth.", (id) =>
           toMinor(metalParts[id] ?? "") > 0 ? (
             <input
               className="tx-part-amount"
@@ -533,7 +533,7 @@ export function useExtras(args: ExtrasArgs) {
             />
           ) : null
         )}
-      {invest === "fund" && partList(funds, fundParts, setFundParts, "No mutual funds yet — add one in Investments.")}
+      {invest === "fund" && partList(funds, fundParts, setFundParts, "No mutual funds yet — add one in Wealth.")}
       {invest === "goal" && (
         <>
           <span className="field-hint">Marked as moved to your own account — money put towards a goal isn't spending.</span>

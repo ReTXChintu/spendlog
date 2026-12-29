@@ -87,6 +87,8 @@ export function IconSprite() {
       <symbol id="ic-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" /><path d="M11 18h2" /></symbol>
       <symbol id="ic-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></symbol>
       <symbol id="ic-wifioff" viewBox="0 0 24 24"><path d="M2 8.5a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8.5 15.5a6 6 0 0 1 7 0M12 19h.01M3 3l18 18" /></symbol>
+      <symbol id="ic-coin" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 8h6M9 11h6M9 8h2.5a2.5 2.5 0 0 1 0 5H9l4.5 4" /></symbol>
+      <symbol id="ic-flame" viewBox="0 0 24 24"><path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z" /></symbol>
       <symbol id="ic-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></symbol>
       <symbol id="ic-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" /></symbol>
       <symbol id="ic-google" viewBox="0 0 24 24"><path fill="#4285F4" stroke="none" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2c-.3 1.4-1.1 2.6-2.4 3.4v2.8h3.9c2.3-2.1 3.3-5.2 3.3-8.3Z" /><path fill="#34A853" stroke="none" d="M12 24c3.2 0 5.9-1.1 7.8-2.9l-3.9-2.8c-1.1.7-2.4 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.6v2.9C3.5 21.3 7.4 24 12 24Z" /><path fill="#FBBC05" stroke="none" d="M5.6 14.7c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V7.4H1.6C.8 9 .3 10.9.3 12.9s.5 3.9 1.3 5.5l4-3.7Z" /><path fill="#EA4335" stroke="none" d="M12 4.8c1.7 0 3.3.6 4.5 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.4 0 3.5 2.7 1.6 6.6l4 3.1c.9-2.7 3.4-4.9 6.4-4.9Z" /></symbol>
@@ -118,12 +120,18 @@ export function Icon({
   );
 }
 
-/** The SpendLog mark: a 28 px accent square with ledger lines and a cursor. */
-export function LogoMark({ size = 28 }: { size?: number }) {
+/**
+ * The SpendLog mark, logo B, the "rising log" (docs/redesign-2026-12): three
+ * ledger lines that grow as they go up, on a rounded plate. Drawn on a 48
+ * grid in the look's highlight colours, so it follows the look.
+ */
+export function LogoMark({ size = 32 }: { size?: number }) {
   return (
-    <svg className="logo-mark" width={size} height={size} viewBox="0 0 28 28" aria-hidden="true" focusable="false">
-      <rect width="28" height="28" rx="8" fill="var(--ac)" />
-      <path d="M7 10.5h14M7 17.5h8M18.5 14v7" stroke="var(--ac-tx)" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+    <svg className="logo-mark" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <rect width="48" height="48" rx="14" fill="var(--hi)" />
+      <rect x="11" y="12.5" width="27" height="6.5" rx="3.25" fill="var(--hi-tx)" />
+      <rect x="11" y="20.75" width="19" height="6.5" rx="3.25" fill="var(--hi-tx)" />
+      <rect x="11" y="29" width="11" height="6.5" rx="3.25" fill="var(--hi-tx)" />
     </svg>
   );
 }

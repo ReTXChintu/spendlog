@@ -658,8 +658,34 @@ export interface MonthlyBudgetStatus {
     categories: { categoryId: string | null; name: string; spentMinor: number }[];
   } | null;
   bucket: { configured: false } | { configured: true; balanceMinor: number; balanceIfMonthEndedNowMinor: number };
+  /** The month's biggest payments by what they count. Absent from an older server. */
+  topPayments?: TopPayment[];
   /** A starting figure for setting one up, from what recent months cost. */
   suggestedMonthlyMinor: number | null;
+}
+
+/** One of a month's biggest payments, on what it counts against the budget. */
+export interface TopPayment {
+  id: string;
+  merchant: string | null;
+  categoryName: string | null;
+  occurredAt: string;
+  /** What left the account, and the part of it that counts: less for a split or a refund. */
+  amountMinor: number;
+  countedAmountMinor: number;
+}
+
+/** What renews: the monthly total, and what this month still takes. */
+export interface SubscriptionTotals {
+  activeCount: number;
+  monthlyMinor: number;
+  yearlyMinor: number;
+  month: { key?: string; from?: string; to?: string; label: string };
+  dueThisMonthMinor: number;
+  dueThisMonthCount: number;
+  paidThisMonthMinor: number;
+  upcomingThisMonthMinor: number;
+  alertCount: number;
 }
 
 /** The savings bucket: every month's leftover, newest month first. */
@@ -1120,6 +1146,8 @@ export interface DashboardData {
   /// The monthly budget. Optional because a page can outlive the server
   /// build that added it.
   budget?: MonthlyBudgetStatus;
+  /// What renews, for its line beside the budget. Optional, like budget.
+  subscriptions?: SubscriptionTotals;
   /// Every card and bank account as a face, for the wallet. Optional, like budget.
   wallet?: { cards: CardFace[]; banks: BankFace[] };
   cards: CardStatus[];

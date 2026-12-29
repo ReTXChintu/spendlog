@@ -8,7 +8,7 @@
 .people-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .people-total{border-radius:var(--r-lg);padding:14px;background:var(--sunk);display:flex;flex-direction:column;gap:2px;min-width:0}
 .people-total.is-owed{background:var(--good-soft)}
-.people-total-value{font-size:22px;line-height:28px;font-weight:600;color:var(--tx)}
+.people-total-value{font-size:22px;line-height:28px;font-weight:800;color:var(--tx); font-family:var(--font-display)}
 .people-total.is-owed .people-total-value{color:var(--good)}
 .people-total-note{font-size:12px;line-height:16px;color:var(--tx3)}
 
@@ -46,7 +46,7 @@
 .people-detail-who{flex:1;min-width:220px}
 .people-detail-sub{margin:4px 0 0;font-size:13px;line-height:18px;color:var(--tx2)}
 .people-detail-figure{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
-.people-big{font-size:44px;line-height:52px;font-weight:600;letter-spacing:-.02em;color:var(--tx)}
+.people-big{font-size:44px;line-height:52px;font-weight:800;letter-spacing:0;color:var(--tx); font-family:var(--font-display)}
 .people-big.is-owed{color:var(--good)}
 .people-big.is-settled{font-size:22px;line-height:28px;color:var(--tx3)}
 .people-detail-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}

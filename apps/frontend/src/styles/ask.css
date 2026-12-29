@@ -32,10 +32,10 @@
 @keyframes ask-blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.ask-dots i{animation:none;opacity:.6}}
 
-.ask-composer{position:sticky;bottom:0;display:flex;gap:8px;align-items:flex-end;margin:0 -32px;padding:16px 32px 24px;
+.ask-composer{position:sticky;bottom:0;display:flex;gap:8px;align-items:flex-end;margin:0 calc(-1 * var(--page-pad));padding:16px var(--page-pad) 24px;
   background:var(--bg);border-top:1px solid var(--ln)}
 .ask-composer textarea{flex:1;min-height:48px !important;max-height:160px;resize:vertical;font:inherit;font-size:15px;line-height:22px;
   padding:12px 14px !important}
 .ask-composer textarea:focus{padding:11px 13px !important}
-@media (max-width:1023px){.ask-composer{margin:0 -24px;padding:12px 24px 16px}}
-@media (max-width:599px){.ask-composer{margin:0 -16px;padding:12px 16px}.ask-msg{max-width:92%}}
+@media (max-width:1023px){.ask-composer{padding-top:12px;padding-bottom:16px}}
+@media (max-width:599px){.ask-composer{padding-bottom:12px}.ask-msg{max-width:92%}}

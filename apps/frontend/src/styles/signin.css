@@ -5,9 +5,9 @@
 .signin-brand{flex:1 1 520px;min-width:0;background:var(--sf2);border-right:1px solid var(--ln);padding:40px 48px;
   display:flex;flex-direction:column;gap:32px}
 .signin-lockup{display:flex;align-items:center;gap:10px}
-.signin-lockup .word{font-size:18px;line-height:24px;font-weight:700;letter-spacing:-.01em;color:var(--tx)}
+.signin-lockup .word{font-size:18px;line-height:24px;font-weight:800;letter-spacing:0;color:var(--tx); font-family:var(--font-display)}
 .signin-pitch{display:flex;flex-direction:column;gap:16px;max-width:560px}
-.signin-headline{margin:0;font-size:40px;line-height:48px;font-weight:600;letter-spacing:-.02em;color:var(--tx)}
+.signin-headline{margin:0;font-size:40px;line-height:48px;font-weight:800;letter-spacing:0;color:var(--tx); font-family:var(--font-display)}
 .signin-tagline{margin:0;font-size:15px;line-height:24px;color:var(--tx2)}
 .signin-benefits{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
 .signin-benefits li{display:flex;align-items:center;gap:12px;font-size:14px;line-height:20px;color:var(--tx)}
@@ -16,7 +16,7 @@
 .glimpse-card{background:var(--sf);border:1px solid var(--ln);border-radius:var(--r-xl);padding:20px;box-shadow:var(--shadow);
   display:flex;flex-direction:column;gap:6px}
 .glimpse-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;line-height:18px}
-.glimpse-figure{font-size:34px;line-height:40px;font-weight:600;letter-spacing:-.02em;color:var(--tx)}
+.glimpse-figure{font-size:34px;line-height:40px;font-weight:800;letter-spacing:0;color:var(--tx); font-family:var(--font-display)}
 .glimpse-legend{margin-top:6px;font-size:12px;gap:6px 16px}
 .glimpse-title{font-size:14px;line-height:20px;font-weight:600;color:var(--tx)}
 .glimpse-amount{font-size:15px;font-weight:600;margin-left:auto}
@@ -29,7 +29,7 @@
 .signin-card h2{margin:0}
 .signin-lede{margin:-12px 0 0;font-size:15px;line-height:22px;color:var(--tx2)}
 .btn-sso{gap:10px}
-.sso-mark{width:20px;height:20px;border-radius:10px;background:var(--ac-tx);color:var(--ac);display:inline-flex;align-items:center;justify-content:center}
+.sso-mark{width:20px;height:20px;border-radius:10px;background:var(--ac-fill-tx);color:var(--ac-fill);display:inline-flex;align-items:center;justify-content:center}
 .btn-sso .sso-mark svg{width:12px;height:12px;stroke-width:2}
 .signin-notice{display:flex;gap:10px;background:var(--sunk);border-radius:var(--r-lg);padding:12px 14px;font-size:13px;line-height:18px;color:var(--tx2)}
 .signin-notice b{color:var(--tx);font-weight:600}

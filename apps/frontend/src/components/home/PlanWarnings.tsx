@@ -6,7 +6,7 @@ import { Icon } from "../Icon";
 /**
  * The savings-plan rules being broken this month, near the top of Home.
  *
- * This is the "again and again": the plan lives in Analytics, but a rule
+ * This is the "again and again": the plan lives in Insights, but a rule
  * only helps if it is in front of you while there is still time to keep
  * it, so every rule that is over or running ahead of pace shows here each
  * time the app opens, until it isn't.
@@ -24,7 +24,7 @@ export function PlanWarnings({ warnings }: { warnings: PlanRule[] }) {
         <h2 id="plan-warn-title">
           {warnings.length === 1 ? "One savings rule needs you" : `${warnings.length} savings rules need you`}
         </h2>
-        <Link className="btn-link plan-warn-link" to="/?tab=analytics#ai">
+        <Link className="btn-link plan-warn-link" to="/insights#ai">
           See the plan <Icon name="ic-chevron-right" />
         </Link>
       </div>

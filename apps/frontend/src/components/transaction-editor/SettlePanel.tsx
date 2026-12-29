@@ -82,7 +82,7 @@ export function SettlePanel({
             Split evenly
           </button>
         )}
-        <Link to="/people" className="tx-manage-link">
+        <Link to="/circle?tab=people" className="tx-manage-link">
           Manage people
         </Link>
       </div>

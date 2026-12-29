@@ -107,7 +107,7 @@ export function SavingsPlanCard() {
         <div className="ai-empty">
           <p className="ai-sub">
             A few plain rules for saving more, worked out from where your money actually goes — then checked
-            against every month, with a warning on the Dashboard whenever one slips.
+            against every month, with a warning on Home whenever one slips.
           </p>
           <button className="btn btn-primary btn-sm" onClick={write}>
             <Icon name="ic-sparkles" /> Make my savings plan

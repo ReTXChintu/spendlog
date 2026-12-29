@@ -1,7 +1,7 @@
 /* Settings, Accounts & cards, Budget (the tab), Family, the vault, the
    statement shelf and the dialogs that hang off them. Built on the shared
    primitives in index.css; see docs/design-system.md (screens 04, 05, 12,
-   13). Tokens only, so light and dark both follow. */
+   13). Tokens only, so all three looks follow. */
 
 /* ------------------------------------------------------------ settings shell */
 .settings-layout{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
@@ -70,23 +70,8 @@
 .settings-screen .ai-key-field .filter-input{width:100%}
 .settings-screen .ai-key-form .btn{min-height:52px}
 
-.appearance{display:flex;flex-direction:column;gap:8px}
-.appearance .t-label{margin:0}
-.appearance-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
-.appearance-seg button{min-height:40px}
-.theme-previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:4px}
-.theme-preview{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:10px 12px;border-radius:var(--r-lg);text-align:left;cursor:pointer;
-  border:1px solid}
-.theme-preview.is-light{background:#FAF9F5;color:#18191D;border-color:#E2DED4}
-.theme-preview.is-dark{background:#111214;color:#EDEBE6;border-color:#2B2D32}
-.theme-preview.on{outline:2px solid var(--ac);outline-offset:2px}
-.theme-preview-name{font-size:12px;line-height:16px;font-weight:600;opacity:.8}
-.theme-preview-bar{position:relative;display:block;width:100%;height:6px;border-radius:3px;background:#ECE9E1}
-.theme-preview.is-dark .theme-preview-bar{background:#2B2D32}
-.theme-preview-spent{position:absolute;left:0;top:0;height:100%;width:36%;border-radius:3px 0 0 3px;background:currentColor}
-.theme-preview-tick{position:absolute;left:40%;top:-3px;width:2px;height:12px;border-radius:1px;background:#2C4FCB}
-.theme-preview.is-dark .theme-preview-tick{background:#93A8FF}
-.theme-preview-figure{font-size:15px;line-height:20px;font-weight:600;font-variant-numeric:tabular-nums}
+/* Appearance: the look picker (index.css) under its label. */
+.set-card .look-label{margin:0}
 
 /* Presets and the budget tab's inline forms. */
 .settings-screen .budget-setup{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;margin:0}
@@ -146,22 +131,30 @@
 .accounts-toolbar-note{font-size:12px;line-height:16px;color:var(--tx3)}
 
 .accounts-body{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:20px}
-@media (max-width:860px){.accounts-list{max-width:none}}
+/* A narrow screen: the accounts become a strip to swipe along, so the one
+   that is open is never a long scroll below the list of all of them. */
+@media (max-width:860px){
+  .accounts-list{max-width:none;min-width:0;flex-basis:100%}
+  .accounts-rail{flex-direction:row;align-items:stretch;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 2px 8px;scrollbar-width:thin}
+  .accounts-group{display:contents}
+  .accounts-group-label{display:none}
+  .account-tab{flex:0 0 min(78%,280px);scroll-snap-align:start;box-shadow:inset 0 0 0 1px var(--ln)}
+  .account-tab.on{box-shadow:inset 0 0 0 2px var(--ac)}
+}
 
 /* ------------------------------------------------- one account: the passbook */
 .account-panel{background:var(--sf);border:1px solid var(--ln);border-radius:var(--r-xl);padding:20px;display:flex;flex-direction:column;gap:16px}
 .account-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .account-panel-title .t-label{margin:0 0 2px}
-.account-panel-head h3{margin:0;font-size:22px;line-height:28px;font-weight:600;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.account-last4{font-size:22px;font-weight:600;color:var(--tx);white-space:nowrap}
+.account-panel-head h3{margin:0;font-size:22px;line-height:28px;font-weight:800;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap; font-family:var(--font-display)}
+.account-last4{font-size:22px;font-weight:800;color:var(--tx);white-space:nowrap}
 .account-panel-sub{margin:2px 0 0;font-size:13px;line-height:18px;color:var(--tx3)}
 .account-panel-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 
 .account-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
-.figure-card{display:flex;flex-direction:column;gap:4px;padding:16px;background:var(--sf2);border:1px solid var(--ln);border-radius:var(--r-xl);min-width:0}
+.figure-card{display:flex;flex-direction:column;gap:4px;padding:16px;background:var(--sf2);border:1px solid var(--ln);border-radius:16px;min-width:0}
 .figure-label{font-size:12px;line-height:16px;font-weight:600;letter-spacing:.02em;color:var(--tx2)}
-.figure-value{font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.02em;font-family:var(--font-sans);
-  font-variant-numeric:tabular-nums lining-nums;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;color:var(--tx)}
+.figure-value{font-size:28px;line-height:34px;font-weight:800;letter-spacing:0;font-variant-numeric:tabular-nums lining-nums;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;color:var(--tx); font-family:var(--font-display)}
 .figure-value.is-none{color:var(--tx3)}
 .figure-value.is-paid{color:var(--good)}
 .figure-of{font-size:13px;line-height:18px;font-weight:500;letter-spacing:0;color:var(--tx3);font-family:var(--font-sans)}
@@ -170,6 +163,15 @@
 .figure-rows>div{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
 .figure-rows dt{font-size:13px;line-height:18px;color:var(--tx2)}
 .figure-rows dd{margin:0;font-size:14px;line-height:20px;font-weight:600;font-variant-numeric:tabular-nums}
+/* A card's credit limit as one bar: used and available above it, the
+   limit and the bill below - the same bar the card's face carries. */
+.figure-card.is-meter{grid-column:span 2}
+@media (max-width:560px){.figure-card.is-meter{grid-column:auto}}
+.limit-line{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;font-size:13px;line-height:18px;color:var(--tx2);
+  font-variant-numeric:tabular-nums lining-nums}
+.limit-line.is-top{margin-top:6px;font-weight:700;color:var(--tx)}
+.figure-card.is-meter .meter{height:10px;border-radius:5px;margin:4px 0}
+.figure-card.is-meter .meter-fill{border-radius:5px}
 .figure-card.is-meter .meter-fill{background:var(--good)}
 .figure-card.is-close .meter-fill{background:var(--warn-fill)}
 .figure-card.is-close .figure-note{color:var(--warn)}
@@ -177,6 +179,14 @@
 .figure-card.is-over .figure-note{color:var(--crit);font-weight:600}
 
 .savings-toggle{padding:4px 0}
+
+/* The three sides of an account: Overview, Statements, Details. */
+.account-panel .account-sides{margin:0;align-self:flex-start}
+.account-side{display:flex;flex-direction:column;gap:16px;min-width:0}
+@media (max-width:560px){
+  .account-panel .account-sides{align-self:stretch;display:flex}
+  .account-panel .account-sides .tab{flex:1;padding:0 8px}
+}
 
 /* One fact and one control, on a line (the statement password). */
 .account-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;background:var(--sf2);border:1px solid var(--ln);
@@ -371,7 +381,7 @@
   background:var(--sf);font-size:14px;line-height:20px;color:var(--tx);cursor:pointer}
 .kid-choice.is-on{background:var(--ac-soft);border-color:var(--ac-line)}
 .kid-choice.is-static{cursor:default}
-.kid-choice.is-static svg{width:22px;height:22px;padding:3px;border-radius:6px;background:var(--ac);color:var(--ac-tx);stroke-width:2.4;flex-shrink:0}
+.kid-choice.is-static svg{width:22px;height:22px;padding:3px;border-radius:6px;background:var(--ac-fill);color:var(--ac-fill-tx);stroke-width:2.4;flex-shrink:0}
 .kid-choice input{width:22px;height:22px;margin:0}
 .kid-choice.is-taken{opacity:.6;cursor:not-allowed}
 .kid-taken{font-style:normal;color:var(--tx3)}

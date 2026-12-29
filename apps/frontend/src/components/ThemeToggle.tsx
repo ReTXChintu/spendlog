@@ -1,52 +1,70 @@
-import { useEffect, useState } from "react";
-import { ThemeChoice, onThemeChange, resolvedTheme, setStoredTheme, storedTheme } from "../lib/theme";
-import { Icon } from "./Icon";
+import { CSSProperties, KeyboardEvent, useEffect, useRef, useState } from "react";
+import { LOOKS, Look, onLookChange, setStoredLook, storedLook } from "../lib/theme";
 
 /**
- * Cycles light → dark → system. Three states rather than two, because
- * "follow the OS" is different from "pinned to light" once the user has
- * expressed a preference.
+ * The three looks side by side, each drawn in its own colours: the hero
+ * card, the highlight and the page. Picking one switches the whole app at
+ * once and remembers it in this browser. The same picker as the phone's
+ * (apps/mobile-app/lib/widgets/look_picker.dart).
+ *
+ * `compact` is the one in the menu: the swatches and names only.
  */
-const ORDER: ThemeChoice[] = ["light", "dark", "system"];
+export function LookPicker({ compact = false }: { compact?: boolean }) {
+  const [look, setLook] = useState<Look>(storedLook);
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
-const LABEL: Record<ThemeChoice, string> = {
-  light: "Light",
-  dark: "Dark",
-  system: "System",
-};
+  // Follow a picker elsewhere on the page.
+  useEffect(() => onLookChange(setLook), []);
 
-export function ThemeToggle() {
-  const [choice, setChoice] = useState<ThemeChoice>(storedTheme);
-
-  // Follow Settings → Appearance when the theme is picked there.
-  useEffect(() => onThemeChange(setChoice), []);
-
-  // Keep up with the OS while the choice is "system".
-  useEffect(() => {
-    if (choice !== "system") return;
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => setChoice("system");
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, [choice]);
-
-  function cycle() {
-    const next = ORDER[(ORDER.indexOf(choice) + 1) % ORDER.length];
-    setStoredTheme(next);
-    setChoice(next);
+  function pick(next: Look) {
+    setStoredLook(next);
+    setLook(next);
   }
 
-  const showing = resolvedTheme(choice);
+  // Arrow keys move between the three, as a radio group expects.
+  function onKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const step =
+      event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    const next = (index + step + LOOKS.length) % LOOKS.length;
+    pick(LOOKS[next].id);
+    refs.current[next]?.focus();
+  }
 
   return (
-    <button
-      className="theme-toggle"
-      onClick={cycle}
-      title={`Theme: ${LABEL[choice]}${choice === "system" ? ` (${showing})` : ""}. Click to change.`}
-    >
-      <Icon name={showing === "dark" ? "ic-moon" : "ic-sun"} />
-      <span>Theme</span>
-      <span className="theme-toggle-value">{LABEL[choice]}</span>
-    </button>
+    <div className={`look-picker${compact ? " is-compact" : ""}`} role="radiogroup" aria-label="Look">
+      {LOOKS.map((option, index) => {
+        const selected = look === option.id;
+        const swatch = { "--look-hero": option.hero, "--look-hi": option.hi, "--look-bg": option.bg, "--look-ln": option.ln } as CSSProperties;
+        return (
+          <button
+            key={option.id}
+            ref={(element) => {
+              refs.current[index] = element;
+            }}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            aria-label={`${option.label}, ${option.blurb}`}
+            tabIndex={selected ? 0 : -1}
+            className={`look-tile${selected ? " on" : ""}`}
+            onClick={() => pick(option.id)}
+            onKeyDown={(event) => onKey(event, index)}
+          >
+            <span className="look-swatch" style={swatch} aria-hidden="true">
+              <i className="look-swatch-hero" />
+              <i className="look-swatch-hi" />
+              <i className="look-swatch-bg" />
+            </span>
+            <span className="look-name">{option.label}</span>
+            {!compact && <span className="look-blurb">{option.blurb}</span>}
+          </button>
+        );
+      })}
+    </div>
   );
 }
+
+/** The old name, for anything that still imports it. */
+export const ThemeToggle = LookPicker;

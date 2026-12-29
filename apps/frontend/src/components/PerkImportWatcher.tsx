@@ -149,7 +149,7 @@ function notifyBrowser(job: ImportJob): void {
 
     const detail = finishedDetail(job);
     const note = new Notification(`SpendLog: ${finishedHeadline(job)}`, {
-      body: detail || "Open Perks to check them over.",
+      body: detail || "Open Deals to check them over.",
       tag: `perk-import-${job.id}`,
     });
     note.onclick = () => {

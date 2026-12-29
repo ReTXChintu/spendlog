@@ -2,16 +2,17 @@
  * §7.9), accounts as inner tiles (§7.5).
  *
  * A card's face takes its issuer gradient from the card (--wcard-bg, set
- * inline from components/wallet/look.ts) and keeps white type in both
- * themes; the tokens matter only around it. Bundled before index.css, so
- * anything that index.css also styles is scoped under .wallet here.
+ * inline from components/wallet/look.ts) and keeps its own ink in every
+ * look - white, or near-black on a pale colour someone picked - so the
+ * colours on the face are the card's, not tokens; the tokens matter only
+ * around it. Anything that index.css also styles is scoped under .wallet.
  */
 
 .card.wallet { display: flex; flex-direction: column; gap: 20px; }
 .wallet .wallet-head { margin-bottom: 0; }
 
 .wallet-summary { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; }
-.wallet-onhand { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -.02em; color: var(--tx); }
+.wallet-onhand { font-size: 30px; line-height: 34px; font-weight:800; letter-spacing:0; color: var(--tx); font-family:var(--font-display) }
 .wallet-onhand-sub { font-size: 13px; line-height: 18px; color: var(--tx3); }
 .wallet .wallet-totals { margin: 0; gap: 24px 32px; }
 .wallet .wallet-totals dd { margin: 0; }
@@ -24,24 +25,40 @@
 .wallet-banks > [role="listitem"] > * { flex: 1; min-width: 0; }
 
 /* -------------------------------------------------------------- the card */
-.wcard-fig { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+/* A container, so the type on the face scales with the card, not the window. */
+.wcard-fig { margin: 0; display: flex; flex-direction: column; gap: 8px; container-type: inline-size; }
 .wcard-caption { font-size: 12px; line-height: 16px; color: var(--tx3); }
 .wcard-caption.is-crit { color: var(--crit); font-weight: 600; }
 
 .wcard {
+  --wcard-ink: #fff;
+  --wcard-veil: rgba(255, 255, 255, .14);
+  --wcard-veil-hover: rgba(255, 255, 255, .24);
+  --wcard-track: rgba(255, 255, 255, .24);
   --wcard-meter: rgba(255, 255, 255, .82);
   position: relative; width: 100%; max-width: 328px; aspect-ratio: 328 / 206;
-  perspective: 1400px; border-radius: 16px;
+  perspective: 1400px; border-radius: 20px;
 }
+/* The bar's fill says where the card stands against its credit limit:
+   mint, amber, coral - bright enough to read on any card. */
 .wcard.is-ok { --wcard-meter: #7EE2AE; }
 .wcard.is-close { --wcard-meter: #FFCB70; }
 .wcard.is-over { --wcard-meter: #FF9A90; }
+/* A pale colour someone picked: ink instead of white on the front. */
+.wcard.is-light .wcard-front {
+  --wcard-ink: #111827; --wcard-veil: rgba(17, 24, 39, .1); --wcard-veil-hover: rgba(17, 24, 39, .18);
+  --wcard-track: rgba(17, 24, 39, .18); --wcard-meter: rgba(17, 24, 39, .7);
+}
+.wcard.is-light.is-ok .wcard-front { --wcard-meter: #0B7A4B; }
+.wcard.is-light.is-close .wcard-front { --wcard-meter: #8F5200; }
+.wcard.is-light.is-over .wcard-front { --wcard-meter: #B3261E; }
+.wcard.is-light .wcard-back::before { background: rgba(0, 0, 0, .62); }
 
 .wcard-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .65s cubic-bezier(.2, .75, .25, 1); }
 .wcard.is-flipped .wcard-inner { transform: rotateY(180deg); }
 
 .wcard-face {
-  position: absolute; inset: 0; overflow: hidden; border-radius: 16px; color: #fff;
+  position: absolute; inset: 0; overflow: hidden; border-radius: 20px; color: var(--wcard-ink);
   background: var(--wcard-bg, linear-gradient(135deg, #2A2B30, #4C4D53));
   -webkit-backface-visibility: hidden; backface-visibility: hidden;
   box-shadow: var(--shadow);
@@ -77,35 +94,43 @@
 /* One line always: the masked groups and the last four read as one number.
    Next to the eye or "Card details" button a narrow card ran out of room and
    wrapped the last four onto a second line, so the size gives instead. */
-.wcard-number { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: clamp(13px, 1.15vw, 17px); line-height: 24px; letter-spacing: .12em; white-space: nowrap; }
-.wcard-number > span { letter-spacing: .12em; }
+.wcard-number { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: clamp(11px, 4cqw, 16px); line-height: 24px; letter-spacing: .08em; white-space: nowrap; }
+.wcard-number > span { letter-spacing: .08em; }
 .wcard-eye {
   flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
   width: 40px; height: 40px; padding: 0; border-radius: 999px; border: 0;
-  background: rgba(255, 255, 255, .14); color: #fff; cursor: pointer; transition: background var(--dur-fast) var(--ease);
+  background: var(--wcard-veil); color: var(--wcard-ink); cursor: pointer; transition: background var(--dur-fast) var(--ease);
 }
-.wcard-eye:hover { background: rgba(255, 255, 255, .24); }
+.wcard-eye:hover { background: var(--wcard-veil-hover); }
 .wcard-eye svg { width: 20px; height: 20px; }
-.wcard-eye:focus-visible, .wcard-add:focus-visible, .wcard-hide:focus-visible, .wcard-setup-btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.wcard-eye:focus-visible, .wcard-add:focus-visible, .wcard-hide:focus-visible, .wcard-setup-btn:focus-visible { outline: 3px solid var(--wcard-ink); outline-offset: 2px; }
 .wcard-add {
-  flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px; border-radius: 8px;
-  background: rgba(255, 255, 255, .14); color: #fff; font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap;
+  flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 12px; border-radius: 10px;
+  background: var(--wcard-veil); color: var(--wcard-ink); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap;
 }
-.wcard-add:hover { background: rgba(255, 255, 255, .24); color: #fff; }
+.wcard-add:hover { background: var(--wcard-veil-hover); color: var(--wcard-ink); }
 .wcard-add svg { width: 14px; height: 14px; }
 
-.wcard-bottom { display: flex; flex-direction: column; gap: 6px; }
-.wcard-bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .22); overflow: hidden; }
+/* The limit as one bar: "Used" and "available" above it, the limit and
+   the bill below. There is no second bar and no personal limit. */
+.wcard-bottom { display: flex; flex-direction: column; gap: 5px; }
+.wcard-limit-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; line-height: 16px;
+  font-variant-numeric: tabular-nums; }
+.wcard-limit-row > span { white-space: nowrap; }
+.wcard-limit-row > span:first-child { flex-shrink: 0; }
+.wcard-limit-row > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wcard-limit-row.is-top { font-weight: 700; }
+.wcard-bar { height: 8px; border-radius: 4px; background: var(--wcard-track); overflow: hidden; }
 .wcard-bar-fill { height: 100%; border-radius: inherit; background: var(--wcard-meter); transition: width 400ms var(--ease); }
-.wcard-usage { font-size: 12px; line-height: 16px; opacity: .92; font-variant-numeric: tabular-nums; }
-.wcard-bill { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
-.wcard-bill-due { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
-.wcard-bill-due.is-soon { font-weight: 600; }
-.wcard-bill-due svg { width: 14px; height: 14px; }
-.wcard-cycle { opacity: .85; white-space: nowrap; flex-shrink: 0; }
+.wcard-limit { opacity: .9; }
+.wcard-bill-due { display: inline-flex; align-items: center; gap: 4px; }
+.wcard-bill-due.is-soon { font-weight: 700; }
+.wcard-bill-due svg { width: 14px; height: 14px; flex-shrink: 0; }
+/* A narrow card says when the bill is due and leaves out how much. */
+@container (max-width: 300px) { .wcard-bill-amount { display: none; } }
 
 /* Not set up: we don't know when the bill closes. */
-.wcard-setup { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px dashed rgba(255, 255, 255, .6); border-radius: 10px; font-size: 12px; line-height: 16px; }
+.wcard-setup { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px dashed color-mix(in srgb, var(--wcard-ink) 60%, transparent); border-radius: 10px; font-size: 12px; line-height: 16px; }
 .wcard-setup > svg { width: 18px; height: 18px; flex-shrink: 0; }
 .wcard-setup > span { flex: 1; min-width: 0; }
 .wcard-setup-btn { flex-shrink: 0; display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 8px; background: #fff;
@@ -113,7 +138,7 @@
 .wcard-setup-btn:hover { color: #1C2A4A; background: rgba(255, 255, 255, .9); }
 
 /* Network wordmarks, set as type (not logos). */
-.wcard-mark { margin-left: auto; flex-shrink: 0; line-height: 1; color: #fff; }
+.wcard-mark { margin-left: auto; flex-shrink: 0; line-height: 1; color: var(--wcard-ink); }
 .wcard-mark.is-visa { font-size: 18px; font-weight: 800; font-style: italic; letter-spacing: .04em; }
 .wcard-mark.is-mastercard { font-size: 14px; font-weight: 700; }
 .wcard-mark.is-rupay { font-size: 15px; font-weight: 800; font-style: italic; }
@@ -152,7 +177,7 @@
 /* ----------------------------------------------------------- account tiles */
 .btile {
   position: relative; display: flex; flex-direction: column; gap: 4px; width: 100%; min-height: 132px; padding: 14px;
-  background: var(--sf2); border: 1px solid var(--ln); border-radius: 14px; transition: border-color var(--dur-fast) var(--ease);
+  background: var(--sf2); border: 1px solid var(--ln); border-radius: 16px; transition: border-color var(--dur-fast) var(--ease);
 }
 .btile:hover { border-color: var(--ln2); }
 .btile.is-unset { border-style: dashed; border-color: var(--ln2); }
@@ -194,7 +219,7 @@
 
 .btile-add {
   display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 132px; padding: 14px;
-  border: 1px dashed var(--ln2); border-radius: 14px; color: var(--ac); font-size: 13px; font-weight: 600; text-decoration: none;
+  border: 1px dashed var(--ln2); border-radius: 16px; color: var(--ac); font-size: 13px; font-weight: 700; text-decoration: none;
 }
 .btile-add svg { width: 18px; height: 18px; }
 .btile-add:hover { color: var(--tx); background: var(--sf2); }
