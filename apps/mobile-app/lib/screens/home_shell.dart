@@ -64,6 +64,7 @@ class _HomeShellState extends State<HomeShell> {
     _loadMe();
     // Coins, the streak and today's quests, for the bar, Home and Play.
     RewardsService.instance.load();
+    RewardsService.instance.syncVoice();
   }
 
   Future<void> _loadMe() async {

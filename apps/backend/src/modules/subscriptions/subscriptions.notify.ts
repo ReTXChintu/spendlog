@@ -2,6 +2,7 @@ import { Types } from "mongoose";
 import { Account, Subscription, User } from "../../models";
 import { runDailyJob } from "../../jobs/daily";
 import { sendNotification } from "../family/family.push";
+import { SpokenVoice, voiceFor } from "../rewards/voice";
 import { addDays, daysBetween, frequencyLabel, todayKey } from "./subscriptions.schedule";
 import { Sub, frequencyOf, reconcileSubscription } from "./subscriptions.service";
 
@@ -42,7 +43,12 @@ function accountLabel(account: { nickname?: string | null; bankName: string; las
  * The notices due for one subscription today, and the marks that stop
  * them repeating. Does not save; the caller does once per subscription.
  */
-export function noticesFor(sub: Sub, today: string, account: { nickname?: string | null; bankName: string; last4?: string | null } | null): Notice[] {
+export function noticesFor(
+  sub: Sub,
+  today: string,
+  account: { nickname?: string | null; bankName: string; last4?: string | null } | null,
+  voice: SpokenVoice = "coach"
+): Notice[] {
   const notices: Notice[] = [];
   if (sub.status !== "active" && sub.status !== "trial") return notices;
   const amount = rupees(sub.amountMinor);
@@ -58,7 +64,13 @@ export function noticesFor(sub: Sub, today: string, account: { nickname?: string
     if (due && sub.status === "active") {
       notices.push({
         title: `${sub.name} renews ${when(sub.nextRenewalOn, today)}`,
-        body: `${amount}${from} · ${cycle}. Tap to see your subscriptions.`,
+        // What renews and when is the same in every voice; the nudge is not.
+        body:
+          voice === "cheeky"
+            ? `${amount}${from} · ${cycle}. Still using it, or just paying for it?`
+            : voice === "hinglish"
+              ? `${amount}${from} · ${cycle}. Use ho raha hai, ya bas paise ja rahe hain?`
+              : `${amount}${from} · ${cycle}. Tap to see your subscriptions.`,
         data,
       });
       sub.lastRemindedOn = sub.nextRenewalOn;
@@ -107,10 +119,11 @@ export async function notifySubscriptions(userId: Types.ObjectId, now = new Date
     .lean();
   const accountById = new Map(accounts.map((account) => [account._id.toString(), account]));
 
+  const voice = await voiceFor(userId, now, 2);
   let sent = 0;
   for (const sub of subs) {
     await reconcileSubscription(sub, today);
-    const notices = noticesFor(sub, today, sub.accountId ? (accountById.get(sub.accountId.toString()) ?? null) : null);
+    const notices = noticesFor(sub, today, sub.accountId ? (accountById.get(sub.accountId.toString()) ?? null) : null, voice);
     if (notices.length === 0) continue;
     for (const notice of notices) {
       const result = await sendNotification(userId, notice);

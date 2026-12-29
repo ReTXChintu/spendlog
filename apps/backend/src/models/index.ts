@@ -67,6 +67,10 @@ const serialization = {
   toObject: { virtuals: true },
 };
 
+/** The voices notifications can speak in; "mix" changes by the day. */
+export const NOTE_VOICES = ["mix", "cheeky", "hinglish", "coach"] as const;
+export type NoteVoice = (typeof NOTE_VOICES)[number];
+
 export interface UserDoc {
   _id: Types.ObjectId;
   email: string;
@@ -142,6 +146,9 @@ export interface UserDoc {
   /// accounts in kidAccountIds. Missing means OWNER.
   role?: "OWNER" | "KID";
   parentId?: Types.ObjectId | null;
+  /// The voice notifications speak in, as picked on the phone. Null until
+  /// one is picked, which reads as the plain wording.
+  noteVoice?: NoteVoice | null;
   kidAccountIds?: Types.ObjectId[];
   /// A kid's password, as an scrypt hash and its salt. Owners sign in
   /// through the identity server and have none. Never leaves the server.
@@ -279,6 +286,7 @@ const userSchema = new Schema<UserDoc>(
     geminiModel: { type: String, default: null },
     metalRatesPush: { type: Boolean, default: false },
     role: { type: String, enum: ["OWNER", "KID"], default: "OWNER" },
+    noteVoice: { type: String, enum: [...NOTE_VOICES, null], default: null },
     parentId: { type: Schema.Types.ObjectId, ref: "User", default: null, index: true },
     kidAccountIds: { type: [Schema.Types.ObjectId], default: [] },
     passwordHash: { type: String, default: null },

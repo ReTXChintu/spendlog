@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/notification_voice.dart';
+import '../services/rewards_service.dart';
 import 'ds/ds.dart';
 
 /// Picks the voice SpendLog's reminders speak in, with a sample of how it
@@ -25,6 +26,7 @@ class _NoteVoiceCardState extends State<NoteVoiceCard> {
   Future<void> _pick(NoteVoice voice) async {
     setState(() => _voice = voice);
     await saveNoteVoice(voice);
+    await RewardsService.instance.syncVoice();
   }
 
   @override

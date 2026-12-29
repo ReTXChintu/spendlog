@@ -52,7 +52,10 @@ class KidProfile {
   final String parentName;
   final List<KidAccount> accounts;
 
-  KidProfile({required this.id, required this.name, required this.parentName, required this.accounts});
+  /// The kid's own coins and streak; null from a server that predates them.
+  final KidRewards? rewards;
+
+  KidProfile({required this.id, required this.name, required this.parentName, required this.accounts, this.rewards});
 
   factory KidProfile.fromJson(Map<String, dynamic> json) => KidProfile(
         id: json['id'] as String? ?? '',
@@ -61,7 +64,37 @@ class KidProfile {
         accounts: (json['accounts'] as List<dynamic>? ?? [])
             .map((a) => KidAccount.fromJson(a as Map<String, dynamic>))
             .toList(),
+        rewards: json['rewards'] is Map<String, dynamic> ? KidRewards.fromJson(json['rewards'] as Map<String, dynamic>) : null,
       );
+}
+
+/// What a kid has earned: coins for opening the app each day and for
+/// writing down what they spent, and the days in a row they have done it.
+class KidRewards {
+  final int coins;
+  final int streakDays;
+  final int levelNumber;
+  final String levelName;
+  final int earnedThisWeek;
+
+  const KidRewards({
+    required this.coins,
+    required this.streakDays,
+    required this.levelNumber,
+    required this.levelName,
+    required this.earnedThisWeek,
+  });
+
+  factory KidRewards.fromJson(Map<String, dynamic> json) {
+    final level = json['level'] as Map<String, dynamic>? ?? const {};
+    return KidRewards(
+      coins: (json['coins'] as num?)?.toInt() ?? 0,
+      streakDays: ((json['streak'] as Map<String, dynamic>?)?['days'] as num?)?.toInt() ?? 0,
+      levelNumber: (level['number'] as num?)?.toInt() ?? 1,
+      levelName: level['name'] as String? ?? 'Starter',
+      earnedThisWeek: ((json['week'] as Map<String, dynamic>?)?['earned'] as num?)?.toInt() ?? 0,
+    );
+  }
 }
 
 /// A page of `GET /kid/transactions`: days, newest first.

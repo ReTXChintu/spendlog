@@ -320,6 +320,8 @@ class KidMoneyScreenState extends State<KidMoneyScreen> {
           children: [
             for (final account in profile.accounts)
               Padding(padding: const EdgeInsets.only(bottom: kCardGap), child: _AccountCard(account: account)),
+            if (profile.rewards != null)
+              Padding(padding: const EdgeInsets.only(bottom: kCardGap), child: _KidRewardsCard(rewards: profile.rewards!)),
             KidAccountChips(
               accounts: profile.accounts,
               selected: _accountId,
@@ -526,6 +528,68 @@ class _LoadMoreFooter extends StatelessWidget {
     return const Padding(
       padding: EdgeInsets.all(16),
       child: Center(child: DsSpinner(size: 22)),
+    );
+  }
+}
+
+/// The kid's own coins and streak. Opening the app is their check-in, and
+/// writing down a spend earns a few coins, so there is nothing to press.
+class _KidRewardsCard extends StatelessWidget {
+  const _KidRewardsCard({required this.rewards});
+
+  final KidRewards rewards;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: c.hero, borderRadius: BorderRadius.circular(Ds.rXl)),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: c.heroTx, shape: BoxShape.circle),
+            child: Icon(Icons.local_fire_department_rounded, size: 24, color: c.hero),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  rewards.streakDays == 1 ? '1-day streak' : '${rewards.streakDays}-day streak',
+                  style: dsDisplay(context, 20, color: c.heroTx, height: 26 / 20),
+                ),
+                Text(
+                  'Level ${rewards.levelNumber} · ${rewards.levelName} · +5 coins for every spend you write down',
+                  style: TextStyle(fontSize: 13, height: 18 / 13, color: c.heroSub),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${rewards.coins}',
+                style: kNum.copyWith(
+                  fontFamily: c.display,
+                  fontFeatures: const [],
+                  fontSize: 26,
+                  height: 30 / 26,
+                  fontWeight: FontWeight.w800,
+                  color: c.heroNum,
+                ),
+              ),
+              Text('coins', style: TextStyle(fontSize: 12, height: 16 / 12, color: c.heroSub)),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

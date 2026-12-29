@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../models/reward_models.dart';
 import 'api_client.dart';
+import 'notification_voice.dart';
 import 'reminder_service.dart';
 
 /// The signed-in owner's rewards, held once for the whole app: the coins in
@@ -74,6 +75,17 @@ class RewardsService extends ChangeNotifier {
     } finally {
       _busy = false;
       notifyListeners();
+    }
+  }
+
+  /// Tells the server which voice was picked on this phone, so the
+  /// notifications it sends match the ones the phone schedules. Quiet on
+  /// failure: it is sent again the next time the app opens.
+  Future<void> syncVoice() async {
+    try {
+      await ApiClient.instance.post('/rewards/voice', {'voice': (await savedNoteVoice()).name});
+    } catch (_) {
+      // Next time.
     }
   }
 

@@ -360,3 +360,42 @@ describe("rewards: the family league", () => {
     assert.equal(again.week.earned, COINS.CHECKIN);
   });
 });
+
+describe("rewards: the voice notifications speak in", () => {
+  it("is plain until one is picked, and a mix changes by the day", async () => {
+    const { spokenVoice } = await import("./voice");
+    assert.equal(spokenVoice(null, "2026-12-30"), "coach");
+    assert.equal(spokenVoice("hinglish", "2026-12-30"), "hinglish");
+    const three = new Set(["2026-12-30", "2026-12-31", "2027-01-01"].map((day) => spokenVoice("mix", day)));
+    assert.equal(three.size, 3);
+    assert.equal(spokenVoice("mix", "2026-12-30"), spokenVoice("mix", "2026-12-30"));
+    assert.notEqual(spokenVoice("mix", "2026-12-30", 1), spokenVoice("mix", "2026-12-30", 2));
+  });
+
+  it("is saved from the phone and refuses anything else", async () => {
+    const { user, token } = await setUp();
+    const { voiceFor } = await import("./voice");
+    assert.equal(await voiceFor(user._id), "coach");
+    const bad = await call("/rewards/voice", token, { method: "POST", body: { voice: "shouty" } });
+    assert.equal(bad.status, 400);
+    const saved = await call("/rewards/voice", token, { method: "POST", body: { voice: "cheeky" } });
+    assert.equal(saved.status, 200);
+    assert.deepEqual(saved.body, { voice: "cheeky" });
+    assert.equal(await voiceFor(user._id), "cheeky");
+  });
+
+  it("changes the nudge on a card bill, never the facts", async () => {
+    const { statementNotice } = await import("../statements/statements.notify");
+    const statement = { status: "PARSED", kind: "CARD", totalDueMinor: 18_420_00, dueDate: new Date("2027-01-01T06:30:00Z"), fileName: null, subject: null, lines: [{ resolution: "MATCHED" }] } as any;
+    const plain = statementNotice(statement, "Regalia");
+    const cheeky = statementNotice(statement, "Regalia", "cheeky");
+    const hinglish = statementNotice(statement, "Regalia", "hinglish");
+    assert.equal(plain.title, cheeky.title);
+    assert.equal(plain.title, hinglish.title);
+    assert.match(plain.title, /Regalia bill: ₹18,420, due 1 Jan/);
+    assert.equal(plain.body, "Statement read. 1 payment matched.");
+    assert.match(cheeky.body, /^Pay it on time/);
+    assert.match(hinglish.body, /^Time pe bhar do/);
+    assert.match(cheeky.body, /1 payment matched\.$/);
+  });
+});

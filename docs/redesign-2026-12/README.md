@@ -63,8 +63,15 @@ Drawn on a 48 grid: a plate with corner radius 14, and three bars 6.5 high with 
    - The avatar at the top opens **Everything**, a page of tiles that replaces the drawer: Wealth, Accounts & cards, Budget, Subscriptions, Loans & EMIs, Savings goals, Ask AI, Entries to check, Blocked, Settings, About, and Log out.
    - In Accounts & cards each account has three sides: **Overview**, **Statements** (its statement password and its statements by month) and **Details** (the vault). The separate Statements screen is now only for the pile that belongs to no account.
    - The Spends list and the payment editor keep their structure, which already had everything the prototype shows, and take the new look.
-3. **New things that need the server.** Coins, levels and streaks; daily quests; the morning stories; the family league; the one-tap sorter; notifications rewritten in the three voices; the Deals feed.
-4. **The web app.** The same looks, logo and screens in `apps/frontend`.
+3. **Reasons to come back (built, on the `redesign` branch).**
+   - **Coins** (`/rewards` on the server, `apps/backend/src/modules/rewards`): 10 for the day's check-in, 5 for giving a payment its first category, 30 for a day with payments and none left unnamed, 20 for a day a transfer counted in a savings game. Each job is paid once. Everything is added up from one ledger of reward events.
+   - **Streak** with freezes: a freeze costs 200 coins, covers one missed day, and two is the most anyone holds.
+   - **Levels** from coins ever earned (Starter to Legend), **badges**, and three **quests** a day.
+   - **Family league**: the owner and their kids' logins by coins earned this week. A kid checks in by opening the app and earns 5 for writing down a spend; Kid mode shows their coins and streak.
+   - **Phone**: coins in the top bar; Rewards (level, freezes, badges, history); a streak card on Home; Play opens with the level, streak, quests and league above the savings games; "Name your spends", the one-tap sorter; and the morning **stories** row on Home.
+   - **Notification voices**: cheeky, Hinglish, coach, or a mix, picked in Settings. The phone's own reminders use it, and so do the server's card-bill and subscription-renewal notifications; a streak nudge goes out at 8:30 pm on days not checked in. Other server notifications keep their plain wording for now.
+   - Not built: a separate Deals feed (Deals is the Perks screen), and spend "pings" such as "fourth Swiggy order this week".
+4. **The web app (built, on the `redesign` branch).** The same three looks, logo and navigation in `apps/frontend`, with Circle and Play pages, the Home hero, the card limit bar and statements under each account. Coins, the streak, quests, stories and the sorter follow the phone.
 
 ## Looking at the app without a phone
 

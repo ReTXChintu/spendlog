@@ -3,6 +3,7 @@ import { runOncePerUser } from "../../backfill";
 import { Account, CardStatement, CardStatementDoc, EmailConnection, User } from "../../models";
 import { sendNotification } from "../family/family.push";
 import { GmailNeedsReconnectError } from "../ingestion/gmail.service";
+import { SpokenVoice, voiceFor } from "../rewards/voice";
 import { syncStatements } from "./statements.service";
 
 /**
@@ -30,7 +31,8 @@ export function statementNotice(
   statement: Pick<CardStatementDoc, "status" | "kind" | "totalDueMinor" | "dueDate" | "fileName" | "subject"> & {
     lines: readonly { resolution: string }[];
   },
-  accountLabel: string | null
+  accountLabel: string | null,
+  voice: SpokenVoice = "coach"
 ): { title: string; body: string } {
   const what = accountLabel ?? statement.fileName ?? statement.subject ?? "a statement";
   if (statement.status === "LOCKED") {
@@ -52,7 +54,13 @@ export function statementNotice(
   if (statement.kind === "CARD" && statement.totalDueMinor) {
     return {
       title: `${accountLabel ?? "Card"} bill: ${rupees(statement.totalDueMinor)}${statement.dueDate ? `, due ${shortDate(statement.dueDate)}` : ""}`,
-      body: `Statement read. ${counts}`,
+      // The bill and its date are the same in every voice; the nudge is not.
+      body:
+        voice === "cheeky"
+          ? `Pay it on time and the bank earns nothing extra from you. ${counts}`
+          : voice === "hinglish"
+            ? `Time pe bhar do, late fee kyun dena. ${counts}`
+            : `Statement read. ${counts}`,
     };
   }
   return { title: `${accountLabel ?? "Account"} statement read`, body: counts };
@@ -78,7 +86,7 @@ export async function notifyNewStatements(userId: Types.ObjectId, now = new Date
       : null;
     const label = account ? `${account.nickname || account.bankName}${account.last4 ? ` ••${account.last4}` : ""}` : null;
     await sendNotification(userId, {
-      ...statementNotice(statement, label),
+      ...statementNotice(statement, label, await voiceFor(userId, now, 1)),
       data: { type: "STATEMENT", ...(statement.accountId ? { accountId: statement.accountId.toString() } : {}) },
     }).catch(() => undefined);
     told += 1;

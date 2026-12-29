@@ -1,6 +1,7 @@
 import { Request, Response, Router } from "express";
 import { currentUserId, requireAuth } from "../../middleware/auth";
 import { RewardError, buyFreeze, checkIn, rewardsFor } from "./rewards.service";
+import { isNoteVoice, saveVoice } from "./voice";
 
 /**
  * Rewards: coins, the streak, quests, levels, badges and the family
@@ -27,3 +28,12 @@ rewardsRouter.post("/check-in", (req: Request, res: Response) => answer(res, () 
 
 // POST /rewards/freeze — spend coins on a streak freeze.
 rewardsRouter.post("/freeze", (req: Request, res: Response) => answer(res, () => buyFreeze(currentUserId(req))));
+
+// POST /rewards/voice — the voice notifications speak in, as picked on the
+// phone: mix | cheeky | hinglish | coach.
+rewardsRouter.post("/voice", async (req: Request, res: Response) => {
+  const voice = (req.body as { voice?: unknown } | undefined)?.voice;
+  if (!isNoteVoice(voice)) return res.status(400).json({ error: "Pick a voice: mix, cheeky, hinglish or coach." });
+  await saveVoice(currentUserId(req), voice);
+  res.json({ voice });
+});
