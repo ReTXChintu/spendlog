@@ -244,6 +244,13 @@ class _HomeShellState extends State<HomeShell> {
         ),
         actions: [
           CoinsChip(onTap: () => PlayHeader.openRewards(context)),
+          // Spends: the one-tap way through payments with no category.
+          if (_index == 1)
+            IconButton(
+              tooltip: 'Name your spends',
+              onPressed: () => PlayHeader.openSorter(context),
+              icon: DsIcon(DsIcons.listChecks, size: 22, color: c.ac),
+            ),
           if (_index == 0)
             IconButton(
               tooltip: 'Ask AI',
