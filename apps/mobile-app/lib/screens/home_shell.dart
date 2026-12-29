@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../services/api_client.dart';
 import '../services/push_service.dart';
+import '../services/rewards_service.dart';
 import '../services/deep_links.dart';
 import '../services/sms_service.dart';
 import '../widgets/app_menu.dart';
 import '../widgets/ds/ds.dart';
+import '../widgets/rewards/play_header.dart';
+import '../widgets/rewards/reward_widgets.dart';
 import 'accounts_screen.dart';
 import 'ask_screen.dart';
 import 'blocked_screen.dart';
@@ -59,6 +62,8 @@ class _HomeShellState extends State<HomeShell> {
     // A group link that arrived before sign-in opens now.
     DeepLinks.instance.flush();
     _loadMe();
+    // Coins, the streak and today's quests, for the bar, Home and Play.
+    RewardsService.instance.load();
   }
 
   Future<void> _loadMe() async {
@@ -162,8 +167,8 @@ class _HomeShellState extends State<HomeShell> {
         onOpenAiSettings: _openAssistantSettings,
       ),
       TransactionsScreen(onOpenSettings: _openSettings),
-      // The games you have joined. Coins, streaks and quests join them here.
-      const SavingsGamesScreen(embedded: true),
+      // Your level, today's quests and the family league, then the games.
+      const SavingsGamesScreen(embedded: true, header: PlayHeader()),
       // Family, groups and people, in one place.
       const CircleScreen(),
       // "Which card here?" is asked standing at a till, so it is one tap
@@ -237,18 +242,14 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         actions: [
+          CoinsChip(onTap: () => PlayHeader.openRewards(context)),
           if (_index == 0)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: TextButton.icon(
-                onPressed: _openAsk,
-                icon: DsIcon(DsIcons.sparkles, size: 18, color: c.ac),
-                label: Text(
-                  'Ask AI',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.ac),
-                ),
-              ),
+            IconButton(
+              tooltip: 'Ask AI',
+              onPressed: _openAsk,
+              icon: DsIcon(DsIcons.sparkles, size: 22, color: c.ac),
             ),
+          const SizedBox(width: 8),
         ],
         shape: Border(bottom: BorderSide(color: c.ln)),
       ),
@@ -261,6 +262,8 @@ class _HomeShellState extends State<HomeShell> {
           onDestinationSelected: (i) {
             setState(() => _index = i);
             if (i == 0) _dashboard.currentState?.load();
+            // Play and Home both show what was just earned elsewhere.
+            if (i == 0 || i == 2) RewardsService.instance.load();
             if (i == _perksIndex) _perks.currentState?.reload();
           },
           destinations: const [

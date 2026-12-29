@@ -3902,3 +3902,44 @@ const savingsGameClaimSchema = new Schema<SavingsGameClaimDoc>({
 });
 
 export const SavingsGameClaim = model<SavingsGameClaimDoc>("SavingsGameClaim", savingsGameClaimSchema);
+
+// ---------------------------------------------------------------------------
+// Rewards
+// ---------------------------------------------------------------------------
+
+export const REWARD_EVENT_KINDS = ["CHECKIN", "NAMED", "SORTED", "SAVED", "LOGGED", "FREEZE"] as const;
+export type RewardEventKind = (typeof REWARD_EVENT_KINDS)[number];
+
+/**
+ * One line in somebody's coin ledger: coins earned for a job done, or
+ * spent on a streak freeze (a negative amount).
+ *
+ * Everything else about rewards - the balance, the streak, the level, the
+ * badges - is added up from these whenever it is asked for, so there is no
+ * second figure to drift out of step. `ref` is what the coins were for
+ * (a day, a transaction), and the three together are unique: the same job
+ * is never paid twice, however many times it is reported.
+ */
+export interface RewardEventDoc {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  kind: RewardEventKind;
+  ref: string;
+  coins: number;
+  /// The IST day it counts on.
+  day: string;
+  at: Date;
+}
+
+const rewardEventSchema = new Schema<RewardEventDoc>({
+  userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+  kind: { type: String, enum: REWARD_EVENT_KINDS, required: true },
+  ref: { type: String, required: true },
+  coins: { type: Number, required: true },
+  day: { type: String, required: true },
+  at: { type: Date, required: true },
+});
+rewardEventSchema.index({ userId: 1, kind: 1, ref: 1 }, { unique: true });
+rewardEventSchema.index({ userId: 1, day: 1 });
+
+export const RewardEvent = model<RewardEventDoc>("RewardEvent", rewardEventSchema);

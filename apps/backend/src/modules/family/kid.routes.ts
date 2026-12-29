@@ -1,3 +1,4 @@
+import { kidRewards, noteLogged } from "../rewards/rewards.service";
 import { Request, Router } from "express";
 import { Types } from "mongoose";
 import { z } from "zod";
@@ -113,6 +114,8 @@ kidRouter.get("/me", async (req, res) => {
       last4: account.last4 ?? null,
       pocket: statuses.get(account._id.toString()) ?? null,
     })),
+    // Opening the app is a kid's check-in; this is their coins and streak.
+    rewards: await kidRewards(kid.kidId),
   });
 });
 
@@ -263,6 +266,7 @@ kidRouter.post("/transactions", async (req, res) => {
     byKidId: kid.kidId,
     byKidName: kid.name,
   });
+  await noteLogged(kid.kidId, created._id);
   const saved = await Transaction.findById(created._id).populate("category").populate("account");
   res.status(201).json(saved);
 });

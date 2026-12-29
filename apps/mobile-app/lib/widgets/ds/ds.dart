@@ -274,24 +274,35 @@ class DsSectionHeader extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Flexible(
-            child: Text(
-              title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: dsDisplay(context, 18, height: 24 / 18),
+          // The title takes what the meta and trailing leave, so a short meta
+          // never squeezes it onto two lines.
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: dsDisplay(context, 18, height: 24 / 18),
+                  ),
+                ),
+                if (badge != null) ...[const SizedBox(width: 8), badge!],
+              ],
             ),
           ),
-          if (badge != null) ...[const SizedBox(width: 8), badge!],
-          const Spacer(),
           if (meta != null)
-            Flexible(
-              child: Text(
-                meta!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
-                style: TextStyle(fontSize: 12, height: 16 / 12, color: c.tx3),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 170),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Text(
+                  meta!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(fontSize: 12, height: 16 / 12, color: c.tx3),
+                ),
               ),
             ),
           if (trailing != null) ...[const SizedBox(width: 8), trailing!],
@@ -401,11 +412,7 @@ class DsIconTile extends StatelessWidget {
 
 /// Two-letter initials of a name: "Third Wave Coffee" → "TW".
 String initialsOf(String name) {
-  final words = name
-      .replaceAll(RegExp(r'[^A-Za-z0-9 ]'), ' ')
-      .split(' ')
-      .where((w) => w.isNotEmpty)
-      .toList();
+  final words = name.replaceAll(RegExp(r'[^A-Za-z0-9 ]'), ' ').split(' ').where((w) => w.isNotEmpty).toList();
   if (words.isEmpty) return '?';
   if (words.length == 1) {
     final w = words.first;
@@ -799,7 +806,8 @@ class DsEmpty extends StatelessWidget {
             const SizedBox(height: 4),
             TextButton(
               onPressed: onAction,
-              style: TextButton.styleFrom(textStyle: const TextStyle(fontFamily: Ds.sans, fontSize: 13, fontWeight: FontWeight.w600)),
+              style: TextButton.styleFrom(
+                  textStyle: const TextStyle(fontFamily: Ds.sans, fontSize: 13, fontWeight: FontWeight.w600)),
               child: Text(actionLabel!),
             ),
           ],

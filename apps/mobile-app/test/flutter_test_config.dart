@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendlog/services/credential_store.dart';
 import 'package:spendlog/services/install_info.dart';
+import 'package:spendlog/services/rewards_service.dart';
 
 /// Runs around every test file. Credentials live in flutter_secure_storage,
 /// a plugin with no platform under `flutter test`, so each test starts with
@@ -14,6 +15,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     FlutterSecureStorage.setMockInitialValues({});
     CredentialStore.instance = CredentialStore();
     InstallInfo.load = () async => const InstallInfo();
+    // Held once for the app, so one test's coins must not reach the next.
+    RewardsService.instance.clear();
   });
   await testMain();
 }

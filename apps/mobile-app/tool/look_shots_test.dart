@@ -21,6 +21,8 @@ import 'package:spendlog/theme.dart';
 import 'package:spendlog/widgets/home/card_face.dart';
 import 'package:spendlog/widgets/home/monthly_budget_card.dart';
 import 'package:spendlog/widgets/look_picker.dart';
+import 'package:spendlog/widgets/rewards/reward_widgets.dart';
+import 'package:spendlog/services/rewards_service.dart';
 
 Future<void> loadFonts() async {
   Future<void> family(String name, List<String> files) async {
@@ -44,10 +46,33 @@ Future<void> loadFonts() async {
   await family('IBM Plex Mono', ['IBMPlexMono-Regular.ttf', 'IBMPlexMono-Medium.ttf']);
 }
 
+const rewardsJson = '''
+{"coins": 1240, "lifetime": 1440,
+ "level": {"number": 7, "name": "Saver", "floor": 1000, "next": 1500, "toNext": 60, "progress": 0.88},
+ "streak": {"days": 12, "best": 14, "checkedInToday": false, "freezes": 1, "atRisk": true,
+   "week": [{"day": "2026-12-28", "label": "M", "state": "done"}, {"day": "2026-12-29", "label": "T", "state": "frozen"},
+            {"day": "2026-12-30", "label": "W", "state": "today"}, {"day": "2026-12-31", "label": "T", "state": "ahead"},
+            {"day": "2027-01-01", "label": "F", "state": "ahead"}, {"day": "2027-01-02", "label": "S", "state": "ahead"},
+            {"day": "2027-01-03", "label": "S", "state": "ahead"}]},
+ "quests": [{"id": "checkin", "title": "Check in today", "note": "Open the app once. That is it.", "coins": 10, "done": false},
+            {"id": "sort", "title": "Name yesterday's spends", "note": "4 to go", "coins": 30, "done": false},
+            {"id": "save", "title": "Put something into savings", "note": "Counted towards your game", "coins": 20, "done": true}],
+ "today": {"earned": 20}, "week": {"earned": 270},
+ "league": [{"name": "Karan", "coins": 310, "me": false}, {"name": "You", "coins": 270, "me": true}, {"name": "Anu", "coins": 120, "me": false}],
+ "badges": [{"id": "week", "name": "First week", "how": "A 7-day streak", "earned": true},
+            {"id": "fortnight", "name": "Two weeks", "how": "A 14-day streak", "earned": true},
+            {"id": "month", "name": "One month", "how": "A 30-day streak", "earned": false},
+            {"id": "sorter", "name": "Sorter", "how": "Named 25 payments", "earned": false}],
+ "freezeCost": 200, "maxFreezes": 2,
+ "recent": [{"label": "Saved in a game", "coins": 20, "day": "2026-12-30"}, {"label": "Named a payment", "coins": 5, "day": "2026-12-29"},
+            {"label": "Bought a streak freeze", "coins": -200, "day": "2026-12-27"}]}
+''';
+
 http.Client fakeServer() => MockClient((request) async {
       final path = request.url.path;
       final body = switch (path) {
         _ when path.endsWith('/auth/me') => '{"id": "u1", "email": "asha@example.com", "name": "Asha Rao"}',
+        _ when path.endsWith('/rewards') => rewardsJson,
         _ when path.endsWith('/transactions/by-day') => '{"days": [], "hasMore": false}',
         _ when path.endsWith('/budget/profile') => '{"salaryAmountMinor": 8000000, "salaryDay": 1}',
         _ when path.endsWith('/categories') ||
@@ -135,6 +160,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     CredentialStore.instance = CredentialStore();
     InstallInfo.load = () async => const InstallInfo();
+    RewardsService.instance.clear();
   });
 
   CardFace card(String name, String bank, int limit, int used, String state, {String? color}) => CardFace.fromJson({
@@ -244,17 +270,20 @@ void main() {
       await tester.pumpAndSettle();
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('../build/look/${look.name}_budget.png'));
     });
-    for (final tab in ['Home', 'Spends', 'Play', 'Circle', 'Deals', 'Everything']) {
+    for (final tab in ['Home', 'Spends', 'Play', 'Circle', 'Deals', 'Everything', 'Rewards']) {
       testWidgets('${look.name} $tab', (tester) async {
         await http.runWithClient(() async {
           SharedPreferences.setMockInitialValues({});
-          tester.view.physicalSize = const Size(1080, 2340);
+          tester.view.physicalSize = Size(1080, tab == 'Play' || tab == 'Rewards' ? 4200 : 2340);
           tester.view.devicePixelRatio = 3;
           addTearDown(tester.view.reset);
           await tester.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: look.theme, home: const HomeShell()));
           await tester.pumpAndSettle();
           if (tab == 'Everything') {
             await tester.tap(find.byTooltip('Everything'));
+            await tester.pumpAndSettle();
+          } else if (tab == 'Rewards') {
+            await tester.tap(find.byType(CoinsChip));
             await tester.pumpAndSettle();
           } else if (tab != 'Home') {
             await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(tab)));

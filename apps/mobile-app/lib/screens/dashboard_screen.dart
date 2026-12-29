@@ -1,10 +1,13 @@
 import '../widgets/home/family_tile.dart';
 import 'family_screen.dart';
+import 'sorter_screen.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/fund_models.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
+import '../services/rewards_service.dart';
+import '../widgets/rewards/reward_widgets.dart';
 import '../widgets/ds/ds.dart';
 import '../utils/format.dart';
 import '../utils/loan_tab.dart';
@@ -112,7 +115,15 @@ class DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAliv
     load();
   }
 
+  /// Payments without a category, one tap each; the figures move after.
+  Future<void> _openSorter() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SorterScreen()));
+    await load();
+  }
+
   Future<void> load() async {
+    // What was named or saved since the last look has earned its coins.
+    RewardsService.instance.load();
     try {
       final result = await ApiClient.instance.get('/dashboard');
       if (!mounted) return;
@@ -411,10 +422,15 @@ class DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAliv
               onNothing: _nothingToday,
             ),
 
+          // The streak, and today's check-in while it is still to do. Under
+          // the flatmate question, which is the one with a clock on it.
+          const Padding(padding: EdgeInsets.only(top: kCardGap), child: StreakCard()),
+
           // The jobs: a calm queue, each with one verb.
           _Todos(
             data: data,
             onOpenTransactions: widget.onOpenTransactions,
+            onOpenSorter: _openSorter,
             onOpenStatements: _openStatements,
             onOpenPerks: _openPerks,
             onOpenAccounts: _openAccounts,
@@ -604,6 +620,9 @@ typedef _Job = ({
 class _Todos extends StatelessWidget {
   final DashboardData data;
   final VoidCallback? onOpenTransactions;
+
+  /// The one-tap sorter, for payments that still have no category.
+  final VoidCallback onOpenSorter;
   final VoidCallback onOpenStatements;
   final VoidCallback onOpenPerks;
   final VoidCallback onOpenAccounts;
@@ -630,6 +649,7 @@ class _Todos extends StatelessWidget {
   const _Todos({
     required this.data,
     this.onOpenTransactions,
+    required this.onOpenSorter,
     required this.onOpenStatements,
     required this.onOpenPerks,
     required this.onOpenAccounts,
@@ -720,8 +740,8 @@ class _Todos extends StatelessWidget {
         tone: DsTone.warn,
         text: '$count from yesterday ${count == 1 ? 'needs' : 'need'} a category',
         meta: null,
-        verb: 'Pick categories',
-        onTap: onOpenTransactions,
+        verb: 'Name them',
+        onTap: onOpenSorter,
       ));
     } else if (data.needsCategoryMonth > 0) {
       final count = data.needsCategoryMonth;
@@ -730,8 +750,8 @@ class _Todos extends StatelessWidget {
         tone: DsTone.ac,
         text: '$count this month still ${count == 1 ? 'needs' : 'need'} a category',
         meta: null,
-        verb: 'Pick categories',
-        onTap: onOpenTransactions,
+        verb: 'Name them',
+        onTap: onOpenSorter,
       ));
     }
 

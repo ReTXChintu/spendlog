@@ -1,3 +1,4 @@
+import { noteNamed } from "../rewards/rewards.service";
 import { Router } from "express";
 import { FilterQuery, Types } from "mongoose";
 import { z } from "zod";
@@ -990,6 +991,7 @@ transactionsRouter.patch("/:id", validObjectIdParam("id"), async (req, res) => {
       .populate("account")
       .populate("group")
       .populate("paidByContact", "name");
+    if (!existing.categoryId && mirror?.categoryId) await noteNamed(userId, existing._id);
     return res.json({ ...mirror!.toJSON(), transferLeg: null });
   }
 
@@ -1515,6 +1517,9 @@ transactionsRouter.patch("/:id", validObjectIdParam("id"), async (req, res) => {
         .populate("paidByContact", "name"))!;
     }
   }
+
+  // Naming a payment that had no category earns a few coins, once.
+  if (!existing.categoryId && updated.categoryId) await noteNamed(userId, existing._id);
 
   res.json({ ...updated.toJSON(), transferLeg });
 });

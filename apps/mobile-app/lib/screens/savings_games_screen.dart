@@ -15,10 +15,14 @@ import 'savings_game_start_screens.dart';
 /// until the user starts it. A tile game is one a year (this year's, or
 /// from December next year's); any other is one game that runs until left.
 class SavingsGamesScreen extends StatefulWidget {
-  const SavingsGamesScreen({super.key, this.embedded = false});
+  const SavingsGamesScreen({super.key, this.embedded = false, this.header});
 
   /// Inside the Play tab: the tab's own bar already names the place.
   final bool embedded;
+
+  /// What sits above the games in the Play tab: the level, today's quests
+  /// and the family league. It scrolls with them.
+  final Widget? header;
 
   @override
   State<SavingsGamesScreen> createState() => _SavingsGamesScreenState();
@@ -90,7 +94,17 @@ class _SavingsGamesScreenState extends State<SavingsGamesScreen> {
             },
             warn: true,
           ),
-        (null, _) => const Center(child: CircularProgressIndicator()),
+        (null, _) => widget.header == null
+            ? const Center(child: CircularProgressIndicator())
+            // The quests do not wait for the games to load.
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                children: [
+                  widget.header!,
+                  const SizedBox(height: 20),
+                  const DsSkeletonRows(count: 3, caption: 'Loading your games…'),
+                ],
+              ),
         (final SavingsGamesList list, _) => RefreshIndicator(
             onRefresh: _load,
             child: LayoutBuilder(
@@ -103,6 +117,12 @@ class _SavingsGamesScreenState extends State<SavingsGamesScreen> {
                   padding: EdgeInsets.fromLTRB(side, 16, side, 32),
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
+                    if (widget.header != null) ...[
+                      widget.header!,
+                      const SizedBox(height: 20),
+                      const DsSectionHeader('Savings games'),
+                      const SizedBox(height: 6),
+                    ],
                     Text(
                       'Small transfers into savings, made into a game. SpendLog counts the transfers it sees going '
                       'into your savings account, so there is nothing to tick off by hand.',

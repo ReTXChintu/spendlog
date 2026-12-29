@@ -1,0 +1,29 @@
+import { Request, Response, Router } from "express";
+import { currentUserId, requireAuth } from "../../middleware/auth";
+import { RewardError, buyFreeze, checkIn, rewardsFor } from "./rewards.service";
+
+/**
+ * Rewards: coins, the streak, quests, levels, badges and the family
+ * league. One read (`GET /rewards`) carries all of it, and settles what
+ * has been earned since the last look before it answers.
+ */
+export const rewardsRouter = Router();
+rewardsRouter.use(requireAuth);
+
+async function answer(res: Response, work: () => Promise<unknown>) {
+  try {
+    res.json(await work());
+  } catch (error) {
+    if (error instanceof RewardError) return res.status(error.status).json({ error: error.message });
+    throw error;
+  }
+}
+
+// GET /rewards — everything the Home streak card, Play and Rewards show.
+rewardsRouter.get("/", (req: Request, res: Response) => answer(res, () => rewardsFor(currentUserId(req))));
+
+// POST /rewards/check-in — today's check-in. Safe to call again.
+rewardsRouter.post("/check-in", (req: Request, res: Response) => answer(res, () => checkIn(currentUserId(req))));
+
+// POST /rewards/freeze — spend coins on a streak freeze.
+rewardsRouter.post("/freeze", (req: Request, res: Response) => answer(res, () => buyFreeze(currentUserId(req))));
