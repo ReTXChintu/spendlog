@@ -58,10 +58,10 @@ export function LoginPage() {
             <div className="glimpse-card">
               <div className="t-label">15 Oct – 14 Nov · day 7 of 31</div>
               <div className="glimpse-row">
-                <span className="tx2">Free to spend</span>
-                <span className="tx2 num">24 days left · about ₹919/day</span>
+                <span className="tx2">Safe to spend today</span>
+                <span className="tx2 num">₹22,060 free · 24 days left</span>
               </div>
-              <div className="glimpse-figure num">₹22,060</div>
+              <div className="glimpse-figure num">₹919</div>
               <div className="pace compact">
                 <div className="pace-track">
                   <div className="seg-spent" style={{ width: "23.5%" }} />

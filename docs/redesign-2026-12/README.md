@@ -70,8 +70,9 @@ Drawn on a 48 grid: a plate with corner radius 14, and three bars 6.5 high with 
    - **Family league**: the owner and their kids' logins by coins earned this week. A kid checks in by opening the app and earns 5 for writing down a spend; Kid mode shows their coins and streak.
    - **Phone**: coins in the top bar; Rewards (level, freezes, badges, history); a streak card on Home; Play opens with the level, streak, quests and league above the savings games; "Name your spends", the one-tap sorter; and the morning **stories** row on Home.
    - **Notification voices**: cheeky, Hinglish, coach, or a mix, picked in Settings. The phone's own reminders use it, and so do the server's card-bill and subscription-renewal notifications; a streak nudge goes out at 8:30 pm on days not checked in. Other server notifications keep their plain wording for now.
-   - Not built: a separate Deals feed (Deals is the Perks screen), and spend "pings" such as "fourth Swiggy order this week".
-4. **The web app (built, on the `redesign` branch).** The same three looks, logo and navigation in `apps/frontend`, with Circle and Play pages, the Home hero, the card limit bar and statements under each account. Coins, the streak, quests, stories and the sorter follow the phone.
+   - **Spend pings**: one note at 8 pm when a shop has been paid four or more times in the week and again that day, at most once a week per shop. It says the count and the total, in the chosen voice, and can be switched off in Settings (`apps/backend/src/modules/rewards/pings.ts`).
+   - Not built: a separate Deals feed. Deals is the Perks screen under its new name.
+4. **The web app (built, on the `redesign` branch).** The same three looks, logo and navigation in `apps/frontend`, with Circle and Play pages, the Home hero, the card limit bar and statements under each account. Coins, the streak, quests, stories, Rewards and the sorter are there too, from one shared store (`src/lib/rewards.ts`). The voice and the spend-pings switch are only on the phone, where notifications arrive.
 
 ## Looking at the app without a phone
 
