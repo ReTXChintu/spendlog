@@ -1,18 +1,6 @@
-/* Play: the savings games, read-only, and the place kept for coins, the
- * streak and quests. Tokens only, so all three looks follow.
+/* Play: the savings games, read-only. The level, streak, quests and league
+ * above them are in rewards.css. Tokens only, so all three looks follow.
  */
-
-/* The slot for coins, streak and quests (see RewardsSlot in PlayPage.tsx). */
-.play-rewards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; }
-.play-reward { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border: 1px dashed var(--ln2); border-radius: var(--r-xl); min-width: 0; }
-.play-reward-icon { width: 44px; height: 44px; border-radius: 22px; background: var(--hi); color: var(--hi-tx); display: flex; align-items: center;
-  justify-content: center; flex-shrink: 0; }
-.play-reward-icon svg { width: 22px; height: 22px; }
-.play-reward-main { min-width: 0; }
-.play-reward-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-family: var(--font-display); font-size: 18px; line-height: 24px;
-  font-weight: 800; color: var(--tx); }
-.play-reward-title .badge { font-family: var(--font-sans); }
-.play-reward-body { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--tx2); }
 
 .play .play-phone { margin: 0; align-items: center; }
 

@@ -891,6 +891,8 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
     return [
           const NoteVoiceCard(),
           const SizedBox(height: kCardGap),
+          const SpendPingsCard(),
+          const SizedBox(height: kCardGap),
           _SettingsCard(
             icon: DsIcons.bell,
             title: 'Reminders',

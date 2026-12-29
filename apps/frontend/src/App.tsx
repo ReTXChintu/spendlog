@@ -7,6 +7,8 @@ import { CirclePage, CircleRedirect } from "./pages/CirclePage";
 import { HomePage, InsightsPage } from "./pages/HomePage";
 import { PerksPage } from "./pages/PerksPage";
 import { PlayPage } from "./pages/PlayPage";
+import { RewardsPage } from "./pages/RewardsPage";
+import { SorterPage } from "./pages/SorterPage";
 import { LoginPage } from "./pages/LoginPage";
 import { AboutPage, AccountsPage, BudgetPage, ProfilePage, SettingsPage } from "./pages/SettingsPage";
 import { LoansPage } from "./pages/LoansPage";
@@ -39,6 +41,9 @@ export default function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/transactions" element={<TransactionsPage />} />
         <Route path="/play" element={<PlayPage />} />
+        {/* Coins, the streak, badges; and "Name your spends", one payment at a time. */}
+        <Route path="/rewards" element={<RewardsPage />} />
+        <Route path="/sorter" element={<SorterPage />} />
         <Route path="/circle" element={<CirclePage />} />
         <Route path="/perks" element={<PerksPage />} />
         {/* The same places by the names the bar gives them. */}

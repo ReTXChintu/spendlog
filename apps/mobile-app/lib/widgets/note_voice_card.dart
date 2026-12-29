@@ -72,3 +72,55 @@ class _NoteVoiceCardState extends State<NoteVoiceCard> {
     );
   }
 }
+
+/// The switch for spend pings: one evening note when a shop has been paid
+/// four or more times in a week. Sent by the server, so it is kept there.
+class SpendPingsCard extends StatelessWidget {
+  const SpendPingsCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return AnimatedBuilder(
+      animation: RewardsService.instance,
+      builder: (context, _) {
+        final rewards = RewardsService.instance.value;
+        return DsCard(
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Spend pings',
+                      style: TextStyle(fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w700, color: c.tx),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'One note in the evening when a shop reaches four payments in a week. It says the count and '
+                      'the total, and nothing more.',
+                      style: TextStyle(fontSize: 13, height: 18 / 13, color: c.tx2),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Switch(
+                value: rewards?.spendPings ?? true,
+                onChanged: rewards == null
+                    ? null
+                    : (on) async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        if (!await RewardsService.instance.setSpendPings(on)) {
+                          messenger.showSnackBar(const SnackBar(content: Text("Couldn't save that. Try again.")));
+                        }
+                      },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

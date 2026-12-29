@@ -408,6 +408,10 @@ svg.icon{width:1em;height:1em;display:inline-block;vertical-align:-0.15em;flex-s
   .topbar-ask{padding:0;width:44px;justify-content:center}
   .drawer{border-left:0}
 }
+/* A very narrow phone: the mark alone, so the coins, Ask AI and the avatar fit. */
+@media (max-width:379px){
+  .topbar .brand-word{display:none}
+}
 
 /* ----------------------------------------------------------------- layout */
 /* Rows of cards that wrap by flex ratio, as the export lays them out. */

@@ -1,0 +1,204 @@
+/* Rewards: the coin pill in the shell, the streak card, the level hero,
+ * quests, the family league, the Rewards page, the stories on Home and
+ * the sorter. Tokens only, so all three looks follow. Coins are points:
+ * nothing here ever carries a rupee sign.
+ *
+ * Anything that index.css also styles is scoped here to win on
+ * specificity, whichever of the two sheets the bundle puts first.
+ */
+
+/* --------------------------------------------------- pills in the shell */
+.reward-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px;
+  border-radius: var(--r-full); background: var(--sunk); color: var(--tx); font-size: 14px; line-height: 20px; font-weight: 700;
+  text-decoration: none; white-space: nowrap; min-width: 0; transition: background var(--dur-fast) var(--ease); }
+.reward-pill:hover { color: var(--tx); background: var(--ac-soft); }
+.reward-pill:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+.reward-pill svg { width: 18px; height: 18px; color: var(--ac); }
+.side-rewards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 8px; flex-shrink: 0; }
+.side-rewards:empty { display: none; }
+
+/* A round mark on the highlight colour: the flame, a badge, the tick. */
+.reward-disc { width: 42px; height: 42px; border-radius: 50%; background: var(--hi); color: var(--hi-tx); display: flex; align-items: center;
+  justify-content: center; flex-shrink: 0; }
+.reward-disc svg { width: 22px; height: 22px; }
+.reward-disc.sm { width: 38px; height: 38px; }
+.reward-disc.sm svg { width: 18px; height: 18px; }
+.reward-disc.lg { width: 72px; height: 72px; }
+.reward-disc.lg svg { width: 34px; height: 34px; }
+.reward-disc.is-locked { background: var(--sunk); color: var(--tx3); }
+
+/* -------------------------------------------------------------- streak */
+.card.streak-card { display: flex; flex-direction: column; gap: 12px; }
+.streak-head { display: flex; align-items: center; gap: 12px; }
+.streak-titles { flex: 1; min-width: 0; }
+.streak-card .streak-title { font-size: 20px; line-height: 26px; margin: 0; }
+.streak-note { margin: 0; font-size: 13px; line-height: 18px; color: var(--tx2); }
+.streak-week { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.streak-day { height: 30px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700;
+  background: var(--sunk); color: var(--tx3); }
+.streak-day.is-done { background: var(--ac-fill); color: var(--ac-fill-tx); }
+.streak-day.is-frozen { background: var(--ac-soft); color: var(--ac); box-shadow: inset 0 0 0 1px var(--ac-line); }
+.streak-day.is-today { background: var(--hi); color: var(--hi-tx); }
+
+/* ---------------------------------------------------------- level hero */
+.level-hero { display: flex; flex-direction: column; gap: 4px; padding: 20px; border-radius: var(--r-xl); min-width: 0; }
+.level-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.level-eyebrow { font-size: 14px; line-height: 20px; font-weight: 700; color: var(--hero-sub); }
+.level-hero a.hero-edit { text-decoration: none; }
+.level-hero a.hero-edit:hover { color: var(--hero); }
+.level-coins { font-family: var(--font-display); font-size: 44px; line-height: 50px; font-weight: 800; color: var(--hero-num);
+  font-variant-numeric: normal; overflow-wrap: anywhere; }
+.level-bar { height: 10px; border-radius: 5px; background: var(--hero-track); overflow: hidden; margin-top: 8px; }
+.level-bar > span { display: block; height: 100%; border-radius: 5px; background: var(--hero-num); transition: width 400ms var(--ease); }
+.level-next { margin: 6px 0 0; font-size: 13px; line-height: 18px; color: var(--hero-sub); }
+
+/* -------------------------------------------------------------- quests */
+.card.quests-card { padding-bottom: 8px; }
+.quests-card .card-head { margin-bottom: 4px; }
+.quest-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.quest-list > li + li { border-top: 1px solid var(--ln); }
+.quest-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 0; border: 0; background: none;
+  color: var(--tx); font: inherit; text-align: left; border-radius: var(--r-md); }
+button.quest-row:hover { background: var(--sf2); }
+button.quest-row:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+.quest-mark { width: 30px; height: 30px; border-radius: 50%; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--ln2); display: flex;
+  align-items: center; justify-content: center; flex-shrink: 0; }
+.quest-mark.is-done { background: var(--ac-fill); color: var(--ac-fill-tx); box-shadow: none; }
+.quest-mark svg { width: 16px; height: 16px; stroke-width: 2.4; }
+.quest-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.quest-title { font-size: 15px; line-height: 20px; font-weight: 700; color: var(--tx); }
+.quest-note { font-size: 13px; line-height: 18px; color: var(--tx2); }
+.quest-row > .quest-go { width: 18px; height: 18px; color: var(--tx3); }
+
+/* -------------------------------------------------------------- league */
+.league-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.league-line { display: flex; align-items: baseline; gap: 8px; }
+.league-rank { width: 28px; flex-shrink: 0; font-size: 13px; font-weight: 700; color: var(--tx3); }
+.league-name { flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--tx); overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+.league-row.is-me .league-name { font-weight: 700; }
+.league-coins { font-size: 15px; font-weight: 700; color: var(--tx); }
+.league-row .league-meter { height: 8px; border-radius: 4px; margin: 4px 0 0; }
+.league-row .league-meter .meter-fill { border-radius: 4px; background: var(--tx3); }
+.league-row.is-me .league-meter .meter-fill { background: var(--ac-fill); }
+
+/* The top of Play: the level and the streak in one column, the quests and
+   the league beside them; one under the other when there is no room. */
+.rewards-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 20px; align-items: start; }
+.rewards-top > .stack { gap: 16px; }
+
+/* -------------------------------------------------------- rewards page */
+.rewards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 20px; align-items: start; }
+.rewards-grid > * { min-width: 0; }
+.rewards-screen .rewards-desc { margin: 0 0 12px; }
+.rewards-screen .rewards-short { margin: 8px 0 0; text-align: center; font-size: 13px; }
+.badge-list, .lately-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.badge-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+.badge-main, .lately-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.badge-name { font-size: 15px; line-height: 20px; font-weight: 700; color: var(--tx); }
+.badge-how { font-size: 13px; line-height: 18px; color: var(--tx2); }
+.lately-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+.lately-row + .lately-row { border-top: 1px solid var(--ln); }
+.lately-label { font-size: 14px; line-height: 20px; color: var(--tx); }
+.lately-day { font-size: 12px; line-height: 16px; color: var(--tx3); }
+.lately-coins { font-size: 14px; font-weight: 700; color: var(--tx2); }
+.lately-coins.is-in { color: var(--good); }
+.rewards-foot { margin: 0; text-align: center; font-size: 13px; line-height: 18px; color: var(--tx3); }
+
+/* ------------------------------------------------------------- stories */
+.stories { min-width: 0; }
+.stories-row { list-style: none; margin: 0; padding: 4px 2px; display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; }
+.stories-row::-webkit-scrollbar { display: none; }
+.story-ring { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 76px; padding: 2px 0; border: 0; background: none;
+  color: var(--tx); border-radius: var(--r-lg); flex-shrink: 0; }
+.story-ring:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+/* The ring: bright until its story is opened today, then quiet. */
+.story-ring-disc { width: 64px; height: 64px; padding: 3px; border-radius: 50%; background: linear-gradient(135deg, var(--ac-fill), var(--hi));
+  display: flex; }
+.story-ring.is-seen .story-ring-disc { background: var(--ln); }
+.story-ring-disc > span { flex: 1; border-radius: 50%; background: var(--sf); border: 2px solid var(--bg); display: flex; align-items: center;
+  justify-content: center; color: var(--ac); }
+.story-ring-disc svg { width: 24px; height: 24px; }
+.story-ring:hover .story-ring-disc > span { background: var(--sf2); }
+.story-ring-label { max-width: 100%; font-size: 12px; line-height: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The viewer: one story at a time on the hero colour. A centred card on a
+   wide screen, the whole screen on a phone. */
+.overlay.story-overlay { padding: 16px; }
+.story { display: flex; flex-direction: column; gap: 10px; width: 420px; max-width: 100%; height: min(680px, calc(100vh - 32px));
+  padding: 16px 20px 20px; border-radius: var(--r-3xl); box-shadow: var(--shadow2); overflow: hidden; }
+.story-segments { display: flex; gap: 4px; }
+.story-segments span { flex: 1; height: 4px; border-radius: 2px; background: var(--hero-track); }
+.story-segments span.is-on { background: var(--hero-num); }
+.story-top { display: flex; align-items: center; gap: 8px; }
+.story-kicker { flex: 1; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--hero-sub); }
+.story-close { width: 44px; height: 44px; margin-right: -10px; border: 0; background: none; border-radius: 50%; color: var(--hero-tx); display: flex;
+  align-items: center; justify-content: center; flex-shrink: 0; }
+.story-close:hover { background: var(--hero-track); }
+.story-close svg { width: 22px; height: 22px; }
+.story-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+.story-icon { width: 72px; height: 72px; border-radius: 50%; background: var(--hero-tx); color: var(--hero); display: flex; align-items: center;
+  justify-content: center; flex-shrink: 0; margin-bottom: 18px; }
+.story-icon svg { width: 34px; height: 34px; }
+.story .story-title { margin: 0 0 12px; font-size: 38px; line-height: 44px; color: var(--hero-tx); overflow-wrap: anywhere; }
+.story-text { margin: 0; font-size: 17px; line-height: 25px; color: var(--hero-sub); }
+.story-action { min-height: 48px; padding: 0 20px; border: 0; border-radius: var(--r-lg); background: var(--hero-tx); color: var(--hero);
+  font-size: 15px; font-weight: 700; }
+.story-action:hover { opacity: .92; }
+.story-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.story-step { min-height: 48px; border: 0; border-radius: var(--r-lg); background: var(--hero-track); color: var(--hero-tx); font-size: 15px;
+  font-weight: 700; }
+.story-step:disabled { opacity: .45; }
+.story-step:not(:disabled):hover { box-shadow: inset 0 0 0 2px var(--hero-tx); }
+.story-action:focus-visible, .story-step:focus-visible, .story-close:focus-visible { outline: 3px solid var(--hero-tx); outline-offset: 3px; }
+@media (max-width: 599px) {
+  .overlay.story-overlay { padding: 0; }
+  .story { width: 100%; height: 100vh; height: 100dvh; border-radius: 0; padding: 14px 20px 20px; }
+  .story .story-title { font-size: 34px; line-height: 40px; }
+}
+
+/* -------------------------------------------------------------- sorter */
+.sorter-progress { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sorter-count { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--tx2); }
+.sorter-each { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--tx); }
+.sorter-each svg { width: 16px; height: 16px; color: var(--ac); }
+.sorter .sorter-meter { height: 8px; border-radius: 4px; margin: 8px 0 16px; }
+.sorter .sorter-meter .meter-fill { border-radius: 4px; }
+.sorter-layout { display: grid; grid-template-columns: minmax(280px, 420px) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 860px) { .sorter-layout { grid-template-columns: minmax(0, 1fr); } }
+.sorter-payment { display: flex; flex-direction: column; gap: 2px; padding: 20px; border-radius: var(--r-xl); min-width: 0; }
+.sorter-when { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--hero-sub); }
+.sorter-payment .sorter-merchant { margin: 0; font-size: 26px; line-height: 32px; color: var(--hero-tx); overflow-wrap: anywhere; }
+.sorter-merchant:focus { outline: none; }
+.sorter-amount { font-family: var(--font-display); font-size: 40px; line-height: 46px; font-weight: 800; color: var(--hero-num);
+  font-variant-numeric: normal; overflow-wrap: anywhere; }
+.sorter-account { font-size: 13px; line-height: 18px; color: var(--hero-sub); overflow-wrap: anywhere; }
+.sorter-choices { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sorter-group { display: flex; flex-direction: column; gap: 8px; }
+.sorter .sorter-label { margin: 0; font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-weight: 700; color: var(--tx2); }
+.sorter-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sorter-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: var(--r-full);
+  border: 1px solid var(--ln2); background: var(--sf); color: var(--tx); font-size: 14px; font-weight: 600;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
+.sorter-chip svg { width: 18px; height: 18px; color: var(--tx2); }
+.sorter-chip:hover { background: var(--sf2); border-color: var(--tx3); }
+.sorter-chip.is-guess { background: var(--hi); border-color: var(--hi); color: var(--hi-tx); }
+.sorter-chip.is-guess svg { color: var(--hi-tx); }
+.sorter-chip.is-guess:hover { background: var(--hi); box-shadow: inset 0 0 0 2px var(--hi-tx); }
+.sorter-chip:disabled { opacity: .6; cursor: progress; }
+.sorter-chip:focus-visible { outline: 3px solid var(--ac); outline-offset: 2px; }
+.sorter .sorter-skip { align-self: flex-start; }
+.sorter-done { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 48px 16px; }
+.sorter-done-title { margin: 8px 0 0; font-size: 28px; line-height: 34px; }
+.sorter-done-text { margin: 0 0 12px; font-size: 15px; line-height: 22px; color: var(--tx2); }
+@media (max-width: 599px) { .sorter .sorter-skip { align-self: stretch; } }
+
+/* ---------------------------------------------------- the line being said */
+.say-dock { position: fixed; left: 50%; bottom: 20px; z-index: 85; transform: translateX(-50%); width: max-content; max-width: min(480px, calc(100vw - 32px));
+  pointer-events: none; }
+.say-dock .say-toast { pointer-events: auto; animation: say-in var(--dur-slow) var(--ease); }
+.say-dock .say-close { display: inline-flex; align-items: center; justify-content: center; width: 36px; padding: 0; }
+.say-dock .say-close svg { width: 18px; height: 18px; }
+@keyframes say-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (max-width: 1023px) { .say-dock { bottom: calc(84px + env(safe-area-inset-bottom)); } }
+@media (prefers-reduced-motion: reduce) { .say-dock .say-toast { animation: none; } }

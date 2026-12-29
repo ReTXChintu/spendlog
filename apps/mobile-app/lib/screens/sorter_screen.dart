@@ -81,7 +81,8 @@ class _SorterScreenState extends State<SorterScreen> {
           as Map<String, dynamic>;
       final ids = (json['categories'] as List? ?? const [])
           .whereType<Map<String, dynamic>>()
-          .map((c) => c['id'] as String?)
+          // The server names it categoryId; `id` is read too, to be safe.
+          .map((c) => (c['categoryId'] ?? c['id']) as String?)
           .whereType<String>()
           .toList();
       if (mounted && _current?.id == current.id) setState(() => _guesses = ids);

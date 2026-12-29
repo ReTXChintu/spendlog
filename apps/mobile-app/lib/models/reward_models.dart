@@ -141,6 +141,7 @@ class Rewards {
     required this.freezeCost,
     required this.maxFreezes,
     required this.recent,
+    this.spendPings = true,
   });
 
   final int coins;
@@ -155,6 +156,9 @@ class Rewards {
   final int freezeCost;
   final int maxFreezes;
   final List<RewardEntry> recent;
+
+  /// The evening note when a shop reaches four payments in a week.
+  final bool spendPings;
 
   bool get canBuyFreeze => coins >= freezeCost && streak.freezes < maxFreezes;
 
@@ -173,5 +177,6 @@ class Rewards {
         freezeCost: _int(json['freezeCost']) == 0 ? 200 : _int(json['freezeCost']),
         maxFreezes: _int(json['maxFreezes']) == 0 ? 2 : _int(json['maxFreezes']),
         recent: _maps(json['recent']).map(RewardEntry.fromJson).toList(),
+        spendPings: json['spendPings'] != false,
       );
 }

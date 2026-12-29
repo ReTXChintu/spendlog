@@ -1,6 +1,9 @@
+import { useEffect } from "react";
 import { Icon } from "../components/Icon";
+import { LeagueCard, LevelHero, QuestsCard, RewardsLoading, StreakCard } from "../components/rewards/RewardWidgets";
 import { StateBlock } from "../components/States";
 import { formatMoneyShort } from "../lib/format";
+import { loadRewards, useRewards } from "../lib/rewards";
 import { Loading, formatIsoDay, useLoad } from "./investments/kit";
 import "../styles/play.css";
 
@@ -40,14 +43,22 @@ const STATUS: Record<SavingsGame["status"], { label: string; badge: string }> = 
 };
 
 /**
- * Play: the savings games, and what they are worth so far.
+ * Play: your level and coins, the streak, today's three quests and the
+ * family league when there is one; then the savings games, and what they
+ * are worth so far.
  *
- * Read-only here. A game is joined and played from the phone app, where a
- * transfer into savings is matched to its tiles the moment the bank's
- * message arrives; this page shows where each one stands.
+ * The games are read-only here. A game is joined and played from the phone
+ * app, where a transfer into savings is matched to its tiles the moment
+ * the bank's message arrives; this page shows where each one stands.
  */
 export function PlayPage() {
   const { data, failed, reload } = useLoad<SavingsGames>("/savings-games");
+  const { rewards, failed: rewardsFailed } = useRewards();
+
+  // A game transfer that counted today earns coins: read them as Play opens.
+  useEffect(() => {
+    void loadRewards();
+  }, []);
 
   const games = data?.games ?? [];
   const live = games.filter((game) => game.status === "RUNNING" || game.status === "UPCOMING");
@@ -63,12 +74,25 @@ export function PlayPage() {
       <div className="screen-header">
         <div className="screen-heading">
           <h1 className="screen-title">Play</h1>
-          <p className="screen-sub">Savings games that turn putting money away into a habit.</p>
+          <p className="screen-sub">Quests, your streak, and savings games that turn putting money away into a habit.</p>
         </div>
       </div>
 
       <div className="stack">
-        <RewardsSlot />
+        {rewards ? (
+          <div className="rewards-top">
+            <div className="stack">
+              <LevelHero rewards={rewards} linked />
+              <StreakCard />
+            </div>
+            <div className="stack">
+              <QuestsCard rewards={rewards} />
+              {rewards.league.length > 0 && <LeagueCard league={rewards.league} />}
+            </div>
+          </div>
+        ) : (
+          <RewardsLoading failed={rewardsFailed} onRetry={() => void loadRewards()} />
+        )}
 
         <p className="callout callout-info play-phone">
           <Icon name="ic-phone" />
@@ -161,40 +185,6 @@ export function PlayPage() {
         )}
       </div>
     </section>
-  );
-}
-
-/**
- * COINS, STREAK AND QUESTS GO HERE.
- *
- * This is the place kept for them at the top of Play. The server side
- * (coins and levels, the daily streak, daily quests) is being built
- * separately and has no endpoints to read yet, so nothing is fetched and
- * no figure is shown: three quiet tiles that say what is coming. When the
- * endpoints exist, load them here and replace each tile's body.
- */
-function RewardsSlot() {
-  const coming = [
-    { icon: "ic-coin", title: "Coins", body: "Earned for keeping up with your money." },
-    { icon: "ic-flame", title: "Streak", body: "The days in a row you checked in." },
-    { icon: "ic-list-checks", title: "Quests", body: "A few small jobs each day." },
-  ];
-  return (
-    <div className="play-rewards" role="group" aria-label="Coins, streak and quests: coming soon">
-      {coming.map((item) => (
-        <div className="play-reward" key={item.title}>
-          <span className="play-reward-icon" aria-hidden="true">
-            <Icon name={item.icon} />
-          </span>
-          <div className="play-reward-main">
-            <div className="play-reward-title">
-              {item.title} <span className="badge badge-hi">Coming soon</span>
-            </div>
-            <p className="play-reward-body">{item.body}</p>
-          </div>
-        </div>
-      ))}
-    </div>
   );
 }
 

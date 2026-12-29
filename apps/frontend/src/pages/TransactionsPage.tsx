@@ -5,6 +5,7 @@ import { CardStrip } from "../components/CardStrip";
 import { EmiModal } from "../components/EmiModal";
 import { RefundModal } from "../components/RefundModal";
 import { Icon } from "../components/Icon";
+import { SORTER_PATH } from "../components/rewards/RewardWidgets";
 import { LedgerSkeleton, StateBlock } from "../components/States";
 import { RawMessageModal } from "../components/RawMessageModal";
 import { TransactionRow } from "../components/TransactionRow";
@@ -565,6 +566,10 @@ export function TransactionsPage() {
             <button className="btn txn-check" onClick={syncNow} disabled={syncing}>
               <Icon name="ic-refresh" /> {syncing ? "Checking…" : "Check messages"}
             </button>
+            {/* The payments with no category, one at a time, a guess on each. */}
+            <Link className="btn btn-ghost txn-check" to={SORTER_PATH}>
+              <Icon name="ic-tag" /> Name your spends
+            </Link>
           </div>
 
           <div className="txn-filters" role="group" aria-label="Filters">

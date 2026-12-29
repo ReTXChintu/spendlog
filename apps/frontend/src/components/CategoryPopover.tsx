@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
+import { loadRewards } from "../lib/rewards";
 import { Category, Transaction, categoriesFor } from "../types";
 import { Icon } from "./Icon";
 
@@ -43,6 +44,8 @@ export function CategoryPopover({
         categoryId: category.id,
       });
       onPicked(category, updated);
+      // Naming a payment can earn coins; the balance in the shell keeps up.
+      void loadRewards();
     } finally {
       setSaving(false);
     }

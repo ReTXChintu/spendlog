@@ -41,6 +41,7 @@ import { SettlePanel } from "./transaction-editor/SettlePanel";
 import { useExtras } from "./transaction-editor/Extras";
 import { ShareChooser, ShareMode, shareModeOf, shareWithFor } from "./transaction-editor/ShareChooser";
 import { SplitPanel } from "./transaction-editor/SplitPanel";
+import { loadRewards } from "../lib/rewards";
 import { usePaidFor } from "./transaction-editor/PaidFor";
 import { SplitDraft, computeSplit, initialSplitDraft } from "./transaction-editor/split";
 import "../styles/edit-transaction.css";
@@ -982,6 +983,8 @@ export function EditTransactionModal({
       const saved = savedOrCreatedId
         ? await api.patch<Transaction>(`/transactions/${savedOrCreatedId}`, body)
         : await api.post<Transaction>("/transactions", { ...body, currency: "INR" });
+      // Giving a payment its first category earns coins; keep the balance in step.
+      void loadRewards();
       // Bills picked before it existed go up now that it does.
       const bills = await paidFor.afterSave(saved.id);
       if (bills.failed.length > 0) {

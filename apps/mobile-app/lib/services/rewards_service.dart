@@ -89,6 +89,17 @@ class RewardsService extends ChangeNotifier {
     }
   }
 
+  /// Spend pings on or off. Returns whether the server took it.
+  Future<bool> setSpendPings(bool enabled) async {
+    try {
+      await ApiClient.instance.post('/rewards/pings', {'enabled': enabled});
+      await load();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Signing out: the next person starts from nothing.
   void clear() {
     _value = null;

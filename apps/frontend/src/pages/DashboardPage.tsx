@@ -8,6 +8,9 @@ import { EarmarksCard } from "../components/home/EarmarksCard";
 import { FamilyCard } from "../components/home/FamilyCard";
 import { PlanWarnings } from "../components/home/PlanWarnings";
 import { possessive } from "../components/PocketMoneyPanel";
+import { SORTER_PATH, StreakCard, checkInAndSay } from "../components/rewards/RewardWidgets";
+import { StoriesRow, storiesFor } from "../components/home/Stories";
+import { loadRewards, useRewards } from "../lib/rewards";
 import { Icon } from "../components/Icon";
 import { LoanModal } from "../components/LoanModal";
 import { StateBlock } from "../components/States";
@@ -55,6 +58,12 @@ export function DashboardTab() {
     accounts: Account[];
   } | null>(null);
   const navigate = useNavigate();
+  const { rewards } = useRewards();
+
+  // Half of what earns coins happens elsewhere: read them as Home opens.
+  useEffect(() => {
+    void loadRewards();
+  }, []);
 
   const load = useCallback(() => {
     api
@@ -123,8 +132,22 @@ export function DashboardTab() {
   const fixedRemaining = pace.configured ? pace.commitmentsRemainingMinor : 0;
   const fixedTotal = paidMinor + fixedRemaining;
 
+  // This morning in a few short cards: each repeats, in plainer words,
+  // something the page below already knows.
+  const stories = storiesFor(data, rewards, {
+    onBudget: () => setEditingBudget({ startFromMinor: null }),
+    onCheckIn: () => void checkInAndSay(),
+    onBills: () => navigate("/transactions"),
+    onSort: () => navigate(SORTER_PATH),
+    onPlay: () => navigate("/play"),
+    onDeals: () => navigate("/perks"),
+    onInsights: () => navigate("/insights"),
+  });
+
   return (
     <div className="home-dash">
+      <StoriesRow stories={stories} />
+
       <div className="home-top">
         {(budget || (data.planWarnings ?? []).length > 0) && (
           <div className="stack home-top-main">
@@ -141,6 +164,7 @@ export function DashboardTab() {
         )}
 
         <div className="stack home-top-side">
+          <StreakCard />
           {/* Jobs before figures: the things that want doing are the reason
               to have opened the app at all. */}
           <NeedsYou
@@ -425,6 +449,7 @@ export function DashboardTab() {
           onSaved={() => {
             setEditingPayment(null);
             load();
+            void loadRewards();
           }}
           onDeleted={() => {
             setEditingPayment(null);
@@ -505,20 +530,21 @@ function NeedsYou({
 
   if (needsCategory.yesterday > 0) {
     jobs.push({
-      to: "/transactions?category=none",
+      // The sorter: one payment at a time, each with a guess to press.
+      to: SORTER_PATH,
       icon: "ic-tag",
       tone: "warn",
       text: `${needsCategory.yesterday} from yesterday ${needsCategory.yesterday === 1 ? "needs" : "need"} a category`,
-      verb: "Pick categories",
+      verb: "Name them",
       urgent: true,
     });
   } else if (needsCategory.month > 0) {
     jobs.push({
-      to: "/transactions?category=none",
+      to: SORTER_PATH,
       icon: "ic-tag",
       tone: "ac",
       text: `${needsCategory.month} this month still ${needsCategory.month === 1 ? "needs" : "need"} a category`,
-      verb: "Pick categories",
+      verb: "Name them",
     });
   }
 

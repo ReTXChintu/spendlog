@@ -235,7 +235,8 @@ void main() {
             return _json({
               'categories': request.url.queryParameters['q'] == 'BLINKIT'
                   ? [
-                      {'id': 'c2', 'name': 'Groceries'},
+                      // As the server sends it: the category's id and how often it was used.
+                      {'categoryId': 'c2', 'count': 3},
                     ]
                   : [],
             });

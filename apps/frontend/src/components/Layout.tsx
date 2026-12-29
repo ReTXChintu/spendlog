@@ -4,7 +4,10 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { useAuth } from "../lib/auth";
 import { Icon, IconSprite, LogoMark } from "./Icon";
 import { PerkImportWatcher } from "./PerkImportWatcher";
+import { CoinsPill, SORTER_PATH, StreakPill } from "./rewards/RewardWidgets";
+import { SayToast } from "./SayToast";
 import { LookPicker } from "./ThemeToggle";
+import { loadRewards } from "../lib/rewards";
 import { Modal } from "../pages/investments/kit";
 
 type NavEntry = {
@@ -24,7 +27,8 @@ const under = (root: string) => (path: string) => path === root || path.startsWi
  */
 const TABS: NavEntry[] = [
   { to: "/", label: "Home", icon: "ic-home", match: (p) => p === "/" },
-  { to: "/transactions", label: "Spends", icon: "ic-list", match: (p) => p === "/transactions" },
+  // The sorter ("Name your spends") is a way of going through Spends.
+  { to: "/transactions", label: "Spends", icon: "ic-list", match: (p) => p === "/transactions" || p === SORTER_PATH },
   { to: "/play", label: "Play", icon: "ic-trophy", match: under("/play") },
   { to: "/circle", label: "Circle", icon: "ic-users", match: under("/circle") },
   { to: "/perks", label: "Deals", icon: "ic-tag", match: (p) => p === "/perks" },
@@ -48,6 +52,7 @@ const INSIGHTS: NavEntry[] = [
 
 const YOU: NavEntry[] = [
   { to: "/ask", label: "Ask AI", icon: "ic-sparkles", match: (p) => p === "/ask" },
+  { to: "/rewards", label: "Rewards", icon: "ic-coin", match: (p) => p === "/rewards" },
   { to: "/settings", label: "Settings", icon: "ic-sliders", match: (p) => p === "/settings" },
   { to: "/about", label: "About", icon: "ic-info", match: (p) => p === "/about" },
 ];
@@ -71,6 +76,12 @@ export function Layout() {
   const [confirmingLogout, setConfirmingLogout] = useState(false);
   const menuButton = useRef<HTMLButtonElement | null>(null);
   const menuClose = useRef<HTMLButtonElement | null>(null);
+
+  // Coins and the streak, for the pills here and for every page that shows
+  // them: read once when the shell opens, and again by whatever earns some.
+  useEffect(() => {
+    void loadRewards();
+  }, []);
 
   // A place picked from the menu closes it.
   useEffect(() => setMenuOpen(false), [location.pathname, location.search]);
@@ -132,6 +143,13 @@ export function Layout() {
             <span className="brand-word">SpendLog</span>
           </Link>
 
+          {/* The streak and the coin balance, always in reach: one opens
+              Play, the other Rewards. */}
+          <div className="side-rewards">
+            <StreakPill />
+            <CoinsPill />
+          </div>
+
           <Link to="/ask" className="side-search">
             <Icon name="ic-search" />
             <span>Search or ask…</span>
@@ -175,6 +193,7 @@ export function Layout() {
               <span className="brand-word">SpendLog</span>
             </Link>
             <div className="topbar-end">
+              <CoinsPill className="topbar-coins" />
               <Link to="/ask" className={`topbar-ask${path === "/ask" ? " active" : ""}`} aria-label="Ask AI">
                 <Icon name="ic-sparkles" />
                 <span>Ask AI</span>
@@ -208,6 +227,8 @@ export function Layout() {
           {TABS.map((item) => tabLink(item, "tabbar-item"))}
         </nav>
       </div>
+
+      <SayToast />
 
       <div className={`drawer-scrim${menuOpen ? " open" : ""}`} onClick={() => setMenuOpen(false)} aria-hidden="true" />
       {/* "Everything": the places that are not on the bar, as tiles. */}
