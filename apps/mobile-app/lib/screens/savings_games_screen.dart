@@ -15,7 +15,10 @@ import 'savings_game_start_screens.dart';
 /// until the user starts it. A tile game is one a year (this year's, or
 /// from December next year's); any other is one game that runs until left.
 class SavingsGamesScreen extends StatefulWidget {
-  const SavingsGamesScreen({super.key});
+  const SavingsGamesScreen({super.key, this.embedded = false});
+
+  /// Inside the Play tab: the tab's own bar already names the place.
+  final bool embedded;
 
   @override
   State<SavingsGamesScreen> createState() => _SavingsGamesScreenState();
@@ -74,7 +77,7 @@ class _SavingsGamesScreenState extends State<SavingsGamesScreen> {
     final list = _list;
     return Scaffold(
       backgroundColor: c.bg,
-      appBar: AppBar(title: const Text('Savings games')),
+      appBar: widget.embedded ? null : AppBar(title: const Text('Savings games')),
       body: switch ((list, _failed)) {
         (null, true) => StateBlock(
             icon: DsIcons.alertTriangle,
@@ -481,7 +484,7 @@ class _StartSavingsGameScreenState extends State<StartSavingsGameScreen> {
                 Text(
                   multiplier == null || year == null ? '—' : formatMoneyShort(gameTotalMinor(year, multiplier, kind: kind)),
                   key: const ValueKey('game-total'),
-                  style: kNum.copyWith(fontSize: 34, height: 40 / 34, fontWeight: FontWeight.w600, letterSpacing: -0.5, color: c.tx),
+                  style: kNum.copyWith(fontFamily: c.display, fontFamilyFallback: const [Ds.sans], fontSize: 34, height: 40 / 34, fontWeight: FontWeight.w800, letterSpacing: -0.5, color: c.tx),
                 ),
                 Text(
                   multiplier == null

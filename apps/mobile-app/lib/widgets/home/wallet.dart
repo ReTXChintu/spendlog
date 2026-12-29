@@ -76,9 +76,9 @@ class WalletSection extends StatelessWidget {
                     child: Text(
                       formatMoney(money.onHandMinor),
                       style: kNum.copyWith(
-                        fontSize: 28,
+                        fontFamily: c.display, fontFamilyFallback: const [Ds.sans], fontSize: 28,
                         height: 34 / 28,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w800,
                         letterSpacing: 28 * -0.02,
                         color: c.tx,
                       ),

@@ -12,6 +12,7 @@ import '../services/update_service.dart';
 import '../utils/format.dart';
 import '../version.dart';
 import '../widgets/commitment_amount.dart';
+import '../widgets/look_picker.dart';
 import '../widgets/ds/ds.dart';
 import '../widgets/family_section.dart';
 import '../widgets/person_picker_sheet.dart';
@@ -1176,24 +1177,12 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
           children: [
             const SizedBox(height: 12),
             Text(
-              'Follows the device unless you say otherwise. The choice is remembered on this '
-              'phone and nowhere else.',
+              'Pick a look. It changes the colours and the headings everywhere, and is '
+              'remembered on this phone and nowhere else.',
               style: TextStyle(fontSize: 14, height: 20 / 14, color: context.c.tx2),
             ),
             const SizedBox(height: 16),
-            DsSegmented<ThemeMode>(
-              height: 40,
-              segments: const [
-                (ThemeMode.light, 'Light'),
-                (ThemeMode.dark, 'Dark'),
-                (ThemeMode.system, 'System'),
-              ],
-              selected: ThemeService.instance.mode,
-              onChanged: (mode) async {
-                await ThemeService.instance.set(mode);
-                if (mounted) setState(() {});
-              },
-            ),
+            const LookPicker(),
           ],
         ),
       );

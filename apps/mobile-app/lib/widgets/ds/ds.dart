@@ -279,7 +279,7 @@ class DsSectionHeader extends StatelessWidget {
               title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 17, height: 24 / 17, fontWeight: FontWeight.w600, color: c.tx),
+              style: dsDisplay(context, 18, height: 24 / 18),
             ),
           ),
           if (badge != null) ...[const SizedBox(width: 8), badge!],
@@ -1808,29 +1808,32 @@ class DsLogoMark extends StatelessWidget {
     return Semantics(
       label: 'SpendLog',
       image: true,
-      child: CustomPaint(size: Size.square(size), painter: _LogoPainter(c.ac, c.acTx)),
+      child: CustomPaint(size: Size.square(size), painter: _LogoPainter(c.hi, c.hiTx)),
     );
   }
 }
 
+/// The "rising log": three lines of a ledger that grow as they go up, on a
+/// rounded plate. Drawn on a 48 grid, the same as the app icon.
 class _LogoPainter extends CustomPainter {
   _LogoPainter(this.fill, this.ink);
   final Color fill, ink;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final s = size.width / 28;
+    final s = size.width / 48;
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(8 * s)),
+      RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(14 * s)),
       Paint()..color = fill,
     );
-    final p = Paint()
-      ..color = ink
-      ..strokeWidth = 2.2 * s
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(7 * s, 10.5 * s), Offset(21 * s, 10.5 * s), p);
-    canvas.drawLine(Offset(7 * s, 17.5 * s), Offset(15 * s, 17.5 * s), p);
-    canvas.drawLine(Offset(18.5 * s, 14 * s), Offset(18.5 * s, 21 * s), p);
+    final p = Paint()..color = ink;
+    void bar(double y, double w) => canvas.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTWH(11 * s, y * s, w * s, 6.5 * s), Radius.circular(3.25 * s)),
+          p,
+        );
+    bar(29, 11);
+    bar(20.75, 19);
+    bar(12.5, 27);
   }
 
   @override
@@ -1853,7 +1856,7 @@ class DsLogo extends StatelessWidget {
             const SizedBox(width: 10),
             Text(
               'SpendLog',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.18, color: context.c.tx),
+              style: dsDisplay(context, 20),
             ),
           ],
         ],

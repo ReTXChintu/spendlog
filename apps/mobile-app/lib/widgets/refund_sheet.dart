@@ -397,11 +397,11 @@ class _CandidateRow extends StatelessWidget {
                   height: 22,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: picked ? c.ac : c.sf,
+                    color: picked ? c.acFill : c.sf,
                     borderRadius: BorderRadius.circular(6),
                     border: picked ? null : Border.all(color: c.ln2, width: 1.5),
                   ),
-                  child: picked ? DsIcon(DsIcons.check, size: 14, color: c.acTx) : null,
+                  child: picked ? DsIcon(DsIcons.check, size: 14, color: c.acFillTx) : null,
                 ),
                 const SizedBox(width: 12),
                 Expanded(

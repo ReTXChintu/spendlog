@@ -8,12 +8,11 @@ import '../widgets/app_menu.dart';
 import '../widgets/ds/ds.dart';
 import 'accounts_screen.dart';
 import 'ask_screen.dart';
+import 'circle_screen.dart';
 import 'dashboard_screen.dart';
-import 'family_screen.dart';
 import 'home_screen.dart';
 import 'investments/investments_screen.dart';
 import 'loans_screen.dart';
-import 'people_screen.dart';
 import 'perks_screen.dart';
 import 'savings_games_screen.dart';
 import 'savings_goals_screen.dart';
@@ -21,7 +20,6 @@ import 'settings_screen.dart';
 import 'sign_out.dart';
 import 'subscriptions_screen.dart';
 import 'transactions_screen.dart';
-import 'groups_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -36,7 +34,7 @@ class _HomeShellState extends State<HomeShell> {
   // What is used every day, on the bar. Everything else with a home of its
   // own is in the menu - Settings among them, which used to be a tab with
   // half the app filed under it.
-  static const _titles = ['Home', 'Transactions', 'Invest', 'Groups', 'Perks'];
+  static const _titles = ['Home', 'Spends', 'Play', 'Circle', 'Deals'];
   static const _perksIndex = 4;
 
   // The dashboard reloads when you come back to it, since half of what
@@ -111,6 +109,8 @@ class _HomeShellState extends State<HomeShell> {
     switch (place) {
       case MenuPlace.profile:
         await SettingsScreen.open(context, page: SettingsPage.profile);
+      case MenuPlace.wealth:
+        await push(InvestmentsScreen(onOpenAiSettings: _openAssistantSettings));
       case MenuPlace.accounts:
         await push(const AccountsScreen());
       case MenuPlace.budget:
@@ -119,14 +119,8 @@ class _HomeShellState extends State<HomeShell> {
         await SubscriptionsScreen.open(context);
       case MenuPlace.loans:
         await LoansScreen.open(context);
-      case MenuPlace.people:
-        await push(const PeopleScreen());
-      case MenuPlace.family:
-        await push(const FamilyScreen());
       case MenuPlace.savingsGoals:
         await push(const SavingsGoalsScreen());
-      case MenuPlace.savingsGames:
-        await push(const SavingsGamesScreen());
       case MenuPlace.settings:
         await SettingsScreen.open(context);
       case MenuPlace.about:
@@ -150,9 +144,10 @@ class _HomeShellState extends State<HomeShell> {
         onOpenAiSettings: _openAssistantSettings,
       ),
       TransactionsScreen(onOpenSettings: _openSettings),
-      // Everything invested: in one total, funds, gold, IPOs, deposits.
-      InvestmentsScreen(embedded: true, onOpenAiSettings: _openAssistantSettings),
-      const GroupsScreen(),
+      // The games you have joined. Coins, streaks and quests join them here.
+      const SavingsGamesScreen(embedded: true),
+      // Family, groups and people, in one place.
+      const CircleScreen(),
       // "Which card here?" is asked standing at a till, so it is one tap
       // from anywhere rather than a card on the dashboard.
       PerksScreen(key: _perks, embedded: true),
@@ -172,7 +167,7 @@ class _HomeShellState extends State<HomeShell> {
               child: Text(
                 _titles[_index],
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 22, height: 28 / 22, fontWeight: FontWeight.w600, color: c.tx),
+                style: dsDisplay(context, 22, height: 28 / 22),
               ),
             ),
           ],
@@ -206,13 +201,31 @@ class _HomeShellState extends State<HomeShell> {
           },
           destinations: const [
             NavigationDestination(icon: DsIcon(DsIcons.home), label: 'Home'),
-            NavigationDestination(icon: DsIcon(DsIcons.list), label: 'Transactions'),
-            NavigationDestination(icon: DsIcon(DsIcons.trendingUp), label: 'Invest'),
-            NavigationDestination(icon: DsIcon(DsIcons.users), label: 'Groups'),
-            NavigationDestination(icon: DsIcon(DsIcons.tag), label: 'Perks'),
+            NavigationDestination(icon: DsIcon(DsIcons.list), label: 'Spends'),
+            NavigationDestination(icon: _PlayIcon(), label: 'Play'),
+            NavigationDestination(icon: DsIcon(DsIcons.users), label: 'Circle'),
+            NavigationDestination(icon: DsIcon(DsIcons.tag), label: 'Deals'),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The Play tab's mark: the trophy on a raised disc in the brand fill, so
+/// the middle of the bar is the brightest thing on it.
+class _PlayIcon extends StatelessWidget {
+  const _PlayIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Container(
+      width: 44,
+      height: 32,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: c.acFill, borderRadius: BorderRadius.circular(16)),
+      child: DsIcon(DsIcons.trophy, size: 20, color: c.acFillTx),
     );
   }
 }

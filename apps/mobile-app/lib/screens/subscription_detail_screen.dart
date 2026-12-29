@@ -351,7 +351,7 @@ class _Hero extends StatelessWidget {
           const SizedBox(height: 14),
           Text(
             formatMoney(sub.amountMinor),
-            style: kNum.copyWith(fontSize: 34, height: 40 / 34, fontWeight: FontWeight.w600, letterSpacing: -0.68, color: c.tx),
+            style: kNum.copyWith(fontFamily: c.display, fontFamilyFallback: const [Ds.sans], fontSize: 34, height: 40 / 34, fontWeight: FontWeight.w800, letterSpacing: -0.68, color: c.tx),
           ),
           const SizedBox(height: 4),
           Text(

@@ -93,7 +93,7 @@ class MineTabState extends State<MineTab> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     formatMoney(overview.valueMinor),
-                    style: kNum.copyWith(fontSize: 30, height: 36 / 30, fontWeight: FontWeight.w600, color: c.tx),
+                    style: kNum.copyWith(fontFamily: c.display, fontFamilyFallback: const [Ds.sans], fontSize: 30, height: 36 / 30, fontWeight: FontWeight.w800, color: c.tx),
                   ),
                 ),
                 const SizedBox(height: 10),

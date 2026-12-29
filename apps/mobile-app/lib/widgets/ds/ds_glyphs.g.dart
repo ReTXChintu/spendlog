@@ -46,7 +46,7 @@ abstract final class DsIcons {
   static const transfer = DsGlyph('transfer', ['M4 8h14l-3-3M20 16H6l3 3']);
   static const trash = DsGlyph('trash', ['M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3']);
   static const trendingUp = DsGlyph('trending-up', ['M3 17l6-6 4 4 8-8M14 7h7v7']);
-  static const trophy = DsGlyph('trophy', ['M6 3v6a6 6 0 0 0 6 6 6 6 0 0 0 6-6V3M12 15v6']);
+  static const trophy = DsGlyph('trophy', ['M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6']);
   static const undo = DsGlyph('undo', ['M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3']);
   static const upload = DsGlyph('upload', ['M12 16V4M7 9l5-5 5 5M4 20h16']);
   static const users = DsGlyph('users', ['M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M16 3.5a4 4 0 0 1 0 7M22 21v-1a6 6 0 0 0-4-5.6']);

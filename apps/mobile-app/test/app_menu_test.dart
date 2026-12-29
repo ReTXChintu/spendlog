@@ -40,11 +40,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the bar holds the everyday places, Perks among them, and Settings is not one', (tester) async {
+  testWidgets('the bar holds the everyday places, Deals among them, and Settings is not one', (tester) async {
     await http.runWithClient(() async {
       await pumpShell(tester);
       final bar = find.byType(NavigationBar);
-      for (final label in ['Home', 'Transactions', 'Invest', 'Groups', 'Perks']) {
+      for (final label in ['Home', 'Spends', 'Play', 'Circle', 'Deals']) {
         expect(find.descendant(of: bar, matching: find.text(label)), findsOneWidget, reason: label);
       }
       expect(find.descendant(of: bar, matching: find.text('Settings')), findsNothing);
@@ -53,7 +53,7 @@ void main() {
       // keyboard up over Home.
       expect(FocusManager.instance.primaryFocus?.context?.widget, isNot(isA<EditableText>()));
 
-      await tester.tap(find.descendant(of: bar, matching: find.text('Perks')));
+      await tester.tap(find.descendant(of: bar, matching: find.text('Deals')));
       await tester.pumpAndSettle();
       expect(find.text('Where are you?'), findsOneWidget);
     }, fakeServer);
@@ -68,13 +68,12 @@ void main() {
       expect(find.text('Asha Rao'), findsOneWidget);
       expect(find.text('asha@example.com'), findsOneWidget);
       for (final label in [
+        'Wealth',
         'Accounts & cards',
         'Budget',
         'Subscriptions',
         'Loans & EMIs',
-        'People',
         'Savings goals',
-        'Savings games',
         'Settings',
         'About',
         'Log out',

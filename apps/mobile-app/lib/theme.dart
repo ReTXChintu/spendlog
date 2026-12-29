@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// The SpendLog design system (docs/design-system.md, Oct 2026 redesign).
+/// The SpendLog design system (docs/design-system.md, Dec 2026 redesign).
+///
+/// Three looks share one set of tokens: Pop (the default), Night and Clean.
+/// A look is a [DsColors] palette plus a display face for headings and figures.
 ///
 /// Token names mirror the CSS custom properties so design and code read the
 /// same: `bg` is `--bg`, `tx2` is `--tx2`, `acSoft` is `--ac-soft`. Widgets
@@ -29,6 +32,16 @@ class DsColors extends ThemeExtension<DsColors> {
     required this.acTx,
     required this.acSoft,
     required this.acLine,
+    required this.acFill,
+    required this.acFillTx,
+    required this.hi,
+    required this.hiTx,
+    required this.hero,
+    required this.heroTx,
+    required this.heroSub,
+    required this.heroNum,
+    required this.heroTrack,
+    required this.display,
     required this.good,
     required this.goodSoft,
     required this.warn,
@@ -74,7 +87,8 @@ class DsColors extends ThemeExtension<DsColors> {
   /// Tertiary text: meta lines, hints, placeholders, not-counted amounts.
   final Color tx3;
 
-  /// Cobalt accent: primary buttons, links, active nav, focus, "today".
+  /// Accent as ink: links, active nav, focus, "today", accent icons and text.
+  /// Always readable on [bg] and [sf]. Filled controls use [acFill] instead.
   final Color ac;
 
   /// Text and icons on [ac].
@@ -85,6 +99,22 @@ class DsColors extends ThemeExtension<DsColors> {
 
   /// Accent hairline: the inset ring on a selected list item.
   final Color acLine;
+
+  /// The brand fill: primary buttons, the raised Play tab, switches. Text and
+  /// icons on it are [acFillTx]. In Pop it is brighter than [ac], which has to
+  /// stay readable as text.
+  final Color acFill, acFillTx;
+
+  /// Highlight: tags, the streak flame, the logo plate. Text on it is [hiTx].
+  final Color hi, hiTx;
+
+  /// The hero card: the big "safe to spend" surface. [heroTx] is its text,
+  /// [heroSub] its quieter text, [heroNum] the big figure and filled bars,
+  /// [heroTrack] the empty part of a bar.
+  final Color hero, heroTx, heroSub, heroNum, heroTrack;
+
+  /// Display face for headings and big figures; the body face is [Ds.sans].
+  final String display;
 
   final Color good, goodSoft;
 
@@ -109,76 +139,190 @@ class DsColors extends ThemeExtension<DsColors> {
 
   bool get isDark => bg.computeLuminance() < 0.2;
 
-  static const light = DsColors(
-    canvas: Color(0xFFE4E1D8),
-    bg: Color(0xFFF4F2EC),
+  /// Pop, the default: tangerine and sunshine yellow on a warm white.
+  static const pop = DsColors(
+    canvas: Color(0xFFF6E9DC),
+    bg: Color(0xFFFFF8F2),
     sf: Color(0xFFFFFFFF),
-    sf2: Color(0xFFFAF9F5),
-    sunk: Color(0xFFECE9E1),
-    ln: Color(0xFFE2DED4),
-    ln2: Color(0xFFC7C2B5),
-    tx: Color(0xFF18191D),
-    tx2: Color(0xFF4C4D53),
-    tx3: Color(0xFF67686E),
-    ac: Color(0xFF2C4FCB),
+    sf2: Color(0xFFFFF6EE),
+    sunk: Color(0xFFFFEEDF),
+    ln: Color(0xFFF2DCCB),
+    ln2: Color(0xFFDDBFA8),
+    tx: Color(0xFF1F1410),
+    tx2: Color(0xFF5E4A3F),
+    tx3: Color(0xFF7D6659),
+    ac: Color(0xFFB93D08),
     acTx: Color(0xFFFFFFFF),
-    acSoft: Color(0xFFE6EBFB),
-    acLine: Color(0xFFB9C6F2),
-    good: Color(0xFF15724A),
-    goodSoft: Color(0xFFE1F0E6),
+    acSoft: Color(0xFFFFEEDF),
+    acLine: Color(0xFFFFC49A),
+    acFill: Color(0xFFFF7A1A),
+    acFillTx: Color(0xFF1F1410),
+    hi: Color(0xFFFFD43B),
+    hiTx: Color(0xFF1F1410),
+    hero: Color(0xFFFF7A1A),
+    heroTx: Color(0xFF1F1410),
+    heroSub: Color(0xFF4A2410),
+    heroNum: Color(0xFF1F1410),
+    heroTrack: Color(0x2E1F1410), // rgba(31,20,16,.18)
+    display: 'Baloo 2',
+    good: Color(0xFF0B7A4B),
+    goodSoft: Color(0xFFDDF3E6),
     warn: Color(0xFF8F5200),
     warnFill: Color(0xFFE39A2E),
-    warnSoft: Color(0xFFFBEED6),
-    crit: Color(0xFFB3302A),
+    warnSoft: Color(0xFFFFF1CC),
+    crit: Color(0xFFB3261E),
     critFill: Color(0xFFD9473E),
     critSoft: Color(0xFFFBE5E2),
-    hatch: Color(0xFFC7C2B5),
-    scrim: Color(0x6B18191D), // rgba(24,25,29,.42)
+    hatch: Color(0xFFDDBFA8),
+    scrim: Color(0x731F1410), // rgba(31,20,16,.45)
     chart: [
-      Color(0xFF2C4FCB),
-      Color(0xFFC7792B),
+      Color(0xFFFF7A1A),
+      Color(0xFFE0468A),
       Color(0xFF2F8A7A),
-      Color(0xFFB04A6F),
-      Color(0xFF6A7A2F),
-      Color(0xFF8A8780),
+      Color(0xFF2C7BE5),
+      Color(0xFFC99A00),
+      Color(0xFFA39187),
     ],
   );
 
-  static const dark = DsColors(
-    canvas: Color(0xFF08090A),
-    bg: Color(0xFF111214),
-    sf: Color(0xFF1A1B1E),
-    sf2: Color(0xFF202125),
-    sunk: Color(0xFF0C0D0F),
-    ln: Color(0xFF2B2D32),
-    ln2: Color(0xFF3D3F46),
-    tx: Color(0xFFEDEBE6),
-    tx2: Color(0xFFBEBCB6),
-    tx3: Color(0xFF9A9893),
-    ac: Color(0xFF93A8FF),
-    acTx: Color(0xFF0D1430),
-    acSoft: Color(0xFF1D2544),
-    acLine: Color(0xFF34407A),
-    good: Color(0xFF56C892),
+  /// Night: slate with sky blue and a soft peach.
+  static const night = DsColors(
+    canvas: Color(0xFF080B0E),
+    bg: Color(0xFF0F1318),
+    sf: Color(0xFF171D25),
+    sf2: Color(0xFF1C232D),
+    sunk: Color(0xFF0A0D11),
+    ln: Color(0xFF303A47),
+    ln2: Color(0xFF445061),
+    tx: Color(0xFFF1F5F9),
+    tx2: Color(0xFFB6C2CF),
+    tx3: Color(0xFF94A3B3),
+    ac: Color(0xFF7CB7FF),
+    acTx: Color(0xFF0F1318),
+    acSoft: Color(0xFF1B2B40),
+    acLine: Color(0xFF2F4A6B),
+    acFill: Color(0xFF7CB7FF),
+    acFillTx: Color(0xFF0F1318),
+    hi: Color(0xFFFFB59E),
+    hiTx: Color(0xFF0F1318),
+    hero: Color(0xFF1B2634),
+    heroTx: Color(0xFFF1F5F9),
+    heroSub: Color(0xFFA7B4C2),
+    heroNum: Color(0xFF7CB7FF),
+    heroTrack: Color(0x29FFFFFF), // rgba(255,255,255,.16)
+    display: 'Sora',
+    good: Color(0xFF5ED9A0),
     goodSoft: Color(0xFF12291D),
     warn: Color(0xFFF2B661),
     warnFill: Color(0xFFE9A240),
     warnSoft: Color(0xFF2E2312),
-    crit: Color(0xFFFF8C80),
+    crit: Color(0xFFFF8A80),
     critFill: Color(0xFFE45B50),
     critSoft: Color(0xFF341A19),
-    hatch: Color(0xFF4A4C53),
+    hatch: Color(0xFF4A5565),
     scrim: Color(0x99000000), // rgba(0,0,0,.6)
-    // c1 swaps to the dark accent: #2C4FCB is only 2.5:1 on the dark surface.
     chart: [
-      Color(0xFF93A8FF),
-      Color(0xFFC7792B),
-      Color(0xFF2F8A7A),
-      Color(0xFFB04A6F),
-      Color(0xFF6A7A2F),
-      Color(0xFF8A8780),
+      Color(0xFF7CB7FF),
+      Color(0xFFFFB59E),
+      Color(0xFF5ED9A0),
+      Color(0xFFF2B661),
+      Color(0xFFE58FB1),
+      Color(0xFF8A95A3),
     ],
   );
+
+  /// Clean: coral and blush on white.
+  static const clean = DsColors(
+    canvas: Color(0xFFEEEEF2),
+    bg: Color(0xFFFFFFFF),
+    sf: Color(0xFFFFFFFF),
+    sf2: Color(0xFFF8F8FA),
+    sunk: Color(0xFFF3F3F6),
+    ln: Color(0xFFE3E3E9),
+    ln2: Color(0xFFC9C9D2),
+    tx: Color(0xFF121216),
+    tx2: Color(0xFF4A4B54),
+    tx3: Color(0xFF666772),
+    ac: Color(0xFFD92B45),
+    acTx: Color(0xFFFFFFFF),
+    acSoft: Color(0xFFFFE1E6),
+    acLine: Color(0xFFF6A9B5),
+    acFill: Color(0xFFD92B45),
+    acFillTx: Color(0xFFFFFFFF),
+    hi: Color(0xFFFFE1E6),
+    hiTx: Color(0xFF8E1228),
+    hero: Color(0xFFD92B45),
+    heroTx: Color(0xFFFFFFFF),
+    heroSub: Color(0xFFFFE9EC),
+    heroNum: Color(0xFFFFFFFF),
+    heroTrack: Color(0x3DFFFFFF), // rgba(255,255,255,.24)
+    display: 'Plus Jakarta Sans',
+    good: Color(0xFF0B7A4B),
+    goodSoft: Color(0xFFE1F0E6),
+    warn: Color(0xFF8F5200),
+    warnFill: Color(0xFFE39A2E),
+    warnSoft: Color(0xFFFBEED6),
+    // Deeper than the coral accent, so a problem never reads as a button.
+    crit: Color(0xFFA31515),
+    critFill: Color(0xFFC62828),
+    critSoft: Color(0xFFFBE5E2),
+    hatch: Color(0xFFC9C9D2),
+    scrim: Color(0x6B121216), // rgba(18,18,22,.42)
+    chart: [
+      Color(0xFFD92B45),
+      Color(0xFFFF7A3D),
+      Color(0xFF2F8A7A),
+      Color(0xFF2C7BE5),
+      Color(0xFFC99A00),
+      Color(0xFF9A9AA5),
+    ],
+  );
+
+  /// The light and dark of the old two-theme set-up, kept as names for the
+  /// places and tests that ask for a brightness.
+  static const light = pop;
+  static const dark = night;
+
+  /// The palette for whatever sits on the hero card: ink, labels, tracks and
+  /// the "today" tick are the hero's own, so widgets that read `context.c`
+  /// draw correctly there without knowing where they are.
+  DsColors get onHero => DsColors(
+        canvas: canvas,
+        bg: hero,
+        sf: hero,
+        sf2: hero,
+        sunk: heroTrack,
+        ln: heroTrack,
+        ln2: heroSub,
+        tx: heroNum,
+        tx2: heroSub,
+        tx3: heroSub,
+        ac: heroTx,
+        acTx: hero,
+        acSoft: heroTrack,
+        acLine: heroTrack,
+        acFill: heroTx,
+        acFillTx: hero,
+        hi: heroTx,
+        hiTx: hero,
+        hero: hero,
+        heroTx: heroTx,
+        heroSub: heroSub,
+        heroNum: heroNum,
+        heroTrack: heroTrack,
+        display: display,
+        good: heroTx,
+        goodSoft: heroTrack,
+        warn: heroTx,
+        warnFill: heroTx,
+        warnSoft: heroTrack,
+        crit: heroTx,
+        critFill: heroTx,
+        critSoft: heroTrack,
+        hatch: heroSub,
+        scrim: scrim,
+        chart: chart,
+      );
 
   /// Small lift: segmented thumb, card faces. In dark it is a faint hairline.
   List<BoxShadow> get shadow => isDark
@@ -209,6 +353,16 @@ class DsColors extends ThemeExtension<DsColors> {
         acTx: acTx ?? this.acTx,
         acSoft: acSoft ?? this.acSoft,
         acLine: acLine ?? this.acLine,
+        acFill: acFill,
+        acFillTx: acFillTx,
+        hi: hi,
+        hiTx: hiTx,
+        hero: hero,
+        heroTx: heroTx,
+        heroSub: heroSub,
+        heroNum: heroNum,
+        heroTrack: heroTrack,
+        display: display,
         good: good,
         goodSoft: goodSoft,
         warn: warn,
@@ -241,6 +395,16 @@ class DsColors extends ThemeExtension<DsColors> {
       acTx: l(acTx, other.acTx),
       acSoft: l(acSoft, other.acSoft),
       acLine: l(acLine, other.acLine),
+      acFill: l(acFill, other.acFill),
+      acFillTx: l(acFillTx, other.acFillTx),
+      hi: l(hi, other.hi),
+      hiTx: l(hiTx, other.hiTx),
+      hero: l(hero, other.hero),
+      heroTx: l(heroTx, other.heroTx),
+      heroSub: l(heroSub, other.heroSub),
+      heroNum: l(heroNum, other.heroNum),
+      heroTrack: l(heroTrack, other.heroTrack),
+      display: t < 0.5 ? display : other.display,
       good: l(good, other.good),
       goodSoft: l(goodSoft, other.goodSoft),
       warn: l(warn, other.warn),
@@ -258,7 +422,7 @@ class DsColors extends ThemeExtension<DsColors> {
 
 extension SpendTheme on BuildContext {
   /// The active palette. Widgets use `context.c.tx` and so on.
-  DsColors get c => Theme.of(this).extension<DsColors>() ?? DsColors.light;
+  DsColors get c => Theme.of(this).extension<DsColors>() ?? DsColors.pop;
 }
 
 /// Spacing, radii and durations, which don't vary by theme.
@@ -266,9 +430,9 @@ abstract final class Ds {
   static const s2 = 2.0, s4 = 4.0, s6 = 6.0, s8 = 8.0, s10 = 10.0, s12 = 12.0;
   static const s14 = 14.0, s16 = 16.0, s20 = 20.0, s24 = 24.0, s32 = 32.0;
 
-  /// 6 px meters (3), badges (6), inputs and icon tiles (10), buttons and
-  /// callouts (12), cards (14), card faces (16), dialogs and sheets (20).
-  static const rXs = 3.0, rSm = 6.0, rMd = 10.0, rLg = 12.0, rXl = 14.0, r2xl = 16.0, r3xl = 20.0;
+  /// 6 px meters (3), badges (6), inputs and icon tiles (12), buttons and
+  /// callouts (14), cards (20), card faces (20), dialogs and sheets (26).
+  static const rXs = 3.0, rSm = 6.0, rMd = 12.0, rLg = 14.0, rXl = 20.0, r2xl = 20.0, r3xl = 26.0;
 
   /// Phones get 16 px side padding; content always spans the width.
   static const pagePadPhone = 16.0, pagePadTablet = 24.0, pagePadDesktop = 32.0;
@@ -281,13 +445,13 @@ abstract final class Ds {
   /// Tabular lining figures: every number in the app.
   static const tabular = [FontFeature.tabularFigures(), FontFeature.liningFigures()];
 
-  static const sans = 'IBM Plex Sans';
+  static const sans = 'Plus Jakarta Sans';
   static const mono = 'IBM Plex Mono';
 }
 
 /// Amounts and anything else that lines up in a column: tabular lining
 /// figures in the UI face (Plex Sans). Not monospace — that is [kMono].
-const TextStyle kNum = TextStyle(fontFamily: Ds.sans, fontFeatures: Ds.tabular);
+const TextStyle kNum = TextStyle(fontFamily: Ds.sans, fontFamilyFallback: [Ds.sans], fontFeatures: Ds.tabular);
 
 /// Machine strings only: card numbers, UPI refs, raw bank merchant strings,
 /// revealed passwords and keys, file names.
@@ -345,9 +509,10 @@ Color parseHexColor(String? hex, {Color fallback = const Color(0xFF8A8780)}) {
 
 /// The type scale (§4.2). Every style carries tabular figures, so a number
 /// lines up wherever it lands.
-TextTheme dsTextTheme(Color tx, Color tx2) {
-  TextStyle s(double size, double lh, FontWeight w, {double em = 0, Color? c}) => TextStyle(
-        fontFamily: Ds.sans,
+TextTheme dsTextTheme(Color tx, Color tx2, {String display = Ds.sans}) {
+  TextStyle s(double size, double lh, FontWeight w, {double em = 0, Color? c, bool head = false}) => TextStyle(
+        fontFamily: head ? display : Ds.sans,
+        fontFamilyFallback: head ? const [Ds.sans] : null,
         fontSize: size,
         height: lh / size,
         fontWeight: w,
@@ -356,15 +521,15 @@ TextTheme dsTextTheme(Color tx, Color tx2) {
         fontFeatures: Ds.tabular,
       );
   return TextTheme(
-    displayLarge: s(44, 52, FontWeight.w600, em: -0.02), // hero money
-    displayMedium: s(40, 48, FontWeight.w600, em: -0.02),
-    displaySmall: s(34, 40, FontWeight.w600, em: -0.02), // big figure; phone hero
-    headlineLarge: s(28, 34, FontWeight.w600, em: -0.02),
-    headlineMedium: s(26, 32, FontWeight.w600, em: -0.02),
-    headlineSmall: s(22, 28, FontWeight.w600), // page title, stat value
-    titleLarge: s(19, 26, FontWeight.w600), // dialog / recommendation
-    titleMedium: s(17, 24, FontWeight.w600), // section header
-    titleSmall: s(15, 20, FontWeight.w600), // card / row title
+    displayLarge: s(44, 52, FontWeight.w800, em: -0.01, head: true), // hero money
+    displayMedium: s(40, 48, FontWeight.w800, em: -0.01, head: true),
+    displaySmall: s(34, 40, FontWeight.w800, em: -0.01, head: true), // big figure; phone hero
+    headlineLarge: s(28, 34, FontWeight.w800, head: true),
+    headlineMedium: s(26, 32, FontWeight.w800, head: true),
+    headlineSmall: s(22, 28, FontWeight.w800, head: true), // page title, stat value
+    titleLarge: s(19, 26, FontWeight.w800, head: true), // dialog / recommendation
+    titleMedium: s(17, 24, FontWeight.w800, head: true), // section header
+    titleSmall: s(15, 20, FontWeight.w700), // card / row title
     bodyLarge: s(15, 22, FontWeight.w400),
     bodyMedium: s(14, 20, FontWeight.w400),
     bodySmall: s(13, 18, FontWeight.w400, c: tx2),
@@ -374,8 +539,33 @@ TextTheme dsTextTheme(Color tx, Color tx2) {
   );
 }
 
-ThemeData buildTheme(Brightness brightness) =>
-    dsTheme(brightness == Brightness.dark ? DsColors.dark : DsColors.light, brightness);
+/// The three looks, in the order Settings offers them.
+enum DsLook {
+  pop('Pop', 'Bold and playful', DsColors.pop),
+  night('Night', 'Dark and calm', DsColors.night),
+  clean('Clean', 'Light and social', DsColors.clean);
+
+  const DsLook(this.label, this.blurb, this.colors);
+  final String label, blurb;
+  final DsColors colors;
+
+  ThemeData get theme => dsTheme(colors, colors.isDark ? Brightness.dark : Brightness.light);
+}
+
+/// Pop for light and Night for dark: for the places that only know a brightness.
+ThemeData buildTheme(Brightness brightness) => (brightness == Brightness.dark ? DsLook.night : DsLook.pop).theme;
+
+/// A heading or big figure in the look's display face.
+TextStyle dsDisplay(BuildContext context, double size, {FontWeight weight = FontWeight.w800, Color? color, double? height}) =>
+    TextStyle(
+      fontFamily: context.c.display,
+      fontFamilyFallback: const [Ds.sans],
+      fontSize: size,
+      height: height ?? 1.12,
+      fontWeight: weight,
+      color: color ?? context.c.tx,
+      fontFeatures: Ds.tabular,
+    );
 
 ThemeData dsTheme(DsColors c, Brightness b) {
   final scheme = ColorScheme(
@@ -408,12 +598,12 @@ ThemeData dsTheme(DsColors c, Brightness b) {
     outlineVariant: c.ln,
     inverseSurface: c.tx,
     onInverseSurface: c.bg,
-    inversePrimary: b == Brightness.light ? const Color(0xFF93A8FF) : const Color(0xFF2C4FCB),
+    inversePrimary: c.acFill,
     shadow: const Color(0xFF18191D),
     scrim: c.scrim,
     surfaceTint: Colors.transparent,
   );
-  final text = dsTextTheme(c.tx, c.tx2);
+  final text = dsTextTheme(c.tx, c.tx2, display: c.display);
   final r10 = BorderRadius.circular(Ds.rMd);
   final r12 = BorderRadius.circular(Ds.rLg);
   final r14 = BorderRadius.circular(Ds.rXl);
@@ -460,8 +650,8 @@ ThemeData dsTheme(DsColors c, Brightness b) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: c.ac,
-        foregroundColor: c.acTx,
+        backgroundColor: c.acFill,
+        foregroundColor: c.acFillTx,
         disabledBackgroundColor: c.sunk,
         disabledForegroundColor: c.tx3,
         minimumSize: const Size(64, 48),
@@ -473,8 +663,8 @@ ThemeData dsTheme(DsColors c, Brightness b) {
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: c.ac,
-        foregroundColor: c.acTx,
+        backgroundColor: c.acFill,
+        foregroundColor: c.acFillTx,
         disabledBackgroundColor: c.sunk,
         disabledForegroundColor: c.tx3,
         minimumSize: const Size(64, 48),
@@ -538,19 +728,19 @@ ThemeData dsTheme(DsColors c, Brightness b) {
     ),
     chipTheme: ChipThemeData(
       backgroundColor: c.sf,
-      selectedColor: c.tx,
+      selectedColor: c.acFill,
       disabledColor: c.sunk,
       labelStyle: text.bodySmall!.copyWith(
         fontWeight: FontWeight.w500,
-        color: WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? c.bg : c.tx),
+        color: WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? c.acFillTx : c.tx),
       ),
-      secondaryLabelStyle: text.bodySmall!.copyWith(fontWeight: FontWeight.w500, color: c.bg),
+      secondaryLabelStyle: text.bodySmall!.copyWith(fontWeight: FontWeight.w500, color: c.acFillTx),
       side: WidgetStateBorderSide.resolveWith(
-        (s) => BorderSide(color: s.contains(WidgetState.selected) ? c.tx : c.ln2),
+        (s) => BorderSide(color: s.contains(WidgetState.selected) ? c.acFill : c.ln2),
       ),
       shape: const StadiumBorder(),
       showCheckmark: true,
-      checkmarkColor: c.bg,
+      checkmarkColor: c.acFillTx,
       iconTheme: IconThemeData(color: c.tx2, size: 16),
       padding: const EdgeInsets.symmetric(horizontal: 6),
       labelPadding: const EdgeInsets.symmetric(horizontal: 6),
@@ -569,14 +759,14 @@ ThemeData dsTheme(DsColors c, Brightness b) {
       ),
     ),
     switchTheme: SwitchThemeData(
-      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.ac : c.ln2),
-      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.acTx : c.sf),
+      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.acFill : c.ln2),
+      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.acFillTx : c.sf),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       thumbIcon: const WidgetStatePropertyAll(null),
     ),
     checkboxTheme: CheckboxThemeData(
-      fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.ac : c.sf),
-      checkColor: WidgetStatePropertyAll(c.acTx),
+      fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.acFill : c.sf),
+      checkColor: WidgetStatePropertyAll(c.acFillTx),
       side: BorderSide(color: c.ln2, width: 1.5),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
     ),
@@ -689,8 +879,8 @@ ThemeData dsTheme(DsColors c, Brightness b) {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Ds.r3xl)),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: c.ac,
-      foregroundColor: c.acTx,
+      backgroundColor: c.acFill,
+      foregroundColor: c.acFillTx,
       elevation: 0,
       focusElevation: 0,
       hoverElevation: 0,

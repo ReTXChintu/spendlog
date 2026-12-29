@@ -2685,10 +2685,12 @@ class _EditSheetState extends State<_EditSheet> {
     final c = context.c;
     final signColor = _neutralKind ? c.tx3 : (_isDebit ? c.moneyOut : c.moneyIn);
     final sign = _neutralKind ? '₹' : (_isDebit ? '−₹' : '+₹');
-    const big = TextStyle(
+    final big = TextStyle(
+      fontFamily: c.display,
+      fontFamilyFallback: const [Ds.sans],
       fontSize: 34,
       height: 40 / 34,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w800,
       letterSpacing: -0.68,
       fontFeatures: Ds.tabular,
     );

@@ -410,7 +410,7 @@ class _SuspectCard extends StatelessWidget {
                 constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: likeliest ? c.ac : c.sunk,
+                  color: likeliest ? c.acFill : c.sunk,
                   borderRadius: BorderRadius.circular(Ds.rSm),
                 ),
                 child: Text(
@@ -418,7 +418,7 @@ class _SuspectCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: likeliest ? c.acTx : c.tx2,
+                    color: likeliest ? c.acFillTx : c.tx2,
                     fontFeatures: Ds.tabular,
                   ),
                 ),

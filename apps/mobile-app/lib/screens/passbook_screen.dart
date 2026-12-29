@@ -575,9 +575,9 @@ class _Header extends StatelessWidget {
               child: Text(
                 formatMoney(page.expectedNowMinor),
                 style: TextStyle(
-                  fontSize: 28,
+                  fontFamily: c.display, fontFamilyFallback: const [Ds.sans], fontSize: 28,
                   height: 34 / 28,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w800,
                   letterSpacing: -0.56,
                   fontFeatures: Ds.tabular,
                   // Overdrawn is a problem; a balance is otherwise ink.

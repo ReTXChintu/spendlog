@@ -468,6 +468,11 @@ class _Front extends StatelessWidget {
     final days = card.daysToDue;
     final dueSoon = days != null && days <= 7 && (card.nextDueOn ?? '').isNotEmpty;
     final due = _dueLabel(card);
+    final limit = card.creditLimitMinor ?? 0;
+    final hasLimit = limit > 0;
+    final used = creditUsedMinor(card);
+    // The bank's own figure when there is one; otherwise what the limit has left.
+    final available = card.availableMinor ?? (limit - used);
 
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -541,34 +546,60 @@ class _Front extends StatelessWidget {
             _AddDetailsButton(label: 'Add card details', ink: ink, onTap: onAddDetails!),
           ],
           const Spacer(),
-          // How much of the limit is gone, then the bill and the cycle.
-          _Bar(fraction: bar.fraction, tint: cardStateTint(bar.state), ink: ink),
-          const SizedBox(height: 8),
+          // The limit as one bar: what is used and what is left above it,
+          // the limit itself and the bill below.
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  hasLimit ? 'Used ${formatMoneyShort(used)}' : 'No credit limit set',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: kNum.copyWith(fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w700, color: ink),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                hasLimit
+                    ? '${formatMoneyShort(available)} available'
+                    // No limit, no bar to read: the cycle is the next best thing.
+                    : 'This cycle ${card.unbilledMinor == null ? '—' : formatMoneyShort(card.unbilledMinor!)}',
+                maxLines: 1,
+                style: kNum.copyWith(fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w700, color: ink),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Semantics(
+            label: hasLimit
+                ? '${formatMoneyShort(used)} used of a ${formatMoneyShort(limit)} limit, ${formatMoneyShort(available)} available'
+                : 'No credit limit set',
+            child: _Bar(fraction: bar.fraction, tint: cardStateTint(bar.state), ink: ink),
+          ),
+          const SizedBox(height: 6),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: Text(
-                  due == '—' ? 'No due date' : 'Bill due $due',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: kNum.copyWith(
-                    fontSize: 12,
-                    height: 16 / 12,
-                    fontWeight: dueSoon ? FontWeight.w600 : FontWeight.w400,
-                    color: ink,
+                child: Opacity(
+                  opacity: .9,
+                  child: Text(
+                    hasLimit ? 'Limit ${formatMoneyShort(limit)}' : 'Limit —',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: kNum.copyWith(fontSize: 12, height: 16 / 12, color: ink),
                   ),
                 ),
               ),
               const SizedBox(width: 12),
-              Opacity(
-                opacity: .85,
-                child: Text(
-                  // No billing date, no cycle: nothing to put here that
-                  // would not be a guess.
-                  'This cycle ${card.unbilledMinor == null ? '—' : formatMoneyShort(card.unbilledMinor!)}',
-                  maxLines: 1,
-                  style: kNum.copyWith(fontSize: 12, height: 16 / 12, color: ink),
+              Text(
+                due == '—' ? 'No due date' : 'Bill due $due',
+                maxLines: 1,
+                style: kNum.copyWith(
+                  fontSize: 12,
+                  height: 16 / 12,
+                  fontWeight: dueSoon ? FontWeight.w700 : FontWeight.w400,
+                  color: ink,
                 ),
               ),
             ],
@@ -757,7 +788,7 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter old) => old.fraction != fraction;
 }
 
-/// The in-card utilisation meter: 6 h on a translucent white track.
+/// The in-card limit bar: 8 h, the used part filled, on a translucent track.
 class _Bar extends StatelessWidget {
   const _Bar({required this.fraction, required this.tint, required this.ink});
 
@@ -767,9 +798,9 @@ class _Bar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(4),
         child: SizedBox(
-          height: 6,
+          height: 8,
           child: Stack(
             fit: StackFit.expand,
             children: [

@@ -10,7 +10,10 @@ import 'transactions_screen.dart';
 /// The family, and what went on each of them in a month: the user's own
 /// month, salary day to salary day, like every other monthly figure.
 class FamilyScreen extends StatefulWidget {
-  const FamilyScreen({super.key});
+  const FamilyScreen({super.key, this.embedded = false});
+
+  /// Inside the Circle tab: the tab's own bar already names the place.
+  final bool embedded;
 
   @override
   State<FamilyScreen> createState() => _FamilyScreenState();
@@ -74,7 +77,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
     final spend = _spend;
     return Scaffold(
       backgroundColor: c.bg,
-      appBar: AppBar(title: const Text('Family')),
+      appBar: widget.embedded ? null : AppBar(title: const Text('Family')),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'add-family',
         onPressed: () => _edit(),
@@ -127,7 +130,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                         const DsLabel('Spent on the family'),
                         const SizedBox(height: 4),
                         Text(formatMoney(spend.totalMinor),
-                            style: kNum.copyWith(fontSize: 28, height: 34 / 28, fontWeight: FontWeight.w600, color: c.tx)),
+                            style: kNum.copyWith(fontFamily: c.display, fontFamilyFallback: const [Ds.sans], fontSize: 28, height: 34 / 28, fontWeight: FontWeight.w800, color: c.tx)),
                         const SizedBox(height: 4),
                         Text('Still your spending. Nobody owes anything.',
                             style: TextStyle(fontSize: 12, height: 16 / 12, color: c.tx3)),

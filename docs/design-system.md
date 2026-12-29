@@ -1,5 +1,7 @@
 # SpendLog design system (redesign, Oct 2026)
 
+> **December 2026:** the colours, fonts, logo and navigation described here are being replaced. See `docs/redesign-2026-12/README.md` for the approved redesign and what is built so far. Component structure, spacing and copy rules below still apply.
+
 The single source of truth for the new look of **SpendLog**, and the shared base for **Trippin**, **InFrame** and the **Identity** sign-in site.
 
 Extracted from `spendlog.html` (the bundled design export in the repo root). Every value marked **(export)** was read straight out of the unpacked pages. Anything marked **(proposed)** is not in the export and was derived from the system so the apps have a complete spec. Treat proposed values as defaults you may tune, and treat export values as fixed.

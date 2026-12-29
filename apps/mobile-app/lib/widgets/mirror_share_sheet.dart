@@ -99,7 +99,7 @@ class _MirrorShareSheetState extends State<MirrorShareSheet> {
                       const SizedBox(height: 2),
                       Text(
                         formatMoney(share),
-                        style: kNum.copyWith(fontSize: 28, height: 34 / 28, fontWeight: FontWeight.w600, color: c.tx),
+                        style: kNum.copyWith(fontFamily: c.display, fontFamilyFallback: const [Ds.sans], fontSize: 28, height: 34 / 28, fontWeight: FontWeight.w800, color: c.tx),
                       ),
                     ],
                   ),

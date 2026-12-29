@@ -585,9 +585,9 @@ class PortfolioHeader extends StatelessWidget {
             child: Text(
               formatMoneyShort(t.valueMinor),
               style: kNum.copyWith(
-                fontSize: 34,
+                fontFamily: c.display, fontFamilyFallback: const [Ds.sans], fontSize: 34,
                 height: 40 / 34,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w800,
                 letterSpacing: -0.68,
                 color: c.tx,
               ),

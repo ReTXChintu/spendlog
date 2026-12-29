@@ -6,7 +6,6 @@ import 'services/perk_import_watcher.dart';
 import 'services/reminder_service.dart';
 import 'services/theme_service.dart';
 import 'services/update_service.dart';
-import 'theme.dart';
 import 'widgets/crash_card.dart';
 import 'version.dart';
 
@@ -55,10 +54,8 @@ class SpendLogApp extends StatelessWidget {
       builder: (context, _) => MaterialApp(
         title: 'SpendLog',
         navigatorKey: appNavigatorKey,
-        // Tokens from the approved design; see lib/theme.dart.
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
-        themeMode: ThemeService.instance.mode,
+        // One of three looks; the user picks it in Settings.
+        theme: ThemeService.instance.look.theme,
         home: const _StartupGate(),
       ),
     );

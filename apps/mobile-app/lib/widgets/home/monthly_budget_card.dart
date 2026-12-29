@@ -83,9 +83,8 @@ class MonthlyBudgetCard extends StatelessWidget {
     final freeMinor = (left - promisedMinor).clamp(0, total);
     final spentFraction = total > 0 ? (budget.spentMinor / total).clamp(0.0, 1.0) : 0.0;
     final promisedFraction = total > 0 ? (promisedMinor / total).clamp(0.0, 1.0) : 0.0;
-    final expected = pace != null && total > 0 && budget.month.isCurrent
-        ? (pace.expectedSpentMinor / total).clamp(0.0, 1.0)
-        : null;
+    final expected =
+        pace != null && total > 0 && budget.month.isCurrent ? (pace.expectedSpentMinor / total).clamp(0.0, 1.0) : null;
     final month = budget.month;
     final unassigned = budget.unassigned;
     final showUnassigned = unassigned != null && (unassigned.amountMinor > 0 || unassigned.spentMinor > 0);
@@ -98,166 +97,234 @@ class MonthlyBudgetCard extends StatelessWidget {
       if (month.dayOfMonth != null) 'day ${month.dayOfMonth} of ${month.daysInMonth}',
     ].join(' · ');
 
-    final explain = <InlineSpan>[
-      if (month.isCurrent) TextSpan(text: '${month.daysLeft} ${month.daysLeft == 1 ? 'day' : 'days'} left'),
-      if (month.isCurrent && pace != null && pace.safeDailyMinor > 0 && !over) ...[
-        const TextSpan(text: ' · about '),
-        TextSpan(
-          text: '${formatMoneyShort(pace.safeDailyMinor)}/day',
-          style: TextStyle(fontWeight: FontWeight.w600, color: c.tx),
-        ),
-      ],
-      if (!month.isCurrent) TextSpan(text: '${formatMoneyShort(budget.spentMinor)} spent'),
-    ];
+    // On a day there is something safe to spend, that is the headline: it is
+    // the number to keep to at the till. Otherwise it is what is left.
+    final daily = month.isCurrent && pace != null && pace.safeDailyMinor > 0 && !over;
+    final headline = over ? 'Over budget' : (daily ? 'Safe to spend today' : 'Free to spend');
+    final figure = over ? left.abs() : (daily ? pace.safeDailyMinor : freeMinor);
+    final sub = <String>[
+      if (daily) '${formatMoneyShort(freeMinor)} free to spend',
+      if (month.isCurrent) '${month.daysLeft} ${month.daysLeft == 1 ? 'day' : 'days'} left',
+      if (!month.isCurrent) '${formatMoneyShort(budget.spentMinor)} spent',
+    ].join(' · ');
+    final hasDetails = budget.categories.isNotEmpty ||
+        showUnassigned ||
+        budget.topPayments.isNotEmpty ||
+        budget.bucket.configured ||
+        (subscriptions != null && !subscriptions!.isEmpty);
 
-    return DsCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: DsLabel(eyebrow.isEmpty ? 'Monthly budget' : eyebrow),
-              ),
-              TextButton.icon(
-                onPressed: onEdit,
-                icon: const DsIcon(DsIcons.pencil, size: 16),
-                label: const Text('Edit budget'),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                ),
-              ),
-            ],
-          ),
-          Text(
-            over ? 'Over budget' : 'Free to spend',
-            style: TextStyle(fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w600, color: c.tx2),
-          ),
-          const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              over ? formatMoneyShort(left.abs()) : formatMoneyShort(freeMinor),
-              style: kNum.copyWith(
-                fontSize: 34,
-                height: 40 / 34,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.68,
-                color: over ? c.crit : c.tx,
-              ),
-            ),
-          ),
-          if (explain.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text.rich(
-              TextSpan(children: explain),
-              style: kNum.copyWith(fontSize: 15, height: 22 / 15, color: c.tx2),
-            ),
-          ],
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 24,
-            runSpacing: 10,
-            children: [
-              DsInlineStat(label: 'Budget', value: formatMoneyShort(total)),
-              DsInlineStat(
-                label: over ? 'Over by' : 'Left',
-                value: formatMoneyShort(left.abs()),
-                valueColor: over ? c.crit : null,
-              ),
-              DsInlineStat(label: 'Spent', value: formatMoneyShort(budget.spentMinor)),
-            ],
-          ),
-          const SizedBox(height: 16),
-          DsPaceBar(
-            spent: spentFraction,
-            promised: promisedFraction,
-            today: expected,
-            todayLabel: expected == null ? null : 'Today · ${formatMoneyShort(pace!.expectedSpentMinor)}',
-            semanticsLabel: [
-              'Spent ${formatMoneyShort(budget.spentMinor)} of ${formatMoneyShort(total)}',
-              if (promisedMinor > 0) 'promised ${formatMoneyShort(promisedMinor)}',
-              'free ${formatMoneyShort(freeMinor)}',
-              if (expected != null) 'on plan by today ${formatMoneyShort(pace!.expectedSpentMinor)}',
-            ].join(', '),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 20,
-            runSpacing: 6,
-            children: [
-              DsLegendItem(swatch: DsSwatch.spent, label: 'Spent', value: formatMoneyShort(budget.spentMinor)),
-              if (promisedMinor > 0)
-                DsLegendItem(swatch: DsSwatch.promised, label: 'Promised', value: formatMoneyShort(promisedMinor)),
-              DsLegendItem(swatch: DsSwatch.free, label: 'Free', value: formatMoneyShort(freeMinor)),
-              if (expected != null) const DsLegendItem(swatch: DsSwatch.today, label: 'Where you should be today'),
-            ],
-          ),
-          if (pace != null) ...[
-            const SizedBox(height: 14),
-            PaceBanner(pace: pace),
-          ],
-          if (budget.categories.isNotEmpty || showUnassigned) ...[
-            const SizedBox(height: 20),
+
+    final hero = Theme(
+      // Everything inside draws in the hero's own colours.
+      data: Theme.of(context).copyWith(extensions: <ThemeExtension<dynamic>>[c.onHero]),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(color: c.hero, borderRadius: BorderRadius.circular(Ds.rXl)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    'Category limits',
-                    style: TextStyle(fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w600, color: c.tx),
+                    eyebrow.isEmpty ? 'Monthly budget' : eyebrow,
+                    style: TextStyle(fontSize: 12.5, height: 16 / 12.5, fontWeight: FontWeight.w700, color: c.heroSub),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: onEdit,
+                  icon: const DsIcon(DsIcons.pencil, size: 15),
+                  label: const Text('Edit budget'),
+                  style: TextButton.styleFrom(
+                    backgroundColor: c.heroTx,
+                    foregroundColor: c.hero,
+                    iconColor: c.hero,
+                    minimumSize: const Size(44, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    shape: const StadiumBorder(),
+                    textStyle: const TextStyle(fontFamily: Ds.sans, fontSize: 13, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            for (final category in budget.categories)
-              _LimitRow(
-                name: category.name,
-                spentMinor: category.spentMinor,
-                limitMinor: category.limitMinor,
-                isOver: category.isOver,
-                isHigh: category.pace?.isHigh ?? false,
-                today: todayFraction,
-              ),
-            if (showUnassigned)
-              _LimitRow(
-                name: 'Unplanned',
-                spentMinor: unassigned.spentMinor,
-                limitMinor: unassigned.amountMinor,
-                isOver: unassigned.isOver,
-                isHigh: unassigned.pace?.isHigh ?? false,
-                today: todayFraction,
-                note: unassigned.categories.isEmpty
-                    ? 'Everything without a limit of its own'
-                    : 'Mostly ${unassigned.categories.take(2).map((x) => x.name).join(' and ')}',
-              ),
-          ],
-          if (budget.topPayments.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Divider(height: 24, color: c.ln),
-            Text(
-              over ? 'Biggest payments · why it went over' : 'Biggest payments this month',
-              style: TextStyle(fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w600, color: c.tx),
-            ),
             const SizedBox(height: 6),
-            for (final payment in budget.topPayments)
-              TopPaymentRow(
-                payment: payment,
-                onTap: onOpenPayment == null ? null : () => onOpenPayment!(payment.id),
+            Text(
+              headline,
+              style: TextStyle(fontSize: 13.5, height: 18 / 13.5, fontWeight: FontWeight.w700, color: c.heroSub),
+            ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                formatMoneyShort(figure),
+                style: kNum.copyWith(
+                  fontFamily: c.display,
+                  fontFeatures: const [],
+                  fontSize: 52,
+                  height: 58 / 52,
+                  fontWeight: FontWeight.w800,
+                  color: c.heroNum,
+                ),
               ),
+            ),
+            if (sub.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(sub, style: kNum.copyWith(fontSize: 13.5, height: 19 / 13.5, color: c.heroSub)),
+            ],
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 24,
+              runSpacing: 10,
+              children: [
+                DsInlineStat(label: 'Budget', value: formatMoneyShort(total)),
+                DsInlineStat(label: over ? 'Over by' : 'Left', value: formatMoneyShort(left.abs())),
+                DsInlineStat(label: 'Spent', value: formatMoneyShort(budget.spentMinor)),
+              ],
+            ),
+            const SizedBox(height: 16),
+            DsPaceBar(
+              spent: spentFraction,
+              promised: promisedFraction,
+              today: expected,
+              todayLabel: expected == null ? null : 'Today · ${formatMoneyShort(pace!.expectedSpentMinor)}',
+              semanticsLabel: [
+                'Spent ${formatMoneyShort(budget.spentMinor)} of ${formatMoneyShort(total)}',
+                if (promisedMinor > 0) 'promised ${formatMoneyShort(promisedMinor)}',
+                'free ${formatMoneyShort(freeMinor)}',
+                if (expected != null) 'on plan by today ${formatMoneyShort(pace!.expectedSpentMinor)}',
+              ].join(', '),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 20,
+              runSpacing: 6,
+              children: [
+                DsLegendItem(swatch: DsSwatch.spent, label: 'Spent', value: formatMoneyShort(budget.spentMinor)),
+                if (promisedMinor > 0)
+                  DsLegendItem(swatch: DsSwatch.promised, label: 'Promised', value: formatMoneyShort(promisedMinor)),
+                DsLegendItem(swatch: DsSwatch.free, label: 'Free', value: formatMoneyShort(freeMinor)),
+                if (expected != null) const DsLegendItem(swatch: DsSwatch.today, label: 'Where you should be today'),
+              ],
+            ),
+            if (pace != null) ...[
+              const SizedBox(height: 14),
+              _HeroPace(pace: pace),
+            ],
           ],
-          if (budget.bucket.configured) ...[
-            const SizedBox(height: 4),
-            Divider(height: 24, color: c.ln),
-            _BucketRow(bucket: budget.bucket),
+        ),
+      ),
+    );
+
+    if (!hasDetails) return hero;
+    final hasLimits = budget.categories.isNotEmpty || showUnassigned;
+    final hasPayments = budget.topPayments.isNotEmpty;
+    final hasSubs = subscriptions != null && !subscriptions!.isEmpty;
+    // A rule between sections, never above the first one.
+    Widget rule() => Divider(height: 24, color: c.ln);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        hero,
+        const SizedBox(height: 12),
+        DsCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (hasLimits) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Category limits',
+                        style: TextStyle(fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w600, color: c.tx),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                for (final category in budget.categories)
+                  _LimitRow(
+                    name: category.name,
+                    spentMinor: category.spentMinor,
+                    limitMinor: category.limitMinor,
+                    isOver: category.isOver,
+                    isHigh: category.pace?.isHigh ?? false,
+                    today: todayFraction,
+                  ),
+                if (showUnassigned)
+                  _LimitRow(
+                    name: 'Unplanned',
+                    spentMinor: unassigned.spentMinor,
+                    limitMinor: unassigned.amountMinor,
+                    isOver: unassigned.isOver,
+                    isHigh: unassigned.pace?.isHigh ?? false,
+                    today: todayFraction,
+                    note: unassigned.categories.isEmpty
+                        ? 'Everything without a limit of its own'
+                        : 'Mostly ${unassigned.categories.take(2).map((x) => x.name).join(' and ')}',
+                  ),
+              ],
+              if (hasPayments) ...[
+                if (hasLimits) rule(),
+                Text(
+                  over ? 'Biggest payments · why it went over' : 'Biggest payments this month',
+                  style: TextStyle(fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w600, color: c.tx),
+                ),
+                const SizedBox(height: 6),
+                for (final payment in budget.topPayments)
+                  TopPaymentRow(
+                    payment: payment,
+                    onTap: onOpenPayment == null ? null : () => onOpenPayment!(payment.id),
+                  ),
+              ],
+              if (budget.bucket.configured) ...[
+                if (hasLimits || hasPayments) rule(),
+                _BucketRow(bucket: budget.bucket),
+              ],
+              if (hasSubs) ...[
+                if (hasLimits || hasPayments || budget.bucket.configured) rule(),
+                SubscriptionsRow(totals: subscriptions!, onTap: onSubscriptions),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The pace sentence on the hero: the hero's own ink on its quiet track,
+/// with a warning mark when the pace is high or the budget is gone.
+class _HeroPace extends StatelessWidget {
+  const _HeroPace({required this.pace});
+
+  final MonthPace pace;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final calm = pace.status != 'over' && pace.status != 'high';
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: c.heroTrack, borderRadius: BorderRadius.circular(Ds.rLg)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!calm) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: DsIcon(DsIcons.alertTriangle, size: 16, color: c.heroTx),
+            ),
+            const SizedBox(width: 8),
           ],
-          if (subscriptions != null && !subscriptions!.isEmpty) ...[
-            if (!budget.bucket.configured) const SizedBox(height: 4),
-            Divider(height: 24, color: c.ln),
-            SubscriptionsRow(totals: subscriptions!, onTap: onSubscriptions),
-          ],
+          Expanded(
+            child: Text(
+              paceMessage(pace),
+              style: kNum.copyWith(fontSize: 13.5, height: 19 / 13.5, fontWeight: FontWeight.w700, color: c.heroTx),
+            ),
+          ),
         ],
       ),
     );
@@ -292,9 +359,11 @@ class SubscriptionsRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Subscriptions', style: TextStyle(fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w500, color: c.tx)),
+                Text('Subscriptions',
+                    style: TextStyle(fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w500, color: c.tx)),
                 const SizedBox(height: 2),
-                Text(foot, style: TextStyle(fontSize: 12, height: 16 / 12, color: totals.alertCount > 0 ? c.warn : c.tx3)),
+                Text(foot,
+                    style: TextStyle(fontSize: 12, height: 16 / 12, color: totals.alertCount > 0 ? c.warn : c.tx3)),
               ],
             ),
           ),
@@ -575,11 +644,11 @@ class _SetUp extends StatelessWidget {
           const SizedBox(height: 16),
           FilledButton(
             onPressed: onSetUp,
-            child: Text(suggested != null && suggested > 0 ? 'Start with ${formatMoneyShort(suggested)}' : 'Set a budget'),
+            child:
+                Text(suggested != null && suggested > 0 ? 'Start with ${formatMoneyShort(suggested)}' : 'Set a budget'),
           ),
         ],
       ),
     );
   }
 }
-

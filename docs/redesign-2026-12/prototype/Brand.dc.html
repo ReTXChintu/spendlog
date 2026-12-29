@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SpendLog logo and colours</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+sc-if,sc-for{display:contents}
+.t-pop{--bg:#FFF8F2;--card:#FFFFFF;--soft:#FFEEDF;--line:#F2DCCB;--ink:#1F1410;--sub:#6B5448;--p:#FF7A1A;--pt:#1F1410;--pk:#B93D08;--a:#FFD43B;--at:#1F1410;--hero:#FF7A1A;--ht:#1F1410;--hs:#4A2410;--hn:#1F1410;--hk:rgba(31,20,16,.18);--good:#0B7A4B;--bad:#B3261E;--r1:#FF7A1A;--r2:#FF3D77;--fd:'Baloo 2','Trebuchet MS',sans-serif;--rad:22px}
+.t-night{--bg:#0F1318;--card:#171D25;--soft:#222A35;--line:#303A47;--ink:#F1F5F9;--sub:#A7B4C2;--p:#7CB7FF;--pt:#0F1318;--pk:#7CB7FF;--a:#FFB59E;--at:#0F1318;--hero:#1B2634;--ht:#F1F5F9;--hs:#A7B4C2;--hn:#7CB7FF;--hk:rgba(255,255,255,.16);--good:#5ED9A0;--bad:#FF8A80;--r1:#7CB7FF;--r2:#FFB59E;--fd:'Sora','Verdana',sans-serif;--rad:18px}
+.t-clean{--bg:#FFFFFF;--card:#FFFFFF;--soft:#F3F3F6;--line:#E3E3E9;--ink:#121216;--sub:#5C5D66;--p:#D92B45;--pt:#FFFFFF;--pk:#D92B45;--a:#FFE1E6;--at:#8E1228;--hero:#D92B45;--ht:#FFFFFF;--hs:#FFFFFF;--hn:#FFFFFF;--hk:rgba(255,255,255,.24);--good:#0B7A4B;--bad:#B3261E;--r1:#FF7A3D;--r2:#D92B45;--fd:'Plus Jakarta Sans','Segoe UI',sans-serif;--rad:16px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left}
+h1,h2{margin:0}
+.bb :focus-visible{outline:3px solid var(--p);outline-offset:2px}
+.row{display:flex;align-items:center;gap:12px}
+.col{display:flex;flex-direction:column;gap:8px;min-width:0}
+.h{font-family:var(--fd);font-weight:800;line-height:1.05}
+.sub{color:var(--sub);font-size:13.5px;line-height:1.35}
+.card{background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:var(--rad);padding:20px;box-sizing:border-box}
+.card.on{border-color:var(--p)}
+.tag{display:inline-flex;align-items:center;padding:4px 10px;border-radius:99px;background:var(--a);color:var(--at);font-size:12px;font-weight:700;white-space:nowrap;flex:none}
+.sw{flex:1;height:54px}
+</style>
+</helmet>
+<div class="{{ themeClass }}" style="width: 1500px; height: 1260px; box-sizing: border-box; padding: 56px; display: flex; flex-direction: column; gap: 30px; background: var(--bg); color: var(--ink); font-family: 'Plus Jakarta Sans','Segoe UI',sans-serif; font-size: 14.5px; line-height: 1.4">
+<div class="col" style="gap: 6px"><h1 class="h" style="font-size: 64px">A new face for SpendLog</h1><span style="font-size: 18px; color: var(--sub)">Three logos and three looks. Click any of them to try it on everything below.</span></div>
+
+<div class="col" style="gap: 12px">
+<h2 class="h" style="font-size: 26px">Logo</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px">
+<button class="{{ clsA }}" onClick="{{ pickA }}" aria-pressed="{{ isA }}"><span class="row" style="gap: 18px"><svg viewBox="0 0 48 48" role="img" aria-label="Logo A, a smiling coin" style="width: 112px; height: 112px; flex: none"><rect width="48" height="48" rx="14" fill="var(--p)"></rect><circle cx="24" cy="25" r="13" fill="var(--a)"></circle><circle cx="19.5" cy="22" r="1.7" fill="var(--at)"></circle><circle cx="28.5" cy="22" r="1.7" fill="var(--at)"></circle><path d="M18 27.5q6 6 12 0" fill="none" stroke="var(--at)" stroke-width="2.4" stroke-linecap="round"></path><path d="M38 6l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z" fill="#FFFFFF"></path></svg><span class="col" style="gap: 6px"><span class="tag" style="align-self: flex-start">{{ tagA }}</span><span class="h" style="font-size: 30px">A · Smile coin</span><span class="sub">A coin with a face. It can cheer, worry and celebrate with you.</span></span></span></button>
+<button class="{{ clsB }}" onClick="{{ pickB }}" aria-pressed="{{ isB }}"><span class="row" style="gap: 18px"><svg viewBox="0 0 48 48" role="img" aria-label="Logo B, three rising bars" style="width: 112px; height: 112px; flex: none"><rect width="48" height="48" rx="14" fill="var(--a)"></rect><rect x="11" y="29" width="11" height="6.5" rx="3.25" fill="var(--at)"></rect><rect x="11" y="20.75" width="19" height="6.5" rx="3.25" fill="var(--at)"></rect><rect x="11" y="12.5" width="27" height="6.5" rx="3.25" fill="var(--at)"></rect></svg><span class="col" style="gap: 6px"><span class="tag" style="align-self: flex-start">{{ tagB }}</span><span class="h" style="font-size: 30px">B · Rising log</span><span class="sub">Three lines of a ledger that grow as they go up.</span></span></span></button>
+<button class="{{ clsC }}" onClick="{{ pickC }}" aria-pressed="{{ isC }}"><span class="row" style="gap: 18px"><svg viewBox="0 0 48 48" role="img" aria-label="Logo C, a ribbon S" style="width: 112px; height: 112px; flex: none"><rect width="48" height="48" rx="14" fill="var(--hero)"></rect><path d="M31.5 16.5C29 12.5 17.5 12.5 17 19s14 4.5 14 11-12 6-15.5 1.5" fill="none" stroke="var(--ht)" stroke-width="5.5" stroke-linecap="round"></path></svg><span class="col" style="gap: 6px"><span class="tag" style="align-self: flex-start">{{ tagC }}</span><span class="h" style="font-size: 30px">C · Ribbon S</span><span class="sub">One bold letter. The quietest of the three.</span></span></span></button>
+</div>
+</div>
+
+<div class="col" style="gap: 12px">
+<h2 class="h" style="font-size: 26px">Look</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px">
+<sc-for list="{{ looks }}" as="k" hint-placeholder-count="3">
+<button class="{{ k.cls }}" onClick="{{ k.pick }}" aria-pressed="{{ k.on }}" style="display: flex; flex-direction: column; gap: 12px">
+<span class="row" style="justify-content: space-between; width: 100%"><span class="h" style="font-size: 30px">{{ k.n }}</span><span class="tag">{{ k.tag }}</span></span>
+<span class="row" style="gap: 0; width: 100%; border-radius: 14px; overflow: hidden; border: 1px solid var(--line)"><span class="sw" style="background: var(--p)"></span><span class="sw" style="background: var(--a)"></span><span class="sw" style="background: var(--soft)"></span><span class="sw" style="background: var(--bg)"></span><span class="sw" style="background: var(--ink)"></span></span>
+<span class="sub">{{ k.hex }}</span>
+<span class="row" style="width: 100%; background: var(--hero); color: var(--ht); border-radius: var(--rad); padding: 16px; box-sizing: border-box; justify-content: space-between"><span class="col" style="gap: 0"><span style="font-size: 12.5px; color: var(--hs); font-weight: 700">Safe to spend today</span><span class="h" style="font-size: 40px; color: var(--hn)">₹1,825</span></span><span style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 14px; background: var(--ht); color: var(--hero); font-weight: 700">See budget</span></span>
+<span class="sub">{{ k.fonts }}</span>
+</button>
+</sc-for>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px">
+<div class="card col" style="gap: 14px">
+<h2 class="h" style="font-size: 22px">On your phone</h2>
+<div class="row" style="gap: 18px; align-items: flex-start">
+<div class="col" style="align-items: center; gap: 6px; flex: none">
+<sc-if value="{{ isA }}"><svg viewBox="0 0 48 48" aria-hidden="true" style="width: 84px; height: 84px"><rect width="48" height="48" rx="14" fill="var(--p)"></rect><circle cx="24" cy="25" r="13" fill="var(--a)"></circle><circle cx="19.5" cy="22" r="1.7" fill="var(--at)"></circle><circle cx="28.5" cy="22" r="1.7" fill="var(--at)"></circle><path d="M18 27.5q6 6 12 0" fill="none" stroke="var(--at)" stroke-width="2.4" stroke-linecap="round"></path><path d="M38 6l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z" fill="#FFFFFF"></path></svg></sc-if>
+<sc-if value="{{ isB }}"><svg viewBox="0 0 48 48" aria-hidden="true" style="width: 84px; height: 84px"><rect width="48" height="48" rx="14" fill="var(--a)"></rect><rect x="11" y="29" width="11" height="6.5" rx="3.25" fill="var(--at)"></rect><rect x="11" y="20.75" width="19" height="6.5" rx="3.25" fill="var(--at)"></rect><rect x="11" y="12.5" width="27" height="6.5" rx="3.25" fill="var(--at)"></rect></svg></sc-if>
+<sc-if value="{{ isC }}"><svg viewBox="0 0 48 48" aria-hidden="true" style="width: 84px; height: 84px"><rect width="48" height="48" rx="14" fill="var(--hero)"></rect><path d="M31.5 16.5C29 12.5 17.5 12.5 17 19s14 4.5 14 11-12 6-15.5 1.5" fill="none" stroke="var(--ht)" stroke-width="5.5" stroke-linecap="round"></path></svg></sc-if>
+<span style="font-size: 13px; font-weight: 600">SpendLog</span></div>
+<div class="col" style="flex: 1; gap: 10px"><span class="h" style="font-size: 34px">SpendLog</span><span class="sub">The name in the display face of this look, as it appears on the sign-in screen and the web sidebar.</span></div>
+</div>
+<div class="col" style="background: var(--soft); border-radius: 16px; padding: 12px 14px; gap: 2px"><span class="sub" style="font-weight: 700">SpendLog · now</span><b>Tile ₹214 is feeling ignored</b><span class="sub">Send it to savings. It is less than a pizza.</span></div>
+</div>
+
+<div class="card col" style="gap: 14px">
+<h2 class="h" style="font-size: 22px">Sikka, the coin from logo A</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<div class="col" style="align-items: center; text-align: center; gap: 6px"><svg viewBox="0 0 48 48" role="img" aria-label="Sikka happy" style="width: 92px; height: 92px"><circle cx="24" cy="24" r="20" fill="var(--a)"></circle><circle cx="17" cy="20" r="2.4" fill="var(--at)"></circle><circle cx="31" cy="20" r="2.4" fill="var(--at)"></circle><path d="M15 28q9 9 18 0" fill="none" stroke="var(--at)" stroke-width="3" stroke-linecap="round"></path></svg><b>Happy</b><span class="sub">On pace, streak alive</span></div>
+<div class="col" style="align-items: center; text-align: center; gap: 6px"><svg viewBox="0 0 48 48" role="img" aria-label="Sikka worried" style="width: 92px; height: 92px"><circle cx="24" cy="24" r="20" fill="var(--a)"></circle><circle cx="17" cy="20" r="2.4" fill="var(--at)"></circle><circle cx="31" cy="20" r="2.4" fill="var(--at)"></circle><path d="M16 32q8-6 16 0" fill="none" stroke="var(--at)" stroke-width="3" stroke-linecap="round"></path><path d="M38 9c2 3 3 4.5 3 6a3 3 0 0 1-6 0c0-1.500 1-3 3-6z" fill="#7FC8FF"></path></svg><b>Worried</b><span class="sub">Streak at risk, bill due</span></div>
+<div class="col" style="align-items: center; text-align: center; gap: 6px"><svg viewBox="0 0 48 48" role="img" aria-label="Sikka celebrating" style="width: 92px; height: 92px"><circle cx="24" cy="24" r="20" fill="var(--a)"></circle><path d="M14 20q3-4 6 0M28 20q3-4 6 0" fill="none" stroke="var(--at)" stroke-width="2.6" stroke-linecap="round"></path><path d="M15 27h18a9 9 0 0 1-18 0z" fill="var(--at)"></path><path d="M41 4l1 2.600 2.600 1-2.600 1-1 2.600-1-2.600-2.600-1 2.600-1zM6 6l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" fill="var(--p)"></path></svg><b>Celebrating</b><span class="sub">Badge won, goal reached</span></div>
+</div>
+<span class="sub">Sikka is Hindi for coin. It shows up in stories, empty screens and big moments. It comes only with logo A.</span>
+</div>
+
+<div class="card col" style="gap: 12px">
+<h2 class="h" style="font-size: 22px">Voice</h2>
+<div class="col" style="gap: 2px"><span class="tag" style="align-self: flex-start">Cheeky</span><b>Fourth Swiggy order this week</b><span class="sub">Your kitchen misses you.</span></div>
+<div class="col" style="gap: 2px"><span class="tag" style="align-self: flex-start">Hinglish</span><b>Salary aa gayi!</b><span class="sub">Pehle savings, phir shopping.</span></div>
+<div class="col" style="gap: 2px"><span class="tag" style="align-self: flex-start">Coach</span><b>Three no-spend days in a row</b><span class="sub">You are ₹1,200 under budget. Keep it going.</span></div>
+<span class="sub">Money facts stay plain and exact in every voice. The jokes never touch a number.</span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1500,"height":1260}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = Object.assign({ logo: 'A', look: 'pop' }, this.state || {});
+    const pick = (l) => () => this.setState({ logo: l });
+    const L = [
+      ['pop', 'Pop', 'Tangerine #FF7A1A · Sunshine #FFD43B · Peach #FFEEDF and #FFF8F2 · Ink #1F1410', 'Baloo 2 for headings and numbers, Plus Jakarta Sans for text'],
+      ['night', 'Night', 'Sky #7CB7FF · Peach #FFB59E · Slate #222A35 and #0F1318 · Mist #F1F5F9', 'Sora for headings and numbers, Plus Jakarta Sans for text'],
+      ['clean', 'Clean', 'Coral #D92B45 · Blush #FFE1E6 · Grey #F3F3F6 · White · Black #121216', 'Plus Jakarta Sans throughout, heavier for headings']
+    ];
+    const looks = L.map((k) => ({ n: k[1], hex: k[2], fonts: k[3], on: s.look === k[0], tag: s.look === k[0] ? 'In use' : 'Try it', cls: 'card t-' + k[0] + (s.look === k[0] ? ' on' : ''), pick: () => this.setState({ look: k[0] }) }));
+    const o = { themeClass: 'bb t-' + s.look, looks: looks };
+    ['A', 'B', 'C'].forEach((l) => { o['is' + l] = s.logo === l; o['cls' + l] = s.logo === l ? 'card on' : 'card'; o['tag' + l] = s.logo === l ? 'In use' : 'Try it'; o['pick' + l] = pick(l); });
+    return o;
+  }
+}
+</script>
+</body>
+</html>

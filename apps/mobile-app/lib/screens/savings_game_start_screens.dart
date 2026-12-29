@@ -534,7 +534,7 @@ class _StartAmountGameScreenState extends State<StartAmountGameScreen> {
       Text(
         share == null ? '—' : formatMoneyShort(share),
         key: const ValueKey('raise-share'),
-        style: kNum.copyWith(fontSize: 34, height: 40 / 34, fontWeight: FontWeight.w600, letterSpacing: -0.5, color: c.tx),
+        style: kNum.copyWith(fontFamily: c.display, fontFamilyFallback: const [Ds.sans], fontSize: 34, height: 40 / 34, fontWeight: FontWeight.w800, letterSpacing: -0.5, color: c.tx),
       ),
       Text(
         'Asked for as each month begins, from this one on. You can change the share later, or skip a month.',

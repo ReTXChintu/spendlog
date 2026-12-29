@@ -308,7 +308,7 @@ class _AmountGameScreenState extends State<AmountGameScreen> {
     );
   }
 
-  TextStyle _big(DsColors c) => kNum.copyWith(fontSize: 34, height: 40 / 34, fontWeight: FontWeight.w600, letterSpacing: -0.5, color: c.tx);
+  TextStyle _big(DsColors c) => kNum.copyWith(fontFamily: c.display, fontFamilyFallback: const [Ds.sans], fontSize: 34, height: 40 / 34, fontWeight: FontWeight.w800, letterSpacing: -0.5, color: c.tx);
   TextStyle _small(DsColors c) => TextStyle(fontSize: 12, height: 16 / 12, color: c.tx3);
   TextStyle _line(DsColors c) => kNum.copyWith(fontSize: 13, height: 18 / 13, color: c.tx2);
 

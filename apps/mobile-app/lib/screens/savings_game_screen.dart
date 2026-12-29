@@ -441,7 +441,7 @@ class _SavingsGameScreenState extends State<SavingsGameScreen> {
             Text(
               formatMoneyShort(game.valueOf(tiles)),
               key: const ValueKey('game-suggestion-amount'),
-              style: kNum.copyWith(fontSize: 34, height: 40 / 34, fontWeight: FontWeight.w600, letterSpacing: -0.5, color: c.tx),
+              style: kNum.copyWith(fontFamily: c.display, fontFamilyFallback: const [Ds.sans], fontSize: 34, height: 40 / 34, fontWeight: FontWeight.w800, letterSpacing: -0.5, color: c.tx),
             ),
             Text(
               '${_tilesText(tiles)} · into $_account',
@@ -748,7 +748,7 @@ class _SummaryCard extends StatelessWidget {
               ],
             ),
             key: const ValueKey('game-saved'),
-            style: kNum.copyWith(fontSize: 34, height: 40 / 34, fontWeight: FontWeight.w600, letterSpacing: -0.5, color: c.tx),
+            style: kNum.copyWith(fontFamily: c.display, fontFamilyFallback: const [Ds.sans], fontSize: 34, height: 40 / 34, fontWeight: FontWeight.w800, letterSpacing: -0.5, color: c.tx),
           ),
           const SizedBox(height: 12),
           DsMeter(value: fraction.clamp(0.0, 1.0), height: 10, color: game.isComplete ? c.good : c.tx, today: evenFraction?.clamp(0.0, 1.0)),
@@ -835,7 +835,7 @@ class _Tile extends StatelessWidget {
     final (fill, ink, border) = switch (state) {
       _TileState.paid => (c.tx, c.bg, c.tx),
       _TileState.planned => (c.acSoft, c.ac, c.acLine),
-      _TileState.selected => (c.ac, c.acTx, c.ac),
+      _TileState.selected => (c.acFill, c.acFillTx, c.acFill),
       _TileState.open => (c.sf, c.tx2, c.ln),
     };
     final word = switch (state) {

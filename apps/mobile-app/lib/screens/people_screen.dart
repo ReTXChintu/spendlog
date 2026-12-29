@@ -15,7 +15,11 @@ import '../widgets/state_block.dart';
 /// starting balance, for money between you from before SpendLog, and it
 /// shows as the oldest row of their history.
 class PeopleScreen extends StatefulWidget {
-  const PeopleScreen({super.key});
+  const PeopleScreen({super.key, this.embedded = false});
+
+  /// Inside the Circle tab: no bar of its own, and adding is a button at
+  /// the bottom instead of an action in the bar.
+  final bool embedded;
 
   @override
   State<PeopleScreen> createState() => _PeopleScreenState();
@@ -95,13 +99,23 @@ class _PeopleScreenState extends State<PeopleScreen> {
 
     return Scaffold(
       backgroundColor: c.bg,
-      appBar: AppBar(
-        title: const Text('People'),
-        actions: [
-          IconButton(tooltip: 'Add a person', onPressed: _add, icon: const DsIcon(DsIcons.plus)),
-          const SizedBox(width: 4),
-        ],
-      ),
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              title: const Text('People'),
+              actions: [
+                IconButton(tooltip: 'Add a person', onPressed: _add, icon: const DsIcon(DsIcons.plus)),
+                const SizedBox(width: 4),
+              ],
+            ),
+      floatingActionButton: widget.embedded
+          ? FloatingActionButton.extended(
+              heroTag: 'add-person',
+              onPressed: _add,
+              icon: const DsIcon(DsIcons.plus, size: 20),
+              label: const Text('Add a person'),
+            )
+          : null,
       body: _body(),
     );
   }
@@ -298,9 +312,9 @@ class _BalanceHero extends StatelessWidget {
             child: Text(
               formatMoney(balanceMinor.abs()),
               style: kNum.copyWith(
-                fontSize: 34,
+                fontFamily: context.c.display, fontFamilyFallback: const [Ds.sans], fontSize: 34,
                 height: 40 / 34,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w800,
                 letterSpacing: -0.68,
                 color: colour,
               ),

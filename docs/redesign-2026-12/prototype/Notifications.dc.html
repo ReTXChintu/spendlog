@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SpendLog notifications</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+sc-if,sc-for{display:contents}
+.t-pop{--bg:#FFEEDF;--ink:#1F1410;--sub:#6B5448;--p:#FF7A1A;--pt:#1F1410;--a:#FFD43B;--at:#1F1410;--chip:#FFFFFF;--fd:'Baloo 2','Trebuchet MS',sans-serif}
+.t-night{--bg:#0F1318;--ink:#F1F5F9;--sub:#A7B4C2;--p:#7CB7FF;--pt:#0F1318;--a:#FFB59E;--at:#0F1318;--chip:rgba(255,255,255,.12);--fd:'Sora','Verdana',sans-serif}
+.t-clean{--bg:#F3F3F6;--ink:#121216;--sub:#5C5D66;--p:#D92B45;--pt:#FFFFFF;--a:#FFE1E6;--at:#8E1228;--chip:#E3E3E9;--fd:'Plus Jakarta Sans','Segoe UI',sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left}
+h1{margin:0}
+.nb :focus-visible{outline:3px solid var(--p);outline-offset:2px}
+.row{display:flex;align-items:center;gap:10px}
+.col{display:flex;flex-direction:column;gap:8px;min-width:0}
+.vc{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:99px;background:var(--chip);color:var(--ink);font-weight:700;font-size:14px}
+.vc.on{background:var(--p);color:var(--pt)}
+.act{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:#F1EEEA;color:#1F1410;font-weight:700;font-size:13.5px}
+</style>
+</helmet>
+<div class="{{ themeClass }}" style="width: 1500px; height: 1400px; box-sizing: border-box; padding: 56px; display: flex; flex-direction: column; gap: 26px; background: var(--bg); color: var(--ink); font-family: 'Plus Jakarta Sans','Segoe UI',sans-serif; font-size: 14.5px; line-height: 1.4">
+<div class="row" style="justify-content: space-between; align-items: flex-end; gap: 32px">
+<div class="col" style="gap: 6px"><h1 style="font-family: var(--fd); font-weight: 800; font-size: 64px; line-height: 1.02">Notifications people want to open</h1><span style="font-size: 18px; color: var(--sub)">Twelve examples from across a week. Each one says what to do and lets you do it in one tap.</span></div>
+</div>
+<div class="row" style="justify-content: space-between; flex-wrap: wrap; gap: 16px">
+<div class="row" style="gap: 8px"><span style="font-weight: 700; color: var(--sub)">Voice</span><sc-for list="{{ voices }}" as="v" hint-placeholder-count="4"><button class="{{ v.cls }}" onClick="{{ v.pick }}" aria-pressed="{{ v.on }}">{{ v.l }}</button></sc-for></div>
+<div class="row" style="gap: 10px"><span class="vc" style="min-height: 36px">At most 5 a day</span><span class="vc" style="min-height: 36px">Nothing after 10 pm</span><span class="vc" style="min-height: 36px">Every type can be switched off</span></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 20px">
+<sc-for list="{{ items }}" as="n" hint-placeholder-count="6">
+<div class="col" style="gap: 8px">
+<div class="col" style="background: #FFFFFF; color: #1F1410; border-radius: 20px; padding: 14px; gap: 6px; min-height: 172px; box-sizing: border-box">
+<div class="row" style="gap: 8px"><svg viewBox="0 0 48 48" aria-hidden="true" style="width: 26px; height: 26px; flex: none"><rect width="48" height="48" rx="14" fill="var(--p)"></rect><circle cx="24" cy="25" r="13" fill="var(--a)"></circle><circle cx="19.5" cy="22" r="1.7" fill="var(--at)"></circle><circle cx="28.5" cy="22" r="1.7" fill="var(--at)"></circle><path d="M18 27.5q6 6 12 0" fill="none" stroke="var(--at)" stroke-width="2.4" stroke-linecap="round"></path></svg><span style="font-size: 12.5px; font-weight: 700; color: #6B5448">SpendLog · {{ n.when }}</span><span style="flex: 1"></span><span style="font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: var(--a); color: var(--at)">{{ n.v }}</span></div>
+<b style="font-size: 16.5px; line-height: 1.25">{{ n.t }}</b>
+<span style="font-size: 14.5px; color: #4A3A32">{{ n.b }}</span>
+<div class="row" style="gap: 8px; flex-wrap: wrap; margin-top: auto"><sc-for list="{{ n.acts }}" as="a" hint-placeholder-count="2"><button class="act" onClick="{{ a.tap }}">{{ a.l }}</button></sc-for></div>
+</div>
+<span style="font-size: 13px; color: var(--sub)">{{ n.note }}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"scheme":{"editor":"enum","options":["pop","night","clean"],"default":"pop"},"$preview":{"width":1500,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = Object.assign({ voice: 'Mix', tapped: {} }, this.state || {});
+    const N = [
+      ['Mon 8:00 am', ['Your money, in 30 seconds', 'Yesterday: ₹1,460 out, ₹365 under plan. The story is ready.'], ['Kal ka hisaab taiyaar hai', '₹1,460 kharch, plan se ₹365 kam. 30 second mein dekho.'], ['Yesterday in 30 seconds', 'You spent ₹1,460 and stayed ₹365 under your daily number.'], ['Watch the story'], 'Opens the morning story', 'Replaces "Yesterday is done", which arrived at midnight.'],
+      ['Mon 9:00 am', ['Tile ₹214 is feeling ignored', 'Send it to savings. It is less than a pizza.'], ['Aaj ka tile: ₹214', 'Chhota hai, kar do.'], ["Today's 365 tile is ₹214", 'Transfer it to HDFC Savings to stay on pace.'], ['I paid it', 'Smaller'], 'Ticks the tile and adds 20 coins', 'Replaces "Today\'s 365 Challenge: ₹214".'],
+      ['Mon 1:14 pm', ['Fourth Swiggy order this week', 'Your kitchen misses you. ₹480 logged under Food.'], ['Phir se Swiggy?', 'Is hafte ka chautha order. ₹480 Food mein likh diya.'], ['₹480 at Swiggy, logged', 'That is 4 food orders this week. ₹1,800 is left in Food.'], ['Not food', 'Split it'], 'Opens the payment, ready to change', 'New. A payment is confirmed the moment it is read.'],
+      ['Tue 10:00 am', ['HDFC wants ₹18,420 by Friday', 'Pay on time and the bank earns nothing extra from you.'], ['Bill aa gaya: ₹18,420', 'Friday tak bhar do. Late fee mat khilao bank ko.'], ['HDFC card bill: ₹18,420', 'Due Friday. You have enough on hand to pay in full.'], ['See the bill', 'Remind me Thursday'], 'Opens the card with the statement matched', 'Replaces "HDFC bill: ₹18,420. Due in 3 days."'],
+      ['Tue 11:30 am', ['₹5,000 just landed', 'Salary, refund, or a friend with a conscience?'], ['₹5,000 aaye hain!', 'Kahan se aaye? Ek tap mein batao.'], ['₹5,000 came into HDFC Bank', 'Tag it so your month stays accurate.'], ['Salary', 'Refund', 'Paid back'], 'Tags the money without opening the app', 'Replaces "₹5,000 came into HDFC Bank. What was it?"'],
+      ['Wed 2:30 pm', ['Shopping has left the building', '₹9,520 against an ₹8,000 limit. The limit would like a word.'], ['Shopping limit paar ho gayi', '₹8,000 ki limit, ₹9,520 kharch. Thoda brake lagao.'], ['Shopping is over its limit', '₹9,520 of ₹8,000. Two no-spend days bring the month back.'], ['See my budget'], 'Opens the budget at Shopping', 'Replaces "Over your plan: Shopping ₹9,520 of ₹8,000".'],
+      ['Wed 4:00 pm', ['Six spends have no name', 'They are getting lonely. Name them and take 30 coins.'], ['6 kharche bina naam ke', 'Naam do, 30 coins lo. Ek minute ka kaam.'], ['6 spends need a category', 'Sorting them takes about a minute and earns 30 coins.'], ['Sort them now'], 'Opens the one-tap sorter', 'Replaces a reminder that repeated every 30 minutes. Now once a day.'],
+      ['Thu 5:00 pm', ['Netflix renews tomorrow', 'Still watching, or just paying? ₹649.'], ['Kal Netflix ₹649 katega', 'Dekh rahe ho ya bas bhar rahe ho?'], ['Netflix renews tomorrow', '₹649 on SBI Cashback. Pause it if you are not using it.'], ['Keep it', 'Pause it'], 'Pauses the subscription reminder', 'Replaces "Netflix renews tomorrow".'],
+      ['Fri 6:30 pm', ['Did Goa trip cost anyone anything?', 'Speak now, or the split stays wrong forever.'], ['Aaj Goa trip mein kisi ne pay kiya?', 'Abhi bata do, split sahi rahega.'], ['Did anyone in Goa trip pay today?', 'Add it now so the split stays right.'], ['Add a payment', 'Nothing today'], 'Answers for the day without opening the app', 'Replaces "Did anyone in Goa trip pay for something today?"'],
+      ['Fri 7:15 pm', ['Karan just took the lead', 'He is 40 coins ahead. Are you going to allow that?'], ['Karan aage nikal gaya', '40 coins ka farak. Chalo, lead wapas lo.'], ['Family league update', 'Karan leads by 40 coins. Naming six spends puts you ahead.'], ['Take it back'], 'Opens Play at your quests', 'New. Family league.'],
+      ['Sat 8:00 pm', ['A coupon is about to expire', 'Swiggy SL60 ends in 2 days. Use it or wave goodbye.'], ['Coupon jaane wala hai', 'Swiggy SL60, sirf 2 din baaki.'], ['Coupon ending soon', 'Swiggy SL60 gives 60% off and ends in 2 days.'], ['Copy the code'], 'Copies SL60', 'Replaces "3 coupons ready to review".'],
+      ['Sun 9:00 pm', ['Your streak is sweating', 'Day 13 is one tap away. Do not make the flame cry.'], ['Streak toot jayegi!', 'Bas ek tap. Day 13 pakka karo.'], ['Keep your streak going', 'Check in today to reach day 13.'], ['Check in'], 'Checks you in and adds 10 coins', 'New. Sent only if you have not opened the app that day.']
+    ];
+    const names = ['Cheeky', 'Hinglish', 'Coach'], idx = { Cheeky: 0, Hinglish: 1, Coach: 2 };
+    const items = N.map((n, i) => {
+      const k = s.voice === 'Mix' ? i % 3 : idx[s.voice];
+      const done = s.tapped[i];
+      return {
+        when: n[0], t: n[1 + k][0], b: n[1 + k][1], v: names[k], note: done ? 'Tapped "' + done + '". ' + n[5] + '.' : n[6],
+        acts: n[4].map((l) => ({ l: l, tap: () => { const t = Object.assign({}, s.tapped); t[i] = l; this.setState({ tapped: t }); } }))
+      };
+    });
+    const voices = ['Mix', 'Cheeky', 'Hinglish', 'Coach'].map((v) => ({ l: v === 'Mix' ? 'A mix of all three' : v, on: s.voice === v, cls: s.voice === v ? 'vc on' : 'vc', pick: () => this.setState({ voice: v }) }));
+    return { themeClass: 'nb t-' + ((this.props || {}).scheme || 'pop'), items: items, voices: voices };
+  }
+}
+</script>
+</body>
+</html>

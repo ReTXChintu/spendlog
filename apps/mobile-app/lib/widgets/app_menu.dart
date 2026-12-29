@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'ds/ds.dart';
 
 /// The places in the menu, in the order they appear.
-enum MenuPlace { profile, accounts, budget, subscriptions, loans, people, family, savingsGoals, savingsGames, settings, about }
+enum MenuPlace { profile, wealth, accounts, budget, subscriptions, loans, savingsGoals, settings, about }
 
 /// The hamburger menu: everything with a home of its own that is not used
-/// often enough for the bottom bar.
+/// often enough for the bottom bar. People and family live in the Circle
+/// tab and savings games in Play, so they are not repeated here.
 ///
 /// It only says what was picked; the shell does the opening, so it can
 /// close the menu first and refresh the dashboard after.
@@ -30,14 +31,12 @@ class AppMenu extends StatelessWidget {
             Divider(height: 1, color: c.ln),
             const SizedBox(height: 8),
             const _Label('Money'),
+            _Item(glyph: DsIcons.trendingUp, label: 'Wealth', onTap: () => onOpen(MenuPlace.wealth)),
             _Item(glyph: DsIcons.creditCard, label: 'Accounts & cards', onTap: () => onOpen(MenuPlace.accounts)),
             _Item(glyph: DsIcons.target, label: 'Budget', onTap: () => onOpen(MenuPlace.budget)),
             _Item(glyph: DsIcons.repeat, label: 'Subscriptions', onTap: () => onOpen(MenuPlace.subscriptions)),
             _Item(glyph: DsIcons.banknote, label: 'Loans & EMIs', onTap: () => onOpen(MenuPlace.loans)),
-            _Item(glyph: DsIcons.users, label: 'People', onTap: () => onOpen(MenuPlace.people)),
-            _Item(glyph: DsIcons.home, label: 'Family', onTap: () => onOpen(MenuPlace.family)),
             _Item(glyph: DsIcons.piggyBank, label: 'Savings goals', onTap: () => onOpen(MenuPlace.savingsGoals)),
-            _Item(glyph: DsIcons.trophy, label: 'Savings games', onTap: () => onOpen(MenuPlace.savingsGames)),
             const SizedBox(height: 8),
             Divider(height: 1, color: c.ln),
             const SizedBox(height: 8),

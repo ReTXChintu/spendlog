@@ -592,7 +592,7 @@ class _Header extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               formatMoney(h.valueMinor),
-              style: kNum.copyWith(fontSize: 28, height: 34 / 28, fontWeight: FontWeight.w600, letterSpacing: -0.56, color: c.tx),
+              style: kNum.copyWith(fontFamily: c.display, fontFamilyFallback: const [Ds.sans], fontSize: 28, height: 34 / 28, fontWeight: FontWeight.w800, letterSpacing: -0.56, color: c.tx),
             ),
           ),
           const SizedBox(height: 4),

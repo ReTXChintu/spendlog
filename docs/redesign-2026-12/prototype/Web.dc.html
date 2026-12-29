@@ -1,0 +1,1139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SpendLog web app</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+sc-if,sc-for{display:contents}
+.t-pop{--bg:#FFF8F2;--card:#FFFFFF;--soft:#FFEEDF;--line:#F2DCCB;--ink:#1F1410;--sub:#6B5448;--p:#FF7A1A;--pt:#1F1410;--pk:#B93D08;--a:#FFD43B;--at:#1F1410;--hero:#FF7A1A;--ht:#1F1410;--hs:#4A2410;--hn:#1F1410;--hk:rgba(31,20,16,.18);--good:#0B7A4B;--bad:#B3261E;--r1:#FF7A1A;--r2:#FF3D77;--fd:'Baloo 2','Trebuchet MS',sans-serif;--rad:22px}
+.t-night{--bg:#0F1318;--card:#171D25;--soft:#222A35;--line:#303A47;--ink:#F1F5F9;--sub:#A7B4C2;--p:#7CB7FF;--pt:#0F1318;--pk:#7CB7FF;--a:#FFB59E;--at:#0F1318;--hero:#1B2634;--ht:#F1F5F9;--hs:#A7B4C2;--hn:#7CB7FF;--hk:rgba(255,255,255,.16);--good:#5ED9A0;--bad:#FF8A80;--r1:#7CB7FF;--r2:#FFB59E;--fd:'Sora','Verdana',sans-serif;--rad:18px}
+.t-clean{--bg:#FFFFFF;--card:#FFFFFF;--soft:#F3F3F6;--line:#E3E3E9;--ink:#121216;--sub:#5C5D66;--p:#D92B45;--pt:#FFFFFF;--pk:#D92B45;--a:#FFE1E6;--at:#8E1228;--hero:#D92B45;--ht:#FFFFFF;--hs:#FFFFFF;--hn:#FFFFFF;--hk:rgba(255,255,255,.24);--good:#0B7A4B;--bad:#B3261E;--r1:#FF7A3D;--r2:#D92B45;--fd:'Plus Jakarta Sans','Segoe UI',sans-serif;--rad:16px}
+.hero .btna,.hz .btna,.hero .tag,.hz .tag{background:var(--ht);color:var(--hero)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left}
+input{font:inherit;color:inherit}
+h1,h2{margin:0}
+.app :focus-visible{outline:3px solid var(--p);outline-offset:2px}
+.row{display:flex;align-items:center;gap:10px}
+.col{display:flex;flex-direction:column;gap:8px;min-width:0}
+.grow{flex:1;min-width:0}
+.h{font-family:var(--fd);font-weight:800;line-height:1.08}
+.sub{color:var(--sub);font-size:13px;line-height:1.35}
+.num{font-variant-numeric:tabular-nums}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:16px;box-sizing:border-box}
+.hero{background:var(--hero);color:var(--ht);border-radius:var(--rad);padding:22px;box-sizing:border-box}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.btn,.btn2,.btna{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border-radius:14px;font-weight:700;font-size:14.5px;text-align:center;box-sizing:border-box}
+.btn{background:var(--p);color:var(--pt)}.btn2{background:var(--soft);color:var(--ink)}.btna{background:var(--a);color:var(--at)}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:99px;background:var(--soft);color:var(--ink);font-weight:600;font-size:13.5px;white-space:nowrap;flex:none;box-sizing:border-box}
+.chip.on{background:var(--p);color:var(--pt)}
+.wrap{flex-wrap:wrap}
+.sm{min-height:44px;padding:0 14px;font-size:13.5px}
+.inp{min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:0 12px;box-sizing:border-box;min-width:0;width:100%}
+.lk{min-height:44px;font-weight:700;color:var(--pk);font-size:13.5px;display:inline-flex;align-items:center}
+.note{border-radius:14px;padding:10px 12px;font-size:13.5px;line-height:1.35;background:var(--soft);color:var(--ink);box-sizing:border-box}
+.note.warn{background:var(--a);color:var(--at)}.note.bad{background:var(--bad);color:var(--bg)}
+.scr{display:flex;flex-direction:column;gap:16px;min-width:0}
+.x{display:flex;gap:10px;flex-wrap:wrap}
+.g2c,.ovg,.ffg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px;align-items:stretch}
+.sec{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px;align-items:start}.sec>h2,.sec>.full{grid-column:1/-1}
+.mono{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;background:var(--soft);color:var(--pk);flex:none}
+.tag{display:inline-flex;align-items:center;padding:3px 9px;border-radius:99px;background:var(--a);color:var(--at);font-size:12px;font-weight:700;white-space:nowrap;flex:none}
+.bar{height:8px;border-radius:99px;background:var(--soft);overflow:hidden}.bar>i{display:block;height:100%;border-radius:99px;background:var(--p)}
+.nv{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:12px;font-weight:600;color:var(--sub);width:100%;box-sizing:border-box}.nv.on{background:var(--soft);color:var(--pk);font-weight:700}
+.g2,.g3,.g4{display:grid;gap:16px;align-items:start}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}.g4{grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;background:var(--card);border:1px solid var(--line);border-radius:var(--rad)}
+.tbl th,.tbl td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line)}
+.tbl thead th{font-size:12.5px;color:var(--sub);font-weight:700}
+.tbl tbody tr:last-child td,.tbl tbody tr:last-child th{border-bottom:0}
+@keyframes up{from{transform:translateY(18px)}}
+.toast{animation:up .25s ease-out}
+@media (prefers-reduced-motion:reduce){.toast{animation:none}}
+</style>
+</helmet>
+<div class="{{ themeClass }}" style="min-height: 100vh; display: flex; flex-wrap: wrap; align-items: stretch; background: var(--bg); color: var(--ink); font-family: 'Plus Jakarta Sans','Segoe UI',sans-serif; font-size: 14.5px; line-height: 1.4; position: relative">
+
+<sc-if value="{{ isShell }}" hint-placeholder-val="{{ true }}">
+<nav aria-label="Main" style="flex: 1 1 236px; box-sizing: border-box; padding: 20px 14px; background: var(--card); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 14px">
+<div class="row" style="padding: 0 8px"><sc-if value="{{ isLgA }}"><svg viewBox="0 0 48 48" role="img" aria-label="SpendLog logo" style="width: 40px; height: 40px; flex: none"><rect width="48" height="48" rx="14" fill="var(--p)"></rect><circle cx="24" cy="25" r="13" fill="var(--a)"></circle><circle cx="19.5" cy="22" r="1.7" fill="var(--at)"></circle><circle cx="28.5" cy="22" r="1.7" fill="var(--at)"></circle><path d="M18 27.5q6 6 12 0" fill="none" stroke="var(--at)" stroke-width="2.4" stroke-linecap="round"></path><path d="M38 6l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z" fill="#FFFFFF"></path></svg></sc-if><sc-if value="{{ isLgB }}"><svg viewBox="0 0 48 48" role="img" aria-label="SpendLog logo" style="width: 40px; height: 40px; flex: none"><rect width="48" height="48" rx="14" fill="var(--a)"></rect><rect x="11" y="29" width="11" height="6.5" rx="3.25" fill="var(--at)"></rect><rect x="11" y="20.75" width="19" height="6.5" rx="3.25" fill="var(--at)"></rect><rect x="11" y="12.5" width="27" height="6.5" rx="3.25" fill="var(--at)"></rect></svg></sc-if><sc-if value="{{ isLgC }}"><svg viewBox="0 0 48 48" role="img" aria-label="SpendLog logo" style="width: 40px; height: 40px; flex: none"><rect width="48" height="48" rx="14" fill="var(--hero)"></rect><path d="M31.5 16.5C29 12.5 17.5 12.5 17 19s14 4.5 14 11-12 6-15.5 1.5" fill="none" stroke="var(--ht)" stroke-width="5.5" stroke-linecap="round"></path></svg></sc-if><span class="h" style="font-size: 24px">SpendLog</span></div>
+<sc-for list="{{ side }}" as="grp" hint-placeholder-count="3">
+<div class="col" style="gap: 2px"><sc-if value="{{ grp.t }}"><span class="sub" style="padding: 0 12px; font-size: 12px; font-weight: 700">{{ grp.t }}</span></sc-if>
+<sc-for list="{{ grp.items }}" as="n" hint-placeholder-count="4"><button class="{{ n.cls }}" onClick="{{ n.go }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ n.d }}"></path></svg>{{ n.l }}</button></sc-for></div>
+</sc-for>
+<div class="row" style="padding: 10px 8px 0; border-top: 1px solid var(--line); margin-top: auto"><span class="mono" style="background: var(--a); color: var(--at)">R</span><span class="col grow" style="gap: 0"><b>Riya Sharma</b><span class="sub">{{ levelName }}</span></span><button class="btn2" style="padding: 0 12px; min-height: 44px" onClick="{{ logOut }}">Log out</button></div>
+</nav>
+
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<div class="row" style="padding: 16px clamp(16px, 2.2vw, 32px) 8px; flex-wrap: wrap; justify-content: space-between">
+<div class="row" style="flex: 1 1 320px; min-width: 0"><label for="search" style="position: absolute; left: -9999px">Search or ask</label><input id="search" value="{{ q }}" onChange="{{ onQ }}" placeholder="Search or ask about your money" style="min-height: 46px; flex: 1; min-width: 0; border-radius: 14px; border: 1px solid var(--line); background: var(--card); padding: 0 14px; box-sizing: border-box"><button class="btn" onClick="{{ askFromBar }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"></path></svg>Ask AI</button></div>
+<div class="row" style="gap: 8px"><button class="chip" onClick="{{ goPlay }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--pk)"><path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"></path></svg>{{ streak }} days</button><button class="chip" onClick="{{ goRewards }}" aria-label="Your coins and rewards"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--pk)"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 8h6M9 11h6M9 8h2.5a2.5 2.5 0 0 1 0 5H9l4.5 4"></path></svg><span class="num">{{ coins }}</span></button><button class="chip" style="padding: 0; width: 44px; justify-content: center; position: relative" onClick="{{ goNotifs }}" aria-label="Notifications"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2zM10 20a2 2 0 0 0 4 0"></path></svg><sc-if value="{{ hasUnread }}"><span style="position: absolute; top: 9px; right: 10px; width: 9px; height: 9px; border-radius: 50%; background: var(--r2); border: 2px solid var(--soft)"></span></sc-if></button></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 18px; padding: 8px clamp(16px, 2.2vw, 32px) 40px">
+<div class="row" style="justify-content: space-between; flex-wrap: wrap"><div class="col" style="gap: 2px"><h1 class="h" style="font-size: 34px">{{ webTitle }}</h1><span class="sub">{{ webSub }}</span></div><sc-if value="{{ canBack }}"><button class="btn2" onClick="{{ back }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>Back</button></sc-if></div>
+
+<sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+<div class="card col" style="gap: 8px; border: 2px dashed var(--p)"><b>Three new logos. Click one to try it.</b><div class="row" style="align-items: stretch"><button class="card col grow" style="align-items: center; gap: 6px; padding: 10px; border-color: {{ lgA }}; border-width: 2px" onClick="{{ pickLgA }}" aria-pressed="{{ isLgA }}"><svg viewBox="0 0 48 48" aria-hidden="true" style="width: 56px; height: 56px"><rect width="48" height="48" rx="14" fill="var(--p)"></rect><circle cx="24" cy="25" r="13" fill="var(--a)"></circle><circle cx="19.5" cy="22" r="1.7" fill="var(--at)"></circle><circle cx="28.5" cy="22" r="1.7" fill="var(--at)"></circle><path d="M18 27.5q6 6 12 0" fill="none" stroke="var(--at)" stroke-width="2.4" stroke-linecap="round"></path><path d="M38 6l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z" fill="#FFFFFF"></path></svg><b>A · Smile</b></button><button class="card col grow" style="align-items: center; gap: 6px; padding: 10px; border-color: {{ lgB }}; border-width: 2px" onClick="{{ pickLgB }}" aria-pressed="{{ isLgB }}"><svg viewBox="0 0 48 48" aria-hidden="true" style="width: 56px; height: 56px"><rect width="48" height="48" rx="14" fill="var(--a)"></rect><rect x="11" y="29" width="11" height="6.5" rx="3.25" fill="var(--at)"></rect><rect x="11" y="20.75" width="19" height="6.5" rx="3.25" fill="var(--at)"></rect><rect x="11" y="12.5" width="27" height="6.5" rx="3.25" fill="var(--at)"></rect></svg><b>B · Rising log</b></button><button class="card col grow" style="align-items: center; gap: 6px; padding: 10px; border-color: {{ lgC }}; border-width: 2px" onClick="{{ pickLgC }}" aria-pressed="{{ isLgC }}"><svg viewBox="0 0 48 48" aria-hidden="true" style="width: 56px; height: 56px"><rect width="48" height="48" rx="14" fill="var(--hero)"></rect><path d="M31.5 16.5C29 12.5 17.5 12.5 17 19s14 4.5 14 11-12 6-15.5 1.5" fill="none" stroke="var(--ht)" stroke-width="5.5" stroke-linecap="round"></path></svg><b>C · Ribbon S</b></button></div><span class="sub">It changes the mark above, the sign-in screen and the web sidebar. This card is only here for the preview; the real app would not show it.</span></div>
+<div class="g2"><div class="col" style="gap: 16px">
+<div class="hero col" style="gap: 10px">
+<div class="row" style="justify-content: space-between"><span style="font-size: 12.5px; font-weight: 700; color: var(--hs)">6 Dec – 5 Jan · day 24 of 31</span><button class="tag" style="min-height: 44px; padding: 0 14px" onClick="{{ goBudget }}">Edit budget</button></div>
+<span style="font-size: 12.5px; font-weight: 700; color: var(--hs)">Safe to spend today</span>
+<div class="h num" style="font-size: 56px; color: var(--hn)">₹1,825</div>
+<div style="font-size: 13px; color: var(--hs)">₹14,600 free to spend · 8 days left · salary lands on the 6th</div>
+<div class="row" style="gap: 8px; align-items: stretch"><div class="col grow" style="gap: 0"><span style="font-size: 12px; color: var(--hs)">Budget</span><b class="num">₹55,000</b></div><div class="col grow" style="gap: 0"><span style="font-size: 12px; color: var(--hs)">Spent</span><b class="num">₹33,150</b></div><div class="col grow" style="gap: 0"><span style="font-size: 12px; color: var(--hs)">Left</span><b class="num">₹21,850</b></div></div>
+<div style="position: relative; padding-top: 5px"><div class="row" style="gap: 3px"><span style="flex: 60; height: 12px; border-radius: 9px; background: var(--hn)"></span><span style="flex: 13; height: 12px; border-radius: 9px; background: var(--hn); opacity: .45"></span><span style="flex: 27; height: 12px; border-radius: 9px; background: var(--hk)"></span></div><span style="position: absolute; left: 77%; top: 0; width: 3px; height: 22px; border-radius: 2px; background: var(--ht)"></span></div>
+<div style="font-size: 12px; color: var(--hs)">Spent ₹33,150 · promised ₹7,250 · free ₹14,600. The mark is where you should be today: ₹42,580.</div>
+<div style="background: var(--hk); border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 700">On track · ₹1,825 a day is safe for the next 8 days</div>
+<button class="btna" onClick="{{ goBudget }}">See my budget</button>
+</div>
+<div class="col" style="gap: 8px">
+<button class="note warn" onClick="{{ goInsights }}"><b>Savings plan: Shopping is over its cap.</b> ₹9,520 of ₹8,000 this month.</button>
+<button class="note warn" onClick="{{ goSbic }}"><b>SBI Cashback has ₹21,600 of its credit limit left.</b> It is 78% used.</button>
+</div>
+</div><div class="col" style="gap: 16px">
+<button class="card row" style="width: 100%" onClick="{{ goDeals }}"><span class="mono"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8L3 12zM7.5 8.5h.01"></path></svg></span><span class="col grow" style="gap: 2px"><b>Where are you paying?</b><span class="sub">Check for a coupon or cashback first</span></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--sub)"><path d="M9 5l7 7-7 7"></path></svg></button>
+<div class="card col" style="gap: 12px">
+<div class="row"><span class="mono" style="background: var(--a); color: var(--at)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"></path></svg></span>
+<div class="col grow" style="gap: 2px"><span class="h" style="font-size: 20px">{{ streak }}-day streak</span><span class="sub">{{ streakNote }}</span></div></div>
+<div class="row" style="gap: 5px"><sc-for list="{{ week }}" as="d" hint-placeholder-count="7"><span style="flex: 1; height: 28px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 700; background: {{ d.bg }}; color: {{ d.fg }}">{{ d.l }}</span></sc-for></div>
+<sc-if value="{{ canCheckIn }}"><button class="btn" onClick="{{ checkIn }}">Check in for today · +10 coins</button></sc-if>
+</div>
+<div class="card col" style="gap: 12px"><div class="row" style="justify-content: space-between"><b>Today's stories</b><span class="sub">30 seconds, every morning</span></div>
+<div class="x" style="gap: 12px">
+<sc-for list="{{ stories }}" as="s" hint-placeholder-count="6">
+<button class="col" style="align-items: center; gap: 5px; flex: none; width: 66px" onClick="{{ s.open }}"><span style="width: 62px; height: 62px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: {{ s.ring }}"><span style="width: 54px; height: 54px; border-radius: 50%; background: var(--card); border: 2px solid var(--bg); box-sizing: border-box; display: flex; align-items: center; justify-content: center; color: var(--pk)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ s.d }}"></path></svg></span></span><span style="font-size: 11.5px; font-weight: 600">{{ s.l }}</span></button>
+</sc-for>
+</div>
+</div>
+<sc-if value="{{ askPaid }}"><div class="card col" style="gap: 8px"><b>Did anyone in Goa trip pay for something today?</b><span class="sub">It will not reach your messages, so the split is only right if it is added here.</span><div class="row"><button class="btn grow" onClick="{{ paidYes }}">Add what they paid</button><button class="btn2 grow" onClick="{{ paidNo }}">Nothing today</button></div></div></sc-if>
+</div></div>
+<div class="g3">
+<div class="card col" style="gap: 10px">
+<div class="row" style="justify-content: space-between"><b>Category limits</b><button class="lk" onClick="{{ goBudget }}">All limits</button></div>
+<sc-for list="{{ cats }}" as="c" hint-placeholder-count="5"><div class="col" style="gap: 4px"><div class="row" style="justify-content: space-between"><span class="row" style="gap: 6px"><span>{{ c.n }}</span><sc-if value="{{ c.over }}"><span class="tag">{{ c.over }}</span></sc-if></span><span class="sub num">{{ c.v }}</span></div><div class="bar"><i style="width: {{ c.w }}; background: {{ c.c }}"></i></div></div></sc-for>
+<div class="row" style="justify-content: space-between"><span class="col" style="gap: 0"><span>Unplanned</span><span class="sub">Everything without a limit of its own</span></span><span class="sub num">₹6,160</span></div>
+</div>
+<div class="card col" style="gap: 4px">
+<b>Biggest payments this month</b>
+<sc-for list="{{ bigPays }}" as="b" hint-placeholder-count="3"><button class="row" style="width: 100%; min-height: 52px; justify-content: space-between" onClick="{{ b.open }}"><span class="col grow" style="gap: 0"><span style="font-weight: 600">{{ b.m }}</span><span class="sub">{{ b.s }}</span></span><b class="num">{{ b.a }}</b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--sub)"><path d="M9 5l7 7-7 7"></path></svg></button></sc-for>
+<button class="row" style="width: 100%; min-height: 52px; justify-content: space-between; border-top: 1px solid var(--line)" onClick="{{ goBudget }}"><span class="col grow" style="gap: 0"><span style="font-weight: 600">Savings bucket</span><span class="sub" style="color: var(--good); font-weight: 700">+₹14,600 if the month ended now</span></span><b class="num">₹62,400</b></button>
+<button class="row" style="width: 100%; min-height: 52px; justify-content: space-between; border-top: 1px solid var(--line)" onClick="{{ goSubs }}"><span class="col grow" style="gap: 0"><span style="font-weight: 600">Subscriptions</span><span class="sub">3 renewals this month · ₹1,297 still to come · 1 needs a look</span></span><b class="num">₹2,847/mo</b></button>
+</div>
+<div class="col sec">
+<div class="row full" style="justify-content: space-between"><h2 class="h" style="font-size: 19px">Needs you</h2><span class="sub">{{ needNote }}</span></div>
+<sc-for list="{{ needs }}" as="n" hint-placeholder-count="4">
+<button class="card row" style="width: 100%" onClick="{{ n.go }}"><span class="mono"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ n.d }}"></path></svg></span><span class="col grow" style="gap: 2px"><b>{{ n.t }}</b><span class="sub">{{ n.s }}</span></span><span class="tag">{{ n.tag }}</span></button>
+</sc-for>
+<sc-if value="{{ needsMore }}"><button class="btn2" onClick="{{ showNeeds }}">{{ needsMoreL }}</button></sc-if>
+</div>
+</div>
+<div class="col sec">
+<div class="row full" style="justify-content: space-between"><h2 class="h" style="font-size: 19px">Wallet</h2><button class="lk" onClick="{{ goAccounts }}">Manage</button></div>
+<div class="card col" style="gap: 2px"><span class="sub">Money on hand</span><span class="h num" style="font-size: 30px">₹42,310</span><span class="sub">In bank ₹40,110 · Cash ₹2,200 · savings not counted</span></div>
+<div class="x full" style="gap: 12px"><sc-for list="{{ cards }}" as="c" hint-placeholder-count="3"><div class="col" style="width: 300px; height: 196px; flex: none; border-radius: 20px; padding: 16px 18px; box-sizing: border-box; justify-content: space-between; background: {{ c.bg }}; color: {{ c.fg }}"><sc-if value="{{ c.front }}"><div class="row" style="justify-content: space-between"><b style="font-size: 14.5px">{{ c.bank }} · {{ c.n }}</b><b style="font-size: 13px; letter-spacing: .06em; font-style: italic">{{ c.net }}</b></div><div class="row" style="justify-content: space-between"><span class="num" style="font-size: 19px; letter-spacing: .1em; font-weight: 700">•••• •••• •••• {{ c.last }}</span><button aria-label="{{ c.eyeL }}" onClick="{{ c.flip }}" style="width: 44px; height: 44px; border-radius: 50%; background: rgba(128,128,128,.3); display: flex; align-items: center; justify-content: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg></button></div><div class="col" style="gap: 4px"><div class="row" style="justify-content: space-between; font-size: 12.5px; font-weight: 700"><span>{{ c.usedL }}</span><span>{{ c.availL }}</span></div><span role="img" aria-label="{{ c.barL }}" style="display: block; height: 10px; border-radius: 99px; background: rgba(128,128,128,.4); overflow: hidden"><i style="display: block; height: 100%; border-radius: 99px; width: {{ c.pct }}; background: currentColor"></i></span><div class="row" style="justify-content: space-between; font-size: 12px"><span>{{ c.limL }}</span><span>{{ c.dueLine }}</span></div></div></sc-if><sc-if value="{{ c.back }}"><span style="height: 28px; margin: 0 -18px; background: rgba(0,0,0,.55); flex: none"></span><div class="col" style="gap: 2px"><span style="font-size: 11.5px; opacity: .85">Card number · example · hold to copy</span><b class="num" style="font-size: 18px; letter-spacing: .08em">{{ c.num }}</b></div><div class="row" style="justify-content: space-between; font-size: 12.5px"><span>Valid thru {{ c.exp }}</span><span>RIYA SHARMA</span></div><button aria-label="{{ c.backL }}" onClick="{{ c.flip }}" style="min-height: 44px; font-size: 12.5px; font-weight: 700">Hides in 60 s · tap to turn over · no CVV kept</button></sc-if></div></sc-for></div>
+<sc-for list="{{ cards }}" as="c" hint-placeholder-count="3"><button class="card col" style="width: 100%; gap: 2px" onClick="{{ c.open }}"><b>{{ c.n }}</b><span class="sub">{{ c.cap2 }}</span><sc-if value="{{ c.capNote }}"><span class="sub" style="color: {{ c.capC }}; font-weight: 600">{{ c.capNote }}</span></sc-if></button></sc-for>
+<div class="g2c full"><sc-for list="{{ wtiles }}" as="t" hint-placeholder-count="3"><button class="card col" style="gap: 2px" onClick="{{ t.go }}"><span class="row" style="gap: 8px"><span class="mono" style="width: 34px; height: 34px; font-size: 13px">{{ t.mono }}</span><span class="col" style="gap: 0"><b>{{ t.n }}</b><span class="sub">{{ t.last }}</span></span></span><span class="h num" style="font-size: 21px">{{ t.amt }}</span><span class="sub" style="color: {{ t.noteC }}; font-weight: 600">{{ t.note }}</span></button></sc-for>
+<button class="card col" style="gap: 2px" onClick="{{ toggleSav }}"><span class="row" style="gap: 8px"><span class="mono" style="width: 34px; height: 34px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"></path></svg></span><span class="col" style="gap: 0"><b>HDFC Savings</b><span class="sub">··3307</span></span></span><span class="h num" style="font-size: 21px">{{ savAmt }}</span><span class="sub">{{ savNote }}</span></button></div>
+</div>
+<div class="col sec">
+<h2 class="h" style="font-size: 19px">Investments</h2>
+<button class="card col" style="width: 100%; gap: 2px" onClick="{{ goFunds }}"><span class="sub">Mutual funds · 6 funds</span><span class="row" style="justify-content: space-between"><span class="h num" style="font-size: 26px">₹5,84,200</span><span class="sub" style="color: var(--good); font-weight: 700">+₹1,930 today · 0.33%</span></span><span class="sub">Invested ₹4,90,000 · +₹94,200 (+19.2%) · XIRR 14.6%</span><span class="sub">SIPs ₹18,000 a month · 1 needs a look</span></button>
+<button class="card col" style="width: 100%; gap: 6px" onClick="{{ goGold }}"><span class="row" style="justify-content: space-between"><span class="sub">Gold and silver · today</span><span class="tag">Good day for gold</span></span><div class="row" style="justify-content: space-between"><span class="col" style="gap: 0"><span class="sub">24K /g</span><b class="num">₹7,412</b></span><span class="col" style="gap: 0"><span class="sub">22K /g</span><b class="num">₹6,795</b></span><span class="col" style="gap: 0"><span class="sub">18K /g</span><b class="num">₹5,559</b></span><span class="col" style="gap: 0"><span class="sub">Silver /g</span><b class="num">₹91</b></span></div><span class="sub">Gold is 1.8% below its 30-day average</span></button>
+<button class="card col" style="width: 100%; gap: 6px" onClick="{{ goGoals }}"><span class="sub">Savings goals · 3</span><span class="h num" style="font-size: 26px">₹1,86,000</span><span class="sub">put aside · ₹12,500 a month to stay on track</span><span class="row" style="justify-content: space-between"><span>Home down payment</span><span class="sub num">₹1,20,000 / ₹8,00,000</span></span><span class="bar" style="display: block"><i style="width: 15%"></i></span><span class="row" style="justify-content: space-between"><span>Goa trip</span><span class="sub num">₹26,000 / ₹40,000</span></span><span class="bar" style="display: block"><i style="width: 65%"></i></span><span class="sub">+1 more</span></button>
+</div>
+<div class="col sec">
+<h2 class="h" style="font-size: 19px">Today</h2>
+<div class="card col" style="gap: 8px"><div class="col" style="gap: 2px"><b>Which card today</b><span class="sub">The card that gives you longest before the money actually has to leave.</span></div>
+<button class="row" style="width: 100%; min-height: 48px; justify-content: space-between" onClick="{{ goRegalia }}"><span class="row" style="gap: 6px"><span style="font-weight: 600">HDFC Regalia</span><span class="tag">Best</span></span><span class="sub num">47 days to pay</span></button>
+<button class="row" style="width: 100%; min-height: 48px; justify-content: space-between; border-top: 1px solid var(--line)" onClick="{{ goIcici }}"><span style="font-weight: 600">Amazon Pay ICICI</span><span class="sub num">33 days to pay</span></button>
+<button class="row" style="width: 100%; min-height: 48px; justify-content: space-between; border-top: 1px solid var(--line)" onClick="{{ goSbic }}"><span class="col" style="gap: 0"><span style="font-weight: 600">SBI Cashback</span><span class="sub" style="color: var(--bad); font-weight: 600">₹21,600 of credit left</span></span><span class="sub num">19 days to pay</span></button></div>
+<div class="g2c full"><button class="card col" style="gap: 2px" onClick="{{ soon }}"><span class="sub">Set aside for later</span><span class="h num" style="font-size: 21px">₹6,500</span><span class="sub">for 2 purchases to come</span><span class="sub">Flight refund · ₹4,000 left</span></button>
+<button class="card col" style="gap: 4px" onClick="{{ goKid }}"><span class="sub">Anu's pocket money</span><span class="h num" style="font-size: 21px">₹850 of ₹1,500</span><span class="bar" style="display: block"><i style="width: 57%"></i></span><span class="sub">₹650 left · renews on 1 January</span></button></div>
+</div>
+<div class="col sec">
+<h2 class="h" style="font-size: 19px">This month</h2>
+<div class="g2c full"><button class="card col" style="gap: 2px" onClick="{{ goInsights }}"><span class="sub">So far</span><span class="h num" style="font-size: 21px">₹33,150</span><span class="sub" style="color: var(--good); font-weight: 700">₹4,200 less than this point last month</span><span class="sub">Day 24 · 6 Dec – 5 Jan</span></button>
+<button class="card col" style="gap: 2px" onClick="{{ goFamily }}"><span class="sub">Family this month</span><span class="h num" style="font-size: 21px">₹9,400</span><span class="sub">spent on them · still your spending</span><span class="sub">Karan ₹5,200 · Anu ₹4,200</span></button>
+<button class="card col" style="gap: 2px" onClick="{{ goLoans }}"><span class="sub">EMIs running</span><span class="h num" style="font-size: 21px">₹5,417</span><span class="sub">a month across 1 plan · ₹43,336 still to pay</span></button>
+<button class="card col" style="gap: 2px" onClick="{{ goPeople }}"><span class="sub">People</span><span class="h num" style="font-size: 21px">₹2,500</span><span class="sub">owed to you · you owe ₹1,800</span></button></div>
+<div class="card col" style="gap: 2px"><b>Fixed each month · {{ fixedLeft }} still to go out</b><span class="sub">Tick one off when it is paid.</span>
+<sc-for list="{{ fixed }}" as="f" hint-placeholder-count="4"><button class="row" style="width: 100%; min-height: 50px" onClick="{{ f.tick }}" aria-pressed="{{ f.on }}"><span class="mono" style="width: 30px; height: 30px; background: {{ f.bg }}; color: {{ f.fg }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></span><span class="col grow" style="gap: 0"><span style="font-weight: 600; text-decoration: {{ f.deco }}">{{ f.n }}</span><span class="sub">{{ f.s }}</span></span><b class="num">{{ f.a }}</b></button></sc-for></div>
+<button class="card col" style="width: 100%; gap: 4px" onClick="{{ goLoans }}"><span class="row" style="justify-content: space-between"><b>Loans · ₹19,233 a month</b><span class="sub">2 loans</span></span><span class="sub">₹2,000 behind overall · ₹5,75,914 still to repay. Tap for the instalments.</span><span class="row" style="justify-content: space-between"><span>Car loan</span><span class="sub num">22 of 60 paid · next ₹14,200 on 5 Jan</span></span><span class="bar" style="display: block"><i style="width: 37%"></i></span><span class="row" style="justify-content: space-between"><span>Personal loan</span><span class="sub num" style="color: var(--bad); font-weight: 600">₹2,000 was due 20 Dec</span></span><span class="bar" style="display: block"><i style="width: 58%"></i></span></button>
+</div>
+<div class="g2">
+<div class="col sec">
+<div class="row full" style="justify-content: space-between"><h2 class="h" style="font-size: 19px">Deals for you</h2><button class="lk" onClick="{{ goDeals }}">See all</button></div>
+<div class="x full">
+<button class="card col" style="width: 210px; flex: none; gap: 4px" onClick="{{ goDeals }}"><span class="tag">Ends in 2 days</span><b style="font-size: 15px">60% off at Swiggy</b><span class="sub">Coupon SL60, read from your screenshot</span></button>
+<button class="card col" style="width: 210px; flex: none; gap: 4px" onClick="{{ goDeals }}"><span class="tag">Card perk</span><b style="font-size: 15px">5% back on Amazon</b><span class="sub">With your Amazon Pay ICICI card</span></button>
+<button class="card col" style="width: 210px; flex: none; gap: 4px" onClick="{{ goDeals }}"><span class="tag">Expiring</span><b style="font-size: 15px">Lounge visit, HDFC Regalia</b><span class="sub">2 of 3 left this quarter</span></button>
+</div>
+</div>
+<div class="col sec">
+<div class="row full" style="justify-content: space-between"><h2 class="h" style="font-size: 19px">Your circle</h2><button class="lk" onClick="{{ goCircle }}">Open</button></div>
+<button class="card row" style="width: 100%" onClick="{{ goCircle }}"><span class="mono">K</span><span class="col grow" style="gap: 2px"><b>{{ leadLine }}</b><span class="sub">Family league, this week</span></span></button>
+<button class="card row" style="width: 100%" onClick="{{ goCircle }}"><span class="mono">G</span><span class="col grow" style="gap: 2px"><b>Karan paid ₹1,240 for dinner</b><span class="sub">Goa trip · your share is ₹620</span></span></button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isSpends }}" hint-placeholder-val="{{ false }}">
+<div class="g4"><div class="card col" style="gap: 0"><span class="sub">Spent in December</span><span class="h num" style="font-size: 28px">₹33,150</span></div><div class="card col" style="gap: 0"><span class="sub">Received</span><span class="h num" style="font-size: 28px; color: var(--good)">₹87,500</span></div><div class="card col" style="gap: 0"><span class="sub">Average a day</span><span class="h num" style="font-size: 28px">₹1,143</span></div>
+<sc-if value="{{ hasSort }}"><button class="hero col" style="gap: 2px; padding: 16px" onClick="{{ goSorter }}"><b style="font-size: 16px">{{ sortLine }}</b><span style="font-size: 13px; color: var(--hs)">Sort them now. 5 coins each.</span></button></sc-if></div>
+<div class="row" style="flex-wrap: wrap; justify-content: space-between"><div class="row" style="flex-wrap: wrap"><sc-for list="{{ filters }}" as="f" hint-placeholder-count="4"><button class="{{ f.cls }}" onClick="{{ f.pick }}">{{ f.l }}</button></sc-for></div><div class="row wrap"><button class="btn2" onClick="{{ checkMsgs }}">Check messages</button><sc-if value="{{ mergeOff }}"><button class="btn2" onClick="{{ startMerge }}">Merge duplicates</button></sc-if><button class="btn" onClick="{{ addByHand }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add a payment</button></div></div>
+<sc-if value="{{ mergeOn }}"><div class="note warn row wrap" style="justify-content: space-between"><b class="grow">{{ mergeLine }}</b><button class="btn2 sm" onClick="{{ cancelMerge }}">Cancel</button><button class="btn sm" onClick="{{ doMerge }}">Merge</button></div></sc-if>
+<div style="overflow-x: auto">
+<table class="tbl" style="min-width: 760px">
+<thead><tr><th scope="col" style="width: 16%">Day</th><th scope="col" style="width: 28%">Paid to</th><th scope="col" style="width: 26%">Category and account</th><th scope="col" style="width: 16%">Read from</th><th scope="col" style="width: 14%; text-align: right">Amount</th></tr></thead>
+<tbody>
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="6"><tr><td><span class="sub">{{ r.day }}</span></td><th scope="row"><button class="row" style="min-height: 44px; border-radius: 12px; outline: 2px solid {{ r.sel }}" onClick="{{ r.open }}"><span class="mono" style="width: 34px; height: 34px; font-size: 13px; background: {{ r.mbg }}; color: {{ r.mfg }}">{{ r.mono }}</span><span class="col" style="gap: 0"><span>{{ r.m }}</span><sc-if value="{{ r.bought }}"><span class="sub" style="font-weight: 400">{{ r.bought }}</span></sc-if></span></button></th><td><span class="col" style="gap: 2px"><span>{{ r.sub }}</span><sc-if value="{{ r.badge }}"><span class="tag" style="align-self: flex-start">{{ r.badge }}</span></sc-if></span></td><td><span class="sub">{{ r.meta }}</span></td><td style="text-align: right"><b class="num" style="color: {{ r.color }}">{{ r.amt }}</b></td></tr></sc-for>
+</tbody>
+</table>
+</div>
+<span class="sub">Click a payment to open the full editor: kind, category, items and bills, split, family, group, EMI and the original message.</span>
+</sc-if>
+
+<sc-if value="{{ isSorter }}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{ sorting }}">
+<div class="col" style="gap: 6px"><div class="row" style="justify-content: space-between"><b>{{ sortCount }}</b><span class="sub">+5 coins each</span></div><div class="bar"><i style="width: {{ sortPct }}"></i></div></div>
+<div class="g2"><div class="hero col" style="gap: 8px; padding: 30px"><span style="font-size: 13px; color: var(--hs)">{{ sq.src }}</span><span class="h" style="font-size: 32px">{{ sq.m }}</span><span class="h num" style="font-size: 64px; color: var(--hn)">{{ sq.amt }}</span><span style="color: var(--hs)">{{ sq.when }}</span></div>
+<div class="col" style="gap: 12px"><b>What was it?</b><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 10px"><sc-for list="{{ sortCats }}" as="c" hint-placeholder-count="6"><button class="{{ c.cls }}" style="min-height: 60px; justify-content: space-between" onClick="{{ c.pick }}"><span>{{ c.l }}</span><sc-if value="{{ c.guess }}"><span class="tag">AI guess</span></sc-if></button></sc-for></div><button class="btn2" onClick="{{ sortSkip }}">Skip this one</button></div></div>
+</sc-if>
+<sc-if value="{{ sortDone }}"><div class="hero col" style="gap: 10px; padding: 32px; align-items: flex-start"><span class="tag">All sorted</span><span class="h" style="font-size: 40px">Every spend has a name.</span><span style="color: var(--hs)">That is 30 coins, and yesterday is closed. Karan will not like this.</span><div class="row"><button class="btna" onClick="{{ goHome }}">Back to home</button><button class="btn2" style="background: var(--hk); color: var(--ht)" onClick="{{ goPlay }}">See my quests</button></div></div></sc-if>
+</sc-if>
+
+<sc-if value="{{ isPlay }}" hint-placeholder-val="{{ false }}">
+<div class="g3">
+<div class="hero col" style="gap: 8px"><div class="row" style="justify-content: space-between"><span style="font-weight: 700; color: var(--hs)">{{ levelName }}</span><span class="tag">{{ streak }}-day streak</span></div><div class="row" style="align-items: baseline; gap: 8px"><span class="h num" style="font-size: 60px; color: var(--hn)">{{ coins }}</span><span style="color: var(--hs)">coins</span></div><div class="bar" style="background: var(--hk)"><i style="width: {{ levelPct }}; background: var(--hn)"></i></div><span style="font-size: 13px; color: var(--hs)">{{ levelNote }}</span><button class="btna" style="align-self: flex-start" onClick="{{ goRewards }}">Open rewards</button></div>
+<div class="col"><h2 class="h" style="font-size: 21px">Today's quests</h2><sc-for list="{{ quests }}" as="q" hint-placeholder-count="3"><button class="card row" style="width: 100%" onClick="{{ q.go }}"><span class="mono" style="background: {{ q.bg }}; color: {{ q.fg }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></span><span class="col grow" style="gap: 2px"><b>{{ q.t }}</b><span class="sub">{{ q.s }}</span></span><span class="tag">{{ q.r }}</span></button></sc-for></div>
+<div class="hero col" style="gap: 10px"><div class="row" style="justify-content: space-between"><span style="font-weight: 700; color: var(--hs)">Family league · this week</span><span class="tag">4 days left</span></div><span class="h" style="font-size: 22px">{{ leadLine }}</span><sc-for list="{{ league }}" as="p" hint-placeholder-count="3"><div class="col" style="gap: 4px"><div class="row" style="justify-content: space-between; font-size: 13.5px"><span><b>{{ p.rank }}</b> {{ p.n }}</span><b class="num">{{ p.v }}</b></div><div class="bar" style="background: var(--hk)"><i style="width: {{ p.w }}; background: {{ p.c }}"></i></div></div></sc-for></div>
+</div>
+<h2 class="h" style="font-size: 21px">Savings games</h2>
+<div class="g4"><sc-for list="{{ games }}" as="g" hint-placeholder-count="7"><button class="card col" style="gap: 8px; min-height: 132px" onClick="{{ g.open }}"><span class="row" style="justify-content: space-between"><span class="mono"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ g.d }}"></path></svg></span><sc-if value="{{ g.on }}"><span class="tag">Playing</span></sc-if></span><b style="font-size: 16px">{{ g.n }}</b><span class="sub">{{ g.st }}</span></button></sc-for></div>
+</sc-if>
+
+<sc-if value="{{ isG365 }}" hint-placeholder-val="{{ false }}">
+<div class="g2">
+<div class="col" style="gap: 16px">
+<div class="hero col" style="gap: 6px"><div class="row" style="justify-content: space-between"><span style="font-weight: 700; color: var(--hs)">Saved this year</span><button class="tag" style="min-height: 44px; padding: 0 14px" onClick="{{ cycleMult }}" aria-label="Change the multiplier">{{ multLabel }}</button></div><span class="h num" style="font-size: 60px; color: var(--hn)">{{ saved365 }}</span><span style="color: var(--hs)">{{ tilesNote }}</span><div class="bar" style="background: var(--hk)"><i style="width: {{ tilesPct }}; background: var(--hn)"></i></div></div>
+<div class="card col" style="gap: 10px"><span class="sub">Today's pick. Salary is 8 days away, so it is a small one.</span><span class="h num" style="font-size: 30px">{{ pickLine }}</span><div class="row"><button class="btn2 grow" onClick="{{ smaller }}">Smaller</button><button class="btn2 grow" onClick="{{ bigger }}">Bigger</button></div><button class="btn" onClick="{{ payPicked }}">{{ payLabel }}</button><span class="sub">SpendLog ticks the tile by itself when it sees the transfer into HDFC Savings.</span></div>
+<button class="btn2" onClick="{{ leave365 }}">Leave this game</button>
+</div>
+<div class="card col" style="gap: 12px"><div class="row" style="justify-content: space-between; flex-wrap: wrap"><b>The board</b><span class="sub">Click any open tile. One transfer can fill several.</span></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px"><sc-for list="{{ tiles }}" as="t" hint-placeholder-count="21"><button class="num" style="height: 52px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; background: {{ t.bg }}; color: {{ t.fg }}" onClick="{{ t.tap }}" aria-label="{{ t.aria }}">{{ t.l }}</button></sc-for></div>
+<div class="row" style="gap: 14px; flex-wrap: wrap"><span class="row sub" style="gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: var(--p)"></span>Paid</span><span class="row sub" style="gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: var(--a)"></span>Picked</span><span class="row sub" style="gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: var(--soft); border: 1px solid var(--line)"></span>Open</span></div></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isGame }}" hint-placeholder-val="{{ false }}">
+<div class="g2">
+<div class="col" style="gap: 16px"><div class="hero col" style="gap: 6px"><span style="font-weight: 700; color: var(--hs)">{{ gm.heroK }}</span><span class="h num" style="font-size: 56px; color: var(--hn)">{{ gm.heroV }}</span><span style="color: var(--hs)">{{ gm.heroN }}</span></div>
+<sc-if value="{{ gmOn }}"><div class="row"><button class="btn grow" onClick="{{ gmAct }}">{{ gm.act }}</button><button class="btn2" onClick="{{ gmToggle }}">Leave this game</button></div></sc-if>
+<sc-if value="{{ gmOff }}"><button class="btn" onClick="{{ gmToggle }}">Join this game</button><span class="sub">Games are opt-in. Join, leave and rejoin whenever you like. A transfer counts for one game only.</span></sc-if></div>
+<div class="col" style="gap: 16px"><div class="card col" style="gap: 10px"><b>How it works</b><sc-for list="{{ gm.steps }}" as="st" hint-placeholder-count="3"><div class="row" style="align-items: flex-start"><span class="tag">{{ st.i }}</span><span class="grow">{{ st.t }}</span></div></sc-for></div>
+<div class="card col" style="gap: 0; padding: 4px 16px"><sc-for list="{{ gm.stats }}" as="x" hint-placeholder-count="3"><div class="row" style="justify-content: space-between; min-height: 48px; border-bottom: 1px solid var(--line)"><span class="sub">{{ x.k }}</span><b class="num">{{ x.v }}</b></div></sc-for></div></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isRewards }}" hint-placeholder-val="{{ false }}">
+<div class="g2"><div class="hero col" style="gap: 6px"><span style="font-weight: 700; color: var(--hs)">{{ levelName }}</span><div class="row" style="align-items: baseline; gap: 8px"><span class="h num" style="font-size: 60px; color: var(--hn)">{{ coins }}</span><span style="color: var(--hs)">coins</span></div><span style="color: var(--hs)">Coins are for fun. They unlock looks, badges and streak freezes. They are never money.</span></div>
+<div class="card col"><div class="row"><span class="mono"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"></path></svg></span><span class="col grow" style="gap: 2px"><b>Streak freeze</b><span class="sub">Miss a day without losing your streak. You hold {{ freezes }}.</span></span></div><button class="btn2" onClick="{{ buyFreeze }}">Buy for 200 coins</button></div></div>
+<h2 class="h" style="font-size: 21px">Change the look</h2>
+<div class="g3"><sc-for list="{{ themes }}" as="t" hint-placeholder-count="3"><button class="card row" style="border-color: {{ t.line }}; border-width: 2px" onClick="{{ t.use }}" aria-pressed="{{ t.on }}"><span class="row" style="gap: 0"><span style="width: 28px; height: 46px; border-radius: 12px 0 0 12px; background: {{ t.c1 }}"></span><span style="width: 28px; height: 46px; background: {{ t.c2 }}"></span><span style="width: 28px; height: 46px; border-radius: 0 12px 12px 0; background: {{ t.c3 }}; border: 1px solid var(--line); box-sizing: border-box"></span></span><span class="col grow" style="gap: 2px"><b>{{ t.n }}</b><span class="sub">{{ t.s }}</span></span><span class="tag">{{ t.tag }}</span></button></sc-for></div>
+<h2 class="h" style="font-size: 21px">Badges</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 12px"><sc-for list="{{ badges }}" as="b" hint-placeholder-count="6"><div class="card col" style="align-items: center; text-align: center; gap: 6px"><span class="mono" style="background: {{ b.bg }}; color: {{ b.fg }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9 6.6 19.8l1.1-6.1L3.2 9.4l6.1-.8L12 3z"></path></svg></span><b>{{ b.n }}</b><span class="sub">{{ b.s }}</span></div></sc-for></div>
+</sc-if>
+
+<sc-if value="{{ isCircle }}" hint-placeholder-val="{{ false }}">
+<div class="g3">
+<div class="col" style="gap: 12px"><h2 class="h" style="font-size: 21px">Family</h2>
+<div class="hero col" style="gap: 10px"><div class="row" style="justify-content: space-between"><span style="font-weight: 700; color: var(--hs)">League · this week</span><span class="tag">4 days left</span></div><span class="h" style="font-size: 22px">{{ leadLine }}</span><sc-for list="{{ league }}" as="p" hint-placeholder-count="3"><div class="col" style="gap: 4px"><div class="row" style="justify-content: space-between; font-size: 13.5px"><span><b>{{ p.rank }}</b> {{ p.n }}</span><b class="num">{{ p.v }}</b></div><div class="bar" style="background: var(--hk)"><i style="width: {{ p.w }}; background: {{ p.c }}"></i></div></div></sc-for></div>
+<div class="card col"><div class="row" style="justify-content: space-between"><b>No-Swiggy week</b><span class="tag">Challenge</span></div><span class="sub">You and Karan are both in. Whoever orders first buys the other one dinner. Day 4 of 7.</span><div class="bar"><i style="width: 57%"></i></div></div>
+<div class="card col"><div class="row"><span class="mono">A</span><span class="col grow" style="gap: 2px"><b>Anu's pocket money</b><span class="sub">{{ pocketLine }}</span></span></div><div class="bar"><i style="width: {{ pocketPct }}"></i></div><div class="row"><button class="btn2 grow" onClick="{{ topUp }}">Top up ₹500</button><button class="btn2 grow" onClick="{{ goKid }}">Kid logins</button></div></div>
+<div class="card col"><b>Family spend in December</b><span class="h num" style="font-size: 28px">₹62,300</span><div class="row" style="gap: 3px"><span style="flex: 52; height: 10px; border-radius: 9px; background: var(--p)"></span><span style="flex: 38; height: 10px; border-radius: 9px; background: var(--a)"></span><span style="flex: 10; height: 10px; border-radius: 9px; background: var(--r2)"></span></div><span class="sub">You ₹32,400 · Karan ₹23,700 · Anu ₹6,200</span></div></div>
+<div class="col" style="gap: 12px"><h2 class="h" style="font-size: 21px">Groups</h2>
+<sc-if value="{{ askPaid }}"><div class="hero col" style="gap: 10px"><b style="font-size: 16px">Did anyone in Goa trip pay today?</b><div class="row"><button class="btna grow" onClick="{{ paidYes }}">Add what they paid</button><button class="btn2 grow" style="background: var(--hk); color: var(--ht)" onClick="{{ paidNo }}">Nothing today</button></div></div></sc-if>
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="2"><div class="card col"><div class="row"><span class="mono">{{ g.mono }}</span><span class="col grow" style="gap: 2px"><b>{{ g.n }}</b><span class="sub">{{ g.s }}</span></span><span class="tag">{{ g.tag }}</span></div><span class="h num" style="font-size: 24px; color: {{ g.color }}">{{ g.line }}</span><span class="sub">{{ g.who }}</span><button class="btn2" onClick="{{ g.do }}">{{ g.act }}</button></div></sc-for>
+<div class="row"><button class="btn grow" onClick="{{ newGroup }}">New group</button><button class="btn2 grow" onClick="{{ joinGroup }}">Join with a code</button></div></div>
+<div class="col" style="gap: 12px"><h2 class="h" style="font-size: 21px">People</h2>
+<div class="row" style="align-items: stretch"><div class="card col grow" style="gap: 0"><span class="sub">Owed to you</span><span class="h num" style="font-size: 24px; color: var(--good)">₹6,400</span></div><div class="card col grow" style="gap: 0"><span class="sub">You owe</span><span class="h num" style="font-size: 24px">₹840</span></div></div>
+<sc-for list="{{ people }}" as="p" hint-placeholder-count="3"><div class="card col"><div class="row"><span class="mono">{{ p.mono }}</span><span class="col grow" style="gap: 2px"><b>{{ p.n }}</b><span class="sub">{{ p.s }}</span></span><b class="num" style="color: {{ p.color }}">{{ p.amt }}</b></div><button class="{{ p.cls }}" onClick="{{ p.do }}">{{ p.act }}</button></div></sc-for>
+<button class="btn2" onClick="{{ otherPaid }}">Someone else paid for me</button></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isDeals }}" hint-placeholder-val="{{ false }}">
+<div class="g2">
+<div class="hero col" style="gap: 12px"><label for="place" class="h" style="font-size: 26px">Where are you paying?</label><input id="place" value="{{ place }}" onChange="{{ onPlace }}" placeholder="Shop or site name" style="min-height: 48px; border-radius: 14px; border: 0; padding: 0 14px; background: #FFFFFF; color: #121216; box-sizing: border-box; width: 100%">
+<div class="row" style="flex-wrap: wrap; gap: 8px"><sc-for list="{{ places }}" as="p" hint-placeholder-count="4"><button class="tag" style="min-height: 44px; padding: 0 16px; font-size: 13px" onClick="{{ p.pick }}">{{ p.l }}</button></sc-for></div>
+<sc-if value="{{ hasAnswer }}"><div style="background: var(--hk); border-radius: 14px; padding: 14px" class="col"><b style="color: var(--hn); font-size: 18px">{{ answerT }}</b><span style="color: var(--hs)">{{ answerB }}</span></div></sc-if></div>
+<div class="col" style="gap: 12px"><h2 class="h" style="font-size: 21px">Card perks</h2><div class="card col" style="gap: 0; padding: 4px 16px"><div class="row" style="justify-content: space-between; min-height: 56px; border-bottom: 1px solid var(--line)"><span class="col" style="gap: 0"><b>Which card today</b><span class="sub">HDFC Regalia, 47 days to pay</span></span><span class="tag">Best</span></div><div class="row" style="justify-content: space-between; min-height: 56px; border-bottom: 1px solid var(--line)"><span class="col" style="gap: 0"><b>Lounge visits</b><span class="sub">HDFC Regalia, this quarter</span></span><b class="num">2 left</b></div><div class="row" style="justify-content: space-between; min-height: 56px"><span class="col" style="gap: 0"><b>Fuel surcharge waiver</b><span class="sub">SBI Cashback, up to ₹100 a month</span></span><b class="num">₹62 used</b></div></div></div>
+</div>
+<div class="row" style="justify-content: space-between; flex-wrap: wrap"><h2 class="h" style="font-size: 21px">Coupons</h2><div class="row"><button class="btn2" onClick="{{ reviewCoupons }}">3 new to review</button><button class="btn" onClick="{{ addCoupon }}">Add from a screenshot</button></div></div>
+<div class="g3"><sc-for list="{{ coupons }}" as="c" hint-placeholder-count="3"><div class="card col"><div class="row"><span class="mono">{{ c.mono }}</span><span class="col grow" style="gap: 2px"><b>{{ c.t }}</b><span class="sub">{{ c.src }}</span></span><span class="tag">{{ c.left }}</span></div><div class="row"><span class="grow num" style="min-height: 46px; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--line); border-radius: 12px; font-weight: 800; letter-spacing: .08em">{{ c.code }}</span><button class="{{ c.cls }}" onClick="{{ c.copy }}">{{ c.act }}</button></div></div></sc-for></div>
+</sc-if>
+
+<sc-if value="{{ isWealth }}" hint-placeholder-val="{{ false }}">
+<div class="hero col" style="gap: 8px"><span style="font-weight: 700; color: var(--hs)">Everything you own</span><span class="h num" style="font-size: 64px; color: var(--hn)">₹8,42,300</span><span style="color: var(--hs)">+₹1,930 today · ₹1,18,300 gained · 14.2% a year</span><div class="row" style="gap: 3px"><span style="flex: 61; height: 12px; border-radius: 9px; background: var(--hn)"></span><span style="flex: 21; height: 12px; border-radius: 9px; background: #FFFFFF"></span><span style="flex: 14; height: 12px; border-radius: 9px; background: var(--hs)"></span><span style="flex: 4; height: 12px; border-radius: 9px; background: var(--hk)"></span></div><span style="font-size: 13px; color: var(--hs)">Funds 61% · Gold 21% · Deposits 14% · IPOs 4%</span></div>
+<div class="row" style="flex-wrap: wrap; justify-content: space-between"><div class="row" style="flex-wrap: wrap"><sc-for list="{{ wtabs }}" as="t" hint-placeholder-count="7"><button class="{{ t.cls }}" onClick="{{ t.pick }}">{{ t.l }}</button></sc-for></div><button class="btn" onClick="{{ wAct }}">{{ wActL }}</button></div>
+<span class="sub">{{ wNote }}</span>
+<div style="overflow-x: auto">
+<table class="tbl" style="min-width: 640px">
+<thead><tr><th scope="col" style="width: 34%">Holding</th><th scope="col" style="width: 34%">Detail</th><th scope="col" style="width: 16%; text-align: right">Value</th><th scope="col" style="width: 16%; text-align: right">Change</th></tr></thead>
+<tbody>
+<sc-for list="{{ wrows }}" as="r" hint-placeholder-count="4"><tr><th scope="row"><span class="row"><span class="mono" style="width: 36px; height: 36px; font-size: 13px">{{ r.mono }}</span><span>{{ r.t }}</span></span></th><td><span class="sub">{{ r.s }}</span></td><td style="text-align: right"><b class="num">{{ r.r }}</b></td><td style="text-align: right"><span class="sub">{{ r.rs }}</span></td></tr></sc-for>
+</tbody>
+</table>
+</div>
+</sc-if>
+
+<sc-if value="{{ isAccounts }}" hint-placeholder-val="{{ false }}">
+<div class="g4"><div class="card col" style="gap: 0"><span class="sub">Money on hand</span><span class="h num" style="font-size: 28px">₹42,310</span><span class="sub">In bank ₹40,110 · Cash ₹2,200</span></div><div class="card col" style="gap: 0"><span class="sub">Owed on cards</span><span class="h num" style="font-size: 28px">₹1,03,120</span><span class="sub">across 3 cards</span></div><div class="card col" style="gap: 0"><span class="sub">Savings</span><span class="h num" style="font-size: 28px">{{ savAmt }}</span><button class="lk" style="align-self: flex-start" onClick="{{ toggleSav }}">{{ savNote }}</button></div><div class="card col" style="gap: 8px"><button class="btn" onClick="{{ addAccount }}">Add an account or card</button><button class="btn2" onClick="{{ sync }}">Read statements from the mailbox</button></div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<div class="col" style="flex: 1 1 300px; gap: 8px"><h2 class="h" style="font-size: 21px">Accounts and cards</h2>
+<sc-for list="{{ acRows }}" as="a" hint-placeholder-count="6"><button class="card row" style="width: 100%; border-color: {{ a.line }}; border-width: 2px" onClick="{{ a.pick }}"><span class="mono">{{ a.mono }}</span><span class="col grow" style="gap: 0"><b>{{ a.n }}</b><span class="sub">{{ a.s }}</span></span><b class="num">{{ a.amt }}</b></button></sc-for>
+<sc-if value="{{ hasUnfiled }}"><button class="note warn row" style="width: 100%; min-height: 52px" onClick="{{ pickUnfiled }}"><b class="grow">Not on an account</b><span>1 statement</span></button></sc-if>
+<button class="btn2" onClick="{{ startFresh }}">Start fresh from today</button></div>
+<div class="col" style="flex: 2 1 480px; gap: 16px">
+<div class="row" style="justify-content: space-between; align-items: flex-start"><div class="col grow" style="gap: 2px"><h2 class="h" style="font-size: 22px">{{ ac.title }}</h2><span class="sub">{{ ac.sub }}</span></div><sc-if value="{{ notUnfiled }}"><button class="btn2 sm" onClick="{{ editAcct }}">Edit</button></sc-if></div>
+<sc-if value="{{ isCard }}"><sc-for list="{{ cardOne }}" as="c" hint-placeholder-count="1"><div class="col" style="width: 300px; height: 196px; flex: none; border-radius: 20px; padding: 16px 18px; box-sizing: border-box; justify-content: space-between; background: {{ c.bg }}; color: {{ c.fg }}"><sc-if value="{{ c.front }}"><div class="row" style="justify-content: space-between"><b style="font-size: 14.5px">{{ c.bank }} · {{ c.n }}</b><b style="font-size: 13px; letter-spacing: .06em; font-style: italic">{{ c.net }}</b></div><div class="row" style="justify-content: space-between"><span class="num" style="font-size: 19px; letter-spacing: .1em; font-weight: 700">•••• •••• •••• {{ c.last }}</span><button aria-label="{{ c.eyeL }}" onClick="{{ c.flip }}" style="width: 44px; height: 44px; border-radius: 50%; background: rgba(128,128,128,.3); display: flex; align-items: center; justify-content: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg></button></div><div class="col" style="gap: 4px"><div class="row" style="justify-content: space-between; font-size: 12.5px; font-weight: 700"><span>{{ c.usedL }}</span><span>{{ c.availL }}</span></div><span role="img" aria-label="{{ c.barL }}" style="display: block; height: 10px; border-radius: 99px; background: rgba(128,128,128,.4); overflow: hidden"><i style="display: block; height: 100%; border-radius: 99px; width: {{ c.pct }}; background: currentColor"></i></span><div class="row" style="justify-content: space-between; font-size: 12px"><span>{{ c.limL }}</span><span>{{ c.dueLine }}</span></div></div></sc-if><sc-if value="{{ c.back }}"><span style="height: 28px; margin: 0 -18px; background: rgba(0,0,0,.55); flex: none"></span><div class="col" style="gap: 2px"><span style="font-size: 11.5px; opacity: .85">Card number · example · hold to copy</span><b class="num" style="font-size: 18px; letter-spacing: .08em">{{ c.num }}</b></div><div class="row" style="justify-content: space-between; font-size: 12.5px"><span>Valid thru {{ c.exp }}</span><span>RIYA SHARMA</span></div><button aria-label="{{ c.backL }}" onClick="{{ c.flip }}" style="min-height: 44px; font-size: 12.5px; font-weight: 700">Hides in 60 s · tap to turn over · no CVV kept</button></sc-if></div><span class="sub">{{ c.cap2 }}</span></sc-for></sc-if>
+<sc-if value="{{ isBank }}"><div class="hero col" style="gap: 4px"><span style="font-size: 12.5px; font-weight: 700; color: var(--hs)">Should have</span><span class="h num" style="font-size: 40px; color: var(--hn)">{{ ac.bal }}</span><span style="font-size: 13px; color: var(--hs)">{{ ac.balNote }}</span></div></sc-if>
+<div class="row wrap" style="gap: 8px" role="tablist"><sc-for list="{{ atabs }}" as="t" hint-placeholder-count="3"><button class="{{ t.cls }}" onClick="{{ t.pick }}" role="tab">{{ t.l }}</button></sc-for></div>
+
+<sc-if value="{{ tOverview }}">
+<div class="ovg"><sc-for list="{{ ov }}" as="o" hint-placeholder-count="4"><div class="card col" style="gap: 6px"><span class="sub">{{ o.k }}</span><b class="num" style="font-size: 17px; color: {{ o.vc }}">{{ o.v }}</b><sc-if value="{{ o.bar }}"><div class="bar"><i style="width: {{ o.bar }}"></i></div></sc-if><sc-if value="{{ o.note }}"><span class="sub">{{ o.note }}</span></sc-if><sc-if value="{{ o.hasActs }}"><div class="row wrap" style="gap: 8px"><sc-for list="{{ o.acts }}" as="a" hint-placeholder-count="2"><button class="btn2 sm" onClick="{{ a.go }}">{{ a.l }}</button></sc-for></div></sc-if></div></sc-for></div>
+<sc-if value="{{ canRm }}"><div class="row wrap" style="gap: 8px"><button class="btn2 sm" style="color: var(--bad)" onClick="{{ rmAcct }}">Remove this account</button><button class="btn2 sm" style="color: var(--bad)" onClick="{{ blockAcct }}">Block this account</button></div></sc-if>
+</sc-if>
+
+<sc-if value="{{ tStatements }}">
+<sc-if value="{{ dueStmt }}"><div class="note warn col" style="gap: 8px"><b>December's statement</b><span>SBI does not text you about money coming in, so SpendLog asks for the statement every month to catch what it missed.</span><div class="row wrap" style="gap: 8px"><button class="btn sm" onClick="{{ readMail }}">Read the mailbox</button><button class="btn2 sm" onClick="{{ noStmt }}">No statement this month</button></div></div></sc-if>
+<sc-if value="{{ notUnfiled }}"><div class="card col" style="gap: 8px"><div class="row" style="justify-content: space-between"><span class="col grow" style="gap: 0"><b>Statement password</b><span class="sub">{{ pwL }} · opens the PDF this account emails</span></span><button class="btn2 sm" onClick="{{ toggleSp }}" aria-expanded="{{ spOpen }}">{{ pwBtn }}</button></div>
+<sc-if value="{{ spOpen }}"><label for="st-pw" class="sub">Password that opens the statement PDF</label><div class="row"><input id="st-pw" class="inp" type="{{ spType }}" value="{{ sp }}" onChange="{{ onSp }}" autocomplete="off"><button aria-label="{{ spEye }}" onClick="{{ toggleSpEye }}" class="btn2" style="padding: 0; width: 46px; flex: none"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ spIcon }}"></path></svg></button></div><span class="sub">Usually built from your date of birth and name. The statement email says the format. It is stored encrypted and never shown again.</span><button class="btn sm" onClick="{{ savePw }}">Save</button></sc-if></div></sc-if>
+<sc-if value="{{ stEmpty }}"><div class="card col" style="align-items: center; text-align: center; gap: 4px; padding: 24px 16px"><b>No statements yet</b><span class="sub">They come from the same mailbox as the payment alerts. Use Read mailbox at the top.</span></div></sc-if>
+<sc-for list="{{ stGroups }}" as="g" hint-placeholder-count="2"><div class="col"><b>{{ g.m }}</b>
+<sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="1"><div class="card col" style="gap: 6px"><div class="row" style="justify-content: space-between; align-items: flex-start"><b class="grow">{{ r.t }}</b><span class="tag" style="background: {{ r.bbg }}; color: {{ r.bfg }}">{{ r.badge }}</span></div><span class="sub">{{ r.sub }}</span><sc-if value="{{ r.sub2 }}"><span class="sub">{{ r.sub2 }}</span></sc-if><div class="row wrap" style="gap: 8px"><sc-for list="{{ r.acts }}" as="a" hint-placeholder-count="3"><button class="btn2 sm" onClick="{{ a.go }}">{{ a.l }}</button></sc-for></div></div></sc-for>
+</div></sc-for>
+</sc-if>
+
+<sc-if value="{{ tDetails }}">
+<div class="card col" style="gap: 8px"><b>{{ vaultT }}</b>
+<sc-if value="{{ locked }}"><span class="sub">One PIN shows every card and account for five minutes. No CVV is stored.</span><label for="pin" class="sub">Vault PIN</label><div class="row"><input id="pin" class="inp" type="{{ pinType }}" inputmode="numeric" value="{{ pin }}" onChange="{{ onPin }}" placeholder="4 to 6 digits" autocomplete="off"><button aria-label="{{ pinEye }}" onClick="{{ togglePin }}" class="btn2" style="padding: 0; width: 46px; flex: none"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ pinIcon }}"></path></svg></button></div><button class="btn" onClick="{{ unlock }}">Show details</button></sc-if>
+<sc-if value="{{ unlocked }}"><sc-for list="{{ vaultRows }}" as="r" hint-placeholder-count="3"><div class="row" style="justify-content: space-between; min-height: 40px; border-bottom: 1px solid var(--line)"><span class="sub">{{ r.l }}</span><b class="num">{{ r.v }}</b></div></sc-for><span class="sub">Unlocked for 5 more minutes. These are example details.</span><div class="row wrap" style="gap: 8px"><button class="btn2 sm" onClick="{{ copyNum }}">Copy the number</button><button class="btn2 sm" onClick="{{ soon }}">Change</button><button class="btn2 sm" onClick="{{ lock }}">Lock</button></div></sc-if>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isBudget }}" hint-placeholder-val="{{ false }}">
+<div class="g2"><div class="hero col" style="gap: 10px"><span style="font-weight: 700; color: var(--hs)">Free to spend this month</span><span class="h num" style="font-size: 64px; color: var(--hn)">₹14,600</span><div class="row" style="gap: 3px"><span style="flex: 60; height: 14px; border-radius: 9px; background: var(--hn)"></span><span style="flex: 13; height: 14px; border-radius: 9px; background: #FFFFFF"></span><span style="flex: 27; height: 14px; border-radius: 9px; background: var(--hk)"></span></div><span style="font-size: 13px; color: var(--hs)">₹33,150 spent · ₹7,250 promised · ₹14,600 free of ₹55,000</span><span>8 days left. That is ₹1,825 a day, and you are on pace.</span></div>
+<div class="col" style="gap: 16px"><div class="row" style="align-items: stretch"><div class="card col grow" style="gap: 0"><span class="sub">Salary</span><b class="num" style="font-size: 17px">₹85,000 on the 6th</b></div><div class="card col grow" style="gap: 0"><span class="sub">Moved to savings</span><b class="num" style="font-size: 17px; color: var(--good)">₹12,000</b></div></div>
+<h2 class="h" style="font-size: 21px">Fixed costs</h2>
+<sc-for list="{{ fixed }}" as="f" hint-placeholder-count="4"><button class="card row" style="width: 100%" onClick="{{ f.tick }}" aria-pressed="{{ f.on }}"><span class="mono" style="background: {{ f.bg }}; color: {{ f.fg }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></span><span class="col grow" style="gap: 2px"><b>{{ f.n }}</b><span class="sub">{{ f.s }}</span></span><b class="num">{{ f.a }}</b></button></sc-for></div></div>
+<div class="row" style="justify-content: space-between; flex-wrap: wrap"><h2 class="h" style="font-size: 21px">Category limits</h2><button class="btn2" onClick="{{ editBudget }}">Change salary, pay day or limits</button></div>
+<div class="g3"><sc-for list="{{ cats }}" as="c" hint-placeholder-count="5"><div class="card col" style="gap: 8px"><div class="row" style="justify-content: space-between"><b>{{ c.n }}</b><sc-if value="{{ c.over }}"><span class="tag">{{ c.over }}</span></sc-if></div><div class="bar"><i style="width: {{ c.w }}; background: {{ c.c }}"></i></div><span class="sub num">{{ c.v }}</span></div></sc-for></div>
+</sc-if>
+
+<sc-if value="{{ isAcctForm }}" hint-placeholder-val="{{ false }}">
+<div class="scr">
+<span class="sub">{{ form.note }}</span>
+<div class="col" style="gap: 6px"><b>Type</b><div class="row wrap" style="gap: 8px"><sc-for list="{{ ftypes }}" as="k" hint-placeholder-count="5"><button class="{{ k.cls }}" onClick="{{ k.pick }}">{{ k.l }}</button></sc-for></div></div>
+<div class="ffg"><sc-for list="{{ fields }}" as="f" hint-placeholder-count="4"><div class="col" style="gap: 4px"><label for="{{ f.id }}"><b>{{ f.l }}</b></label><input id="{{ f.id }}" class="inp" inputmode="{{ f.mode }}" placeholder="{{ f.ph }}" value="{{ f.v }}" onChange="{{ f.on }}"></div></sc-for></div>
+<sc-if value="{{ fIsDebit }}"><div class="col" style="gap: 6px"><b>Draws on</b><div class="row wrap" style="gap: 8px"><sc-for list="{{ drawsOn }}" as="k" hint-placeholder-count="3"><button class="{{ k.cls }}" onClick="{{ k.pick }}">{{ k.l }}</button></sc-for></div></div></sc-if>
+<sc-if value="{{ fIsCard }}"><div class="col" style="gap: 6px"><b>Shares its limit with</b><div class="row wrap" style="gap: 8px"><sc-for list="{{ sharesWith }}" as="k" hint-placeholder-count="3"><button class="{{ k.cls }}" onClick="{{ k.pick }}">{{ k.l }}</button></sc-for></div><span class="sub">Statement day is when the bill is drawn. The cycle, what the card owes and what is left of its limit all count from it. A statement read for this card fills both days in.</span></div>
+<div class="col" style="gap: 4px"><label for="f-pw"><b>Statement password</b></label><div class="row"><input id="f-pw" class="inp" type="{{ spType }}" value="{{ sp }}" onChange="{{ onSp }}" placeholder="Opens the PDF this card emails" autocomplete="off"><button aria-label="{{ spEye }}" onClick="{{ toggleSpEye }}" class="btn2" style="padding: 0; width: 46px; flex: none"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ spIcon }}"></path></svg></button></div><span class="sub">Stored encrypted and never sent back to this screen.</span></div></sc-if>
+<sc-if value="{{ fIsBank }}"><button class="card row" style="width: 100%; justify-content: space-between" onClick="{{ toggleNoText }}" role="switch" aria-checked="{{ noTextOn }}"><span class="col grow" style="gap: 2px"><b>This bank doesn't text me about money coming in</b><span class="sub">SpendLog then reads a gap as a credit it missed, and asks for the statement monthly.</span></span><span style="width: 46px; height: 28px; border-radius: 99px; background: {{ noText.bg }}; position: relative; flex: none"><span style="position: absolute; top: 3px; left: {{ noText.x }}; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,.3)"></span></span></button></sc-if>
+<button class="card row" style="width: 100%; justify-content: space-between" onClick="{{ toggleClosed }}" role="switch" aria-checked="{{ closedOn }}"><span class="col grow" style="gap: 2px"><b>Closed</b><span class="sub">Keep its history, but hide it when picking an account.</span></span><span style="width: 46px; height: 28px; border-radius: 99px; background: {{ closedSw.bg }}; position: relative; flex: none"><span style="position: absolute; top: 3px; left: {{ closedSw.x }}; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,.3)"></span></span></button>
+<sc-if value="{{ fEdit }}"><div class="card col" style="gap: 8px"><span class="sub">Also recognised as HDFCBK, HDFC BANK LTD</span><b>Same account as another one?</b><div class="row wrap" style="gap: 8px"><sc-for list="{{ mergeInto }}" as="k" hint-placeholder-count="3"><button class="{{ k.cls }}" onClick="{{ k.pick }}">{{ k.l }}</button></sc-for></div><button class="btn2 sm" style="align-self: flex-start" onClick="{{ doMergeAcct }}">Merge this into it</button></div></sc-if>
+<div class="row"><sc-if value="{{ fEdit }}"><button class="btn2" style="color: var(--bad)" onClick="{{ delAcct }}">Delete</button></sc-if><button class="btn2" onClick="{{ back }}">Cancel</button><button class="btn grow" onClick="{{ saveForm }}">{{ form.saveL }}</button></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isStmt }}" hint-placeholder-val="{{ false }}">
+<div class="scr">
+<div class="card col" style="gap: 6px"><b>{{ stTitle }}</b><span class="sub">HDFC Bank · 13 Nov – 12 Dec · ₹18,420 due · by 1 Jan</span><div class="row" style="justify-content: space-between"><span class="grow">{{ billL }}</span><button class="lk" onClick="{{ billFix }}">{{ billBtn }}</button></div><sc-if value="{{ notWaived }}"><button class="lk" style="align-self: flex-start" onClick="{{ waive }}">Part of this was cashback or points, not money</button></sc-if><sc-if value="{{ waived }}"><span>₹214 covered — cashback used at checkout, not still owed</span></sc-if><button class="btn2 sm" style="align-self: flex-start" onClick="{{ openPdf }}">Open the PDF</button></div>
+<div class="row wrap" style="gap: 8px" role="tablist"><sc-for list="{{ stabs }}" as="t" hint-placeholder-count="3"><button class="{{ t.cls }}" onClick="{{ t.pick }}" role="tab">{{ t.l }}</button></sc-for></div>
+<sc-if value="{{ sLines }}"><div class="ovg"><sc-for list="{{ stLines }}" as="r" hint-placeholder-count="4"><div class="card col" style="gap: 6px"><div class="row" style="justify-content: space-between; align-items: flex-start"><b class="grow" style="overflow-wrap: anywhere">{{ r.t }}</b><b class="num">{{ r.amt }}</b></div><div class="row" style="justify-content: space-between"><span class="sub grow">{{ r.sub }}</span><span class="tag" style="background: {{ r.bbg }}; color: {{ r.bfg }}">{{ r.badge }}</span></div><sc-if value="{{ r.open }}"><div class="row wrap" style="gap: 8px"><button class="btn sm" onClick="{{ r.add }}">SpendLog doesn't have this — add it</button><button class="btn2 sm" onClick="{{ r.skip }}">Leave it out</button></div></sc-if></div></sc-for></div><span class="sub">Showing 6 of 45 lines in this preview.</span></sc-if>
+<sc-if value="{{ sCompare }}"><div class="card col" style="gap: 4px"><b>At the close · 12 December</b><span class="sub">Statement says ₹18,420 · SpendLog had ₹17,580</span><span style="color: var(--good); font-weight: 700">Within a rupee of the statement after the 2 added lines</span></div>
+<div class="card col" style="gap: 4px"><b>42 lines match a row</b><span class="sub">2 only on the statement · 1 only in SpendLog</span></div>
+<div class="col"><b>On the statement, not in SpendLog · 2</b><div class="card row" style="justify-content: space-between"><span class="col grow" style="gap: 0"><span style="font-weight: 600">CROMA KORAMANGALA</span><span class="sub">6 Dec · added by this statement</span></span><b class="num">₹640</b></div><div class="card row" style="justify-content: space-between"><span class="col grow" style="gap: 0"><span style="font-weight: 600">AMZN MKTP IN</span><span class="sub">2 Dec · add it from the Lines tab</span></span><b class="num">₹1,299</b></div></div>
+<div class="col"><b>In SpendLog, not on the statement · 1</b><button class="card row" style="width: 100%; justify-content: space-between" onClick="{{ cmpOpen }}"><span class="col grow" style="gap: 0"><span style="font-weight: 600">Uber</span><span class="sub">29 Dec · after this statement closed · tap to open it</span></span><b class="num">₹214</b></button></div></sc-if>
+<sc-if value="{{ sRaw }}"><div class="card col" style="gap: 6px"><sc-for list="{{ rawRows }}" as="r" hint-placeholder-count="4"><div class="row" style="align-items: flex-start; gap: 8px; font-family: ui-monospace, Consolas, monospace; font-size: 12px"><span class="sub num" style="font-size: 12px">{{ r.n }}</span><span style="overflow-wrap: anywhere">{{ r.t }}</span></div></sc-for></div></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ isPage }}" hint-placeholder-val="{{ false }}">
+<div class="g2"><div class="hero col" style="gap: 6px"><span style="font-weight: 700; color: var(--hs)">{{ pg.heroK }}</span><span class="h num" style="font-size: 56px; color: var(--hn)">{{ pg.heroV }}</span><span style="color: var(--hs)">{{ pg.heroN }}</span><sc-if value="{{ pg.bar }}"><div class="bar" style="background: var(--hk)"><i style="width: {{ pg.bar }}; background: var(--hn)"></i></div></sc-if></div>
+<sc-if value="{{ pg.pin }}"><div class="card col"><label for="pin"><b>Vault PIN</b></label><div class="row"><input id="pin" type="{{ pinType }}" inputmode="numeric" value="{{ pin }}" onChange="{{ onPin }}" placeholder="4 to 6 digits" style="min-height: 46px; flex: 1; min-width: 0; border-radius: 14px; border: 1px solid var(--line); background: var(--soft); padding: 0 14px; box-sizing: border-box"><button aria-label="{{ pinEye }}" onClick="{{ togglePin }}" class="btn2" style="padding: 0; width: 46px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ pinIcon }}"></path></svg></button></div><button class="btn" onClick="{{ unlock }}">{{ unlockL }}</button></div></sc-if></div>
+<sc-for list="{{ pg.secs }}" as="sec" hint-placeholder-count="2">
+<h2 class="h" style="font-size: 21px">{{ sec.t }}</h2>
+<div class="g3"><sc-for list="{{ sec.rows }}" as="r" hint-placeholder-count="3"><div class="card col"><div class="row"><span class="mono">{{ r.mono }}</span><span class="col grow" style="gap: 2px"><span class="row" style="gap: 6px; flex-wrap: wrap"><b>{{ r.t }}</b><sc-if value="{{ r.tag }}"><span class="tag">{{ r.tag }}</span></sc-if></span><span class="sub">{{ r.s }}</span></span><span class="col" style="gap: 2px; align-items: flex-end; flex: none"><b class="num">{{ r.r }}</b><span class="sub">{{ r.rs }}</span></span></div><sc-if value="{{ r.act }}"><button class="{{ r.cls }}" onClick="{{ r.do }}">{{ r.actL }}</button></sc-if></div></sc-for></div>
+</sc-for>
+</sc-if>
+
+<sc-if value="{{ isInsights }}" hint-placeholder-val="{{ false }}">
+<div class="row" style="justify-content: space-between"><button aria-label="Previous month" onClick="{{ prevMon }}" class="btn2" style="padding: 0; width: 46px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><b style="font-size: 16px">{{ monL }}</b><button aria-label="Next month" onClick="{{ nextMon }}" class="btn2" style="padding: 0; width: 46px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button></div>
+<div class="row wrap" style="gap: 8px"><button class="chip" onClick="{{ cycleAcc }}">{{ fAccL }}</button><button class="chip" onClick="{{ cycleCat }}">{{ fCatL }}</button><sc-if value="{{ hasFilter }}"><button class="lk" onClick="{{ clearF }}">Clear</button></sc-if></div>
+<sc-if value="{{ hasFilter }}"><span class="sub">Filters do not change the comparison or the 6-month trend. The figures in this preview stay the same.</span></sc-if>
+<div class="g2c"><sc-for list="{{ stats }}" as="t" hint-placeholder-count="6"><div class="card col" style="gap: 0"><span class="sub">{{ t.k }}</span><span class="h num" style="font-size: 21px">{{ t.v }}</span><span class="sub" style="color: {{ t.c }}; font-weight: 600">{{ t.n }}</span></div></sc-for></div>
+<div class="g2">
+<div class="card col"><b>Spending day by day</b><div style="position: relative"><div class="row" style="align-items: flex-end; gap: 4px; height: 110px"><sc-for list="{{ dayBars }}" as="b" hint-placeholder-count="14"><span style="flex: 1; border-radius: 6px 6px 2px 2px; height: {{ b.h }}; background: {{ b.c }}"></span></sc-for></div><span style="position: absolute; left: 0; right: 0; bottom: 43%; border-top: 2px dashed var(--sub)"></span></div><div class="row sub" style="justify-content: space-between"><span>16 Dec</span><span>Today</span></div><span class="sub">Dashed line: ₹1,143, the average a day. Today is the lighter bar.</span></div>
+<div class="card col"><div class="row" style="justify-content: space-between"><b>Where it went</b><span class="sub">vs last month</span></div><div class="row" style="gap: 3px"><sc-for list="{{ split }}" as="c" hint-placeholder-count="5"><span style="flex: {{ c.f }}; height: 14px; border-radius: 9px; background: {{ c.c }}"></span></sc-for></div><sc-for list="{{ split }}" as="c" hint-placeholder-count="5"><div class="row" style="justify-content: space-between"><span class="row grow" style="gap: 8px"><span style="width: 12px; height: 12px; border-radius: 4px; background: {{ c.c }}; flex: none"></span>{{ c.n }}</span><span class="sub num" style="color: {{ c.chc }}; font-weight: 600">{{ c.ch }}</span><b class="num" style="width: 68px; text-align: right">{{ c.v }}</b></div></sc-for></div>
+</div>
+<div class="g3">
+<div class="card col"><b>By weekday</b><span class="sub">Average spent on each</span><div class="row" style="align-items: flex-end; gap: 8px; height: 96px"><sc-for list="{{ weekdays }}" as="d" hint-placeholder-count="7"><span class="col" style="flex: 1; align-items: stretch; justify-content: flex-end; height: 100%; gap: 4px"><span style="border-radius: 8px 8px 3px 3px; height: {{ d.h }}; background: {{ d.c }}"></span><span class="sub" style="text-align: center">{{ d.l }}</span></span></sc-for></div></div>
+<div class="card col"><b>By account</b><sc-for list="{{ byAcct }}" as="a" hint-placeholder-count="5"><div class="col" style="gap: 3px"><div class="row" style="justify-content: space-between"><span>{{ a.n }}</span><b class="num">{{ a.v }}</b></div><div class="bar"><i style="width: {{ a.w }}"></i></div></div></sc-for></div>
+<div class="card col"><div class="row wrap" style="gap: 8px" role="tablist"><sc-for list="{{ itabs }}" as="t" hint-placeholder-count="3"><button class="{{ t.cls }}" onClick="{{ t.pick }}" role="tab">{{ t.l }}</button></sc-for></div><sc-if value="{{ isMerch }}"><div class="x"><sc-for list="{{ mranges }}" as="t" hint-placeholder-count="5"><button class="{{ t.cls }}" onClick="{{ t.pick }}">{{ t.l }}</button></sc-for></div></sc-if><span class="sub">{{ iNote }}</span><sc-for list="{{ irows }}" as="a" hint-placeholder-count="5"><div class="col" style="gap: 3px"><div class="row" style="justify-content: space-between"><span>{{ a.n }}</span><b class="num">{{ a.v }}</b></div><div class="bar"><i style="width: {{ a.w }}"></i></div></div></sc-for><sc-if value="{{ isMerch }}"><button class="btn2 sm" onClick="{{ goMerchants }}">See every merchant</button></sc-if></div>
+</div>
+<div class="g3">
+<div class="card col"><b>Last 6 months</b><div class="row" style="align-items: flex-end; gap: 10px; height: 100px"><sc-for list="{{ months }}" as="m" hint-placeholder-count="6"><span class="col" style="flex: 1; justify-content: flex-end; height: 100%; gap: 4px"><span class="row" style="align-items: flex-end; gap: 3px; flex: 1; min-height: 0"><span style="flex: 1; border-radius: 6px 6px 2px 2px; height: {{ m.h }}; background: var(--p)"></span><span style="flex: 1; border-radius: 6px 6px 2px 2px; height: {{ m.h2 }}; background: var(--good)"></span></span><span class="sub" style="text-align: center">{{ m.l }}</span></span></sc-for></div><div class="row sub" style="gap: 14px"><span class="row" style="gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: var(--p)"></span>Spend</span><span class="row" style="gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: var(--good)"></span>Income</span></div></div>
+<div class="hero col"><div class="row" style="justify-content: space-between"><b>AI insights</b><span class="tag">AI</span></div><span style="color: var(--hs)">{{ tip }}</span><span style="font-size: 12px; color: var(--hs)">Made today, 6:02 am · with your own Gemini key</span><button class="btna" onClick="{{ nextTip }}">New insight</button></div>
+<div class="card col"><div class="row" style="justify-content: space-between"><b>Savings plan</b><span class="sub">Save each month ₹15,000</span></div><span class="sub">The rules · 1 slipping · written 1 December</span><sc-for list="{{ rules }}" as="r" hint-placeholder-count="3"><div class="col" style="gap: 4px"><div class="row" style="justify-content: space-between"><span class="grow">{{ r.t }}</span><span class="tag" style="background: {{ r.bg }}; color: {{ r.fg }}">{{ r.st }}</span></div><div class="bar"><i style="width: {{ r.w }}; background: {{ r.bg }}"></i></div><span class="sub">{{ r.n }}</span></div></sc-for><button class="btn2" onClick="{{ soon }}">Rewrite my plan</button></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isAsk }}" hint-placeholder-val="{{ false }}">
+<div class="g2"><div class="col" style="gap: 12px"><div class="card col"><b>Ask anything about your money</b><span class="sub">Answers come from your own ledger, using your own Gemini key. Chats are not saved.</span></div>
+<sc-for list="{{ chat }}" as="m" hint-placeholder-count="1"><div class="col" style="gap: 8px"><div style="align-self: flex-end; max-width: 80%; background: var(--p); color: var(--pt); padding: 10px 14px; border-radius: 18px 18px 4px 18px; font-weight: 600">{{ m.q }}</div><div class="card col" style="align-self: flex-start; max-width: 88%; border-radius: 18px 18px 18px 4px; gap: 6px"><span>{{ m.a }}</span><span class="sub">{{ m.look }}</span></div></div></sc-for>
+<div class="row"><label for="askq" style="position: absolute; left: -9999px">Your question</label><input id="askq" value="{{ q }}" onChange="{{ onQ }}" placeholder="Type a question" style="min-height: 46px; flex: 1; min-width: 0; border-radius: 14px; border: 1px solid var(--line); background: var(--card); padding: 0 14px; box-sizing: border-box"><button class="btn" onClick="{{ sendQ }}">Send</button></div></div>
+<div class="col" style="gap: 10px"><b>Try one of these</b><sc-for list="{{ prompts }}" as="p" hint-placeholder-count="4"><button class="card row" style="width: 100%; justify-content: space-between" onClick="{{ p.ask }}"><span>{{ p.q }}</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button></sc-for></div></div>
+</sc-if>
+
+<sc-if value="{{ isNotifs }}" hint-placeholder-val="{{ false }}">
+<div class="row" style="justify-content: space-between; flex-wrap: wrap"><span class="sub">These go to your phone. Voice: {{ voice }}. Change it in Settings.</span><button class="btn2" onClick="{{ readAll }}">Mark all read</button></div>
+<div class="g2"><sc-for list="{{ notifs }}" as="n" hint-placeholder-count="4"><button class="card row" style="align-items: flex-start; background: {{ n.bg }}" onClick="{{ n.go }}"><span class="mono"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ n.d }}"></path></svg></span><span class="col grow" style="gap: 3px"><span class="row" style="justify-content: space-between"><b>{{ n.t }}</b><span class="sub" style="flex: none">{{ n.when }}</span></span><span class="sub" style="font-size: 14px">{{ n.b }}</span><span class="tag" style="align-self: flex-start">{{ n.v }}</span></span></button></sc-for></div>
+</sc-if>
+
+<sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+<div class="g3">
+<div class="col" style="gap: 12px"><h2 class="h" style="font-size: 21px">App logo</h2>
+<div class="row" style="align-items: stretch"><button class="card col grow" style="align-items: center; gap: 6px; padding: 10px; border-color: {{ lgA }}; border-width: 2px" onClick="{{ pickLgA }}" aria-pressed="{{ isLgA }}"><svg viewBox="0 0 48 48" aria-hidden="true" style="width: 56px; height: 56px"><rect width="48" height="48" rx="14" fill="var(--p)"></rect><circle cx="24" cy="25" r="13" fill="var(--a)"></circle><circle cx="19.5" cy="22" r="1.7" fill="var(--at)"></circle><circle cx="28.5" cy="22" r="1.7" fill="var(--at)"></circle><path d="M18 27.5q6 6 12 0" fill="none" stroke="var(--at)" stroke-width="2.4" stroke-linecap="round"></path><path d="M38 6l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z" fill="#FFFFFF"></path></svg><b>A · Smile</b></button><button class="card col grow" style="align-items: center; gap: 6px; padding: 10px; border-color: {{ lgB }}; border-width: 2px" onClick="{{ pickLgB }}" aria-pressed="{{ isLgB }}"><svg viewBox="0 0 48 48" aria-hidden="true" style="width: 56px; height: 56px"><rect width="48" height="48" rx="14" fill="var(--a)"></rect><rect x="11" y="29" width="11" height="6.5" rx="3.25" fill="var(--at)"></rect><rect x="11" y="20.75" width="19" height="6.5" rx="3.25" fill="var(--at)"></rect><rect x="11" y="12.5" width="27" height="6.5" rx="3.25" fill="var(--at)"></rect></svg><b>B · Rising log</b></button><button class="card col grow" style="align-items: center; gap: 6px; padding: 10px; border-color: {{ lgC }}; border-width: 2px" onClick="{{ pickLgC }}" aria-pressed="{{ isLgC }}"><svg viewBox="0 0 48 48" aria-hidden="true" style="width: 56px; height: 56px"><rect width="48" height="48" rx="14" fill="var(--hero)"></rect><path d="M31.5 16.5C29 12.5 17.5 12.5 17 19s14 4.5 14 11-12 6-15.5 1.5" fill="none" stroke="var(--ht)" stroke-width="5.5" stroke-linecap="round"></path></svg><b>C · Ribbon S</b></button></div>
+<span class="sub">Click one to try it on the sign-in screen and around the app. The bigger versions are on the Logos board.</span><h2 class="h" style="font-size: 21px">Look</h2><sc-for list="{{ themes }}" as="t" hint-placeholder-count="3"><button class="card row" style="width: 100%; border-color: {{ t.line }}; border-width: 2px" onClick="{{ t.use }}" aria-pressed="{{ t.on }}"><span class="row" style="gap: 0"><span style="width: 26px; height: 42px; border-radius: 12px 0 0 12px; background: {{ t.c1 }}"></span><span style="width: 26px; height: 42px; background: {{ t.c2 }}"></span><span style="width: 26px; height: 42px; border-radius: 0 12px 12px 0; background: {{ t.c3 }}; border: 1px solid var(--line); box-sizing: border-box"></span></span><span class="col grow" style="gap: 2px"><b>{{ t.n }}</b><span class="sub">{{ t.s }}</span></span><span class="tag">{{ t.tag }}</span></button></sc-for>
+<h2 class="h" style="font-size: 21px">AI assistant</h2><div class="card col"><label for="aikey"><b>Your Gemini key</b></label><div class="row"><input id="aikey" type="{{ keyType }}" value="{{ aiKey }}" onChange="{{ onKey }}" style="min-height: 46px; flex: 1; min-width: 0; border-radius: 14px; border: 1px solid var(--line); background: var(--soft); padding: 0 14px; box-sizing: border-box"><button aria-label="{{ keyEye }}" onClick="{{ toggleKey }}" class="btn2" style="padding: 0; width: 46px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ keyIcon }}"></path></svg></button></div><span class="sub">Used for insights, Ask AI, bill reading and coupon screenshots.</span></div></div>
+<div class="col" style="gap: 12px"><h2 class="h" style="font-size: 21px">Notification voice</h2><div class="row" style="flex-wrap: wrap"><sc-for list="{{ voices }}" as="v" hint-placeholder-count="4"><button class="{{ v.cls }}" onClick="{{ v.pick }}">{{ v.l }}</button></sc-for></div><div class="card col" style="gap: 2px"><span class="sub">Sounds like</span><b>{{ sampleT }}</b><span class="sub" style="font-size: 14px">{{ sampleB }}</span></div>
+<h2 class="h" style="font-size: 21px">Connections</h2><div class="card col" style="gap: 0; padding: 4px 16px"><div class="row" style="justify-content: space-between; min-height: 56px; border-bottom: 1px solid var(--line)"><span class="col" style="gap: 0"><b>Phone app</b><span class="sub">Reads bank SMS on your phone</span></span><span class="tag">On</span></div><div class="row" style="justify-content: space-between; min-height: 56px; border-bottom: 1px solid var(--line)"><span class="col" style="gap: 0"><b>Gmail</b><span class="sub">Statements and receipts</span></span><span class="tag">Connected</span></div><div class="row" style="justify-content: space-between; min-height: 56px"><span class="col" style="gap: 0"><b>Ledger starts</b><span class="sub">Nothing older is imported</span></span><b>April 2026</b></div></div>
+<div class="row" style="flex-wrap: wrap"><button class="btn2" onClick="{{ soon }}">Presets</button><button class="btn2" onClick="{{ goBlocked }}">Blocked</button><button class="btn2" onClick="{{ soon }}">Family logins</button></div></div>
+<div class="col" style="gap: 12px"><h2 class="h" style="font-size: 21px">Notifications</h2><div class="card col" style="gap: 0; padding: 4px 16px"><sc-for list="{{ toggles }}" as="t" hint-placeholder-count="5"><button class="row" style="width: 100%; min-height: 60px; justify-content: space-between; border-bottom: 1px solid var(--line)" onClick="{{ t.flip }}" role="switch" aria-checked="{{ t.on }}"><span class="col grow" style="gap: 0"><b>{{ t.t }}</b><span class="sub">{{ t.s }}</span></span><span style="width: 46px; height: 28px; border-radius: 99px; background: {{ t.bg }}; position: relative; flex: none"><span style="position: absolute; top: 3px; left: {{ t.x }}; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,.3)"></span></span></button></sc-for></div></div>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isLogin }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1 1 100%; min-height: 100vh; display: flex; flex-wrap: wrap">
+<div class="col hz" style="flex: 3 1 420px; background: var(--hero); color: var(--ht); padding: clamp(24px, 5vw, 72px); box-sizing: border-box; justify-content: center; gap: 20px"><sc-if value="{{ isLgA }}"><svg viewBox="0 0 48 48" role="img" aria-label="SpendLog logo" style="width: 84px; height: 84px; flex: none"><rect width="48" height="48" rx="14" fill="var(--ht)"></rect><circle cx="24" cy="25" r="13" fill="var(--a)"></circle><circle cx="19.5" cy="22" r="1.7" fill="var(--at)"></circle><circle cx="28.5" cy="22" r="1.7" fill="var(--at)"></circle><path d="M18 27.5q6 6 12 0" fill="none" stroke="var(--at)" stroke-width="2.4" stroke-linecap="round"></path><path d="M38 6l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z" fill="var(--hero)"></path></svg></sc-if><sc-if value="{{ isLgB }}"><svg viewBox="0 0 48 48" role="img" aria-label="SpendLog logo" style="width: 84px; height: 84px; flex: none"><rect width="48" height="48" rx="14" fill="var(--a)"></rect><rect x="11" y="29" width="11" height="6.5" rx="3.25" fill="var(--at)"></rect><rect x="11" y="20.75" width="19" height="6.5" rx="3.25" fill="var(--at)"></rect><rect x="11" y="12.5" width="27" height="6.5" rx="3.25" fill="var(--at)"></rect></svg></sc-if><sc-if value="{{ isLgC }}"><svg viewBox="0 0 48 48" role="img" aria-label="SpendLog logo" style="width: 84px; height: 84px; flex: none"><rect width="48" height="48" rx="14" fill="var(--ht)"></rect><path d="M31.5 16.5C29 12.5 17.5 12.5 17 19s14 4.5 14 11-12 6-15.5 1.5" fill="none" stroke="var(--hero)" stroke-width="5.5" stroke-linecap="round"></path></svg></sc-if><span class="h" style="font-size: clamp(40px, 5vw, 72px)">Money that is fun to check.</span><span style="color: var(--hs); font-size: 18px; max-width: 34em">SpendLog reads your bank messages, keeps score, and cheers when you save.</span></div>
+<div class="col" style="flex: 2 1 340px; padding: clamp(24px, 4vw, 56px); box-sizing: border-box; justify-content: center; align-items: center"><div class="card col" style="gap: 14px; width: 100%; max-width: 400px; padding: 28px"><span class="h" style="font-size: 28px">Welcome back</span><span class="sub">One account for SpendLog, Trippin and InFrame.</span><button class="btn" onClick="{{ goHome }}">Continue with your account</button></div></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ sheetOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; z-index: 35; background: rgba(10,10,14,.55); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box">
+<div role="dialog" aria-label="{{ tx.title }}" style="background: var(--bg); border-radius: 26px; width: 100%; max-width: 760px; max-height: 92vh; display: flex; flex-direction: column; min-height: 0; box-sizing: border-box">
+<div class="col" style="padding: 22px 22px 14px; gap: 14px; overflow-y: auto; min-height: 0">
+<div class="row" style="justify-content: space-between"><h2 class="h" style="font-size: 22px">{{ tx.title }}</h2><button aria-label="Close" onClick="{{ closeSheet }}" class="btn2" style="padding: 0; width: 46px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<sc-if value="{{ hasLast }}"><div class="note warn row"><span class="col grow" style="gap: 0"><b>Like last time</b><span>{{ tx.last }}</span></span><button class="btn sm" onClick="{{ useLast }}">Use</button><button aria-label="Not this time" onClick="{{ dropLast }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></sc-if>
+<div class="row" style="align-items: flex-end"><div class="col grow" style="gap: 2px"><label for="tx-amt" class="sub">Amount · {{ tx.dirNote }}</label><div class="row" style="gap: 6px"><span class="h num" style="font-size: 30px; color: {{ tx.color }}">{{ tx.sign }}</span><input id="tx-amt" class="inp h num" inputmode="decimal" placeholder="0.00" value="{{ amt }}" onChange="{{ onAmt }}" style="font-size: 30px; min-height: 56px; color: {{ tx.color }}"></div></div><div class="row" style="gap: 6px" role="group" aria-label="Money out or in"><sc-for list="{{ dirs }}" as="d" hint-placeholder-count="2"><button class="{{ d.cls }}" onClick="{{ d.pick }}" aria-pressed="{{ d.on }}">{{ d.l }}</button></sc-for></div></div>
+<sc-if value="{{ limitNote }}"><div class="note warn">{{ limitNote }}</div></sc-if>
+<div class="col" style="gap: 4px"><label for="tx-mer"><b>{{ tx.merL }}</b></label><input id="tx-mer" class="inp" placeholder="Shop, person or app" value="{{ mer }}" onChange="{{ onMer }}"></div>
+<sc-if value="{{ hasPeople }}"><div class="col" style="gap: 6px"><span class="sub">Someone you know? Picking one files it under Lent and borrowed.</span><div class="row wrap" style="gap: 8px"><sc-for list="{{ peopleChips }}" as="k" hint-placeholder-count="3"><button class="chip" onClick="{{ k.pick }}">{{ k.l }}</button></sc-for></div></div></sc-if>
+<div class="col" style="gap: 6px"><b>Category</b><sc-if value="{{ hasGuess }}"><button class="btna" style="align-self: flex-start; min-height: 44px" onClick="{{ useGuess }}">{{ guessL }}</button></sc-if><div class="x"><sc-for list="{{ txCats }}" as="k" hint-placeholder-count="8"><button class="{{ k.cls }}" onClick="{{ k.pick }}">{{ k.l }}</button></sc-for></div></div>
+<div class="col" style="gap: 6px"><span class="sub">Shortcuts · fills who and category in one tap</span><div class="x"><sc-for list="{{ shortcuts }}" as="k" hint-placeholder-count="4"><button class="chip" onClick="{{ k.pick }}">{{ k.l }}</button></sc-for><button class="chip" onClick="{{ saveShortcut }}">Save as a shortcut</button></div></div>
+<sc-if value="{{ showPaidFor }}"><div class="card col" style="gap: 8px"><b>Paid for</b>
+<sc-for list="{{ itemRows }}" as="it" hint-placeholder-count="2"><div class="row" style="gap: 6px"><input class="inp" style="flex: 3" aria-label="{{ it.aN }}" placeholder="What did you buy?" value="{{ it.n }}" onChange="{{ it.onN }}"><input class="inp num" style="flex: 1; padding: 0 6px; text-align: center" inputmode="numeric" aria-label="{{ it.aQ }}" placeholder="Qty" value="{{ it.q }}" onChange="{{ it.onQ }}"><input class="inp num" style="flex: 2" inputmode="decimal" aria-label="{{ it.aP }}" placeholder="₹ Price" value="{{ it.p }}" onChange="{{ it.onP }}"><button aria-label="{{ it.aX }}" onClick="{{ it.del }}" style="width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></sc-for>
+<sc-if value="{{ hasItems }}"><span class="sub num">{{ listedLine }}</span></sc-if>
+<div class="row wrap" style="gap: 8px"><button class="btn2 sm" onClick="{{ addItem }}">Add item</button><button class="btn2 sm" onClick="{{ toggleDisc }}">Discount or charges</button></div>
+<sc-if value="{{ discOpen }}"><div class="g2c"><div class="col" style="gap: 4px"><label for="tx-disc" class="sub">Discount · voucher, coupon, cashback</label><input id="tx-disc" class="inp num" inputmode="decimal" placeholder="− ₹"></div><div class="col" style="gap: 4px"><label for="tx-chg" class="sub">Charges · taxes, fees, delivery</label><input id="tx-chg" class="inp num" inputmode="decimal" placeholder="+ ₹"></div></div></sc-if>
+<sc-if value="{{ hasBill }}"><div class="row" style="gap: 8px"><span style="width: 64px; height: 64px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; flex: none; color: var(--sub)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"></path></svg></span><span class="col grow" style="gap: 0"><b>1 bill attached</b><span class="sub">Tap to zoom. Up to 10 bills.</span></span><button class="btn2 sm" onClick="{{ dropBill }}">Remove</button></div><button class="btna" onClick="{{ readBill }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"></path></svg>Read products from the bill</button></sc-if>
+<div class="row wrap" style="gap: 8px"><button class="btn2 sm" onClick="{{ attach }}">Take photo</button><button class="btn2 sm" onClick="{{ attach }}">Choose photo</button><button class="btn2 sm" onClick="{{ attach }}">Attach bill or invoice</button></div>
+</div></sc-if>
+<sc-if value="{{ isGift }}"><div class="card row" style="justify-content: space-between"><b class="grow">{{ giftL }}</b><button class="btn2 sm" onClick="{{ pickGift }}">{{ giftBtn }}</button></div></sc-if>
+<sc-if value="{{ showFam }}"><div class="card row" style="justify-content: space-between"><b class="grow">{{ famL }}</b><button class="btn2 sm" onClick="{{ toggleFam }}">{{ famBtn }}</button></div></sc-if>
+<div class="col" style="gap: 6px"><b>What kind is it?</b><div class="row wrap" style="gap: 8px"><sc-for list="{{ kinds }}" as="k" hint-placeholder-count="8"><button class="{{ k.cls }}" onClick="{{ k.pick }}">{{ k.l }}</button></sc-for></div></div>
+<div class="col" style="gap: 6px"><b>Also</b><div class="row wrap" style="gap: 8px"><sc-for list="{{ alsos }}" as="k" hint-placeholder-count="4"><button class="{{ k.cls }}" onClick="{{ k.pick }}" aria-pressed="{{ k.on }}">{{ k.l }}</button></sc-for></div></div>
+<sc-for list="{{ panels }}" as="p" hint-placeholder-count="1"><div class="card col" style="gap: 8px"><b>{{ p.t }}</b><sc-if value="{{ p.note }}"><span class="sub">{{ p.note }}</span></sc-if><sc-if value="{{ p.hasOpts }}"><div class="row wrap" style="gap: 8px"><sc-for list="{{ p.opts }}" as="o" hint-placeholder-count="2"><button class="{{ o.cls }}" onClick="{{ o.pick }}">{{ o.l }}</button></sc-for></div></sc-if><sc-for list="{{ p.rows }}" as="r" hint-placeholder-count="2"><div class="row" style="justify-content: space-between; min-height: 36px"><span class="grow">{{ r.l }}</span><b class="num">{{ r.v }}</b></div></sc-for><sc-if value="{{ p.sum }}"><span class="sub">{{ p.sum }}</span></sc-if><sc-if value="{{ p.hasActs }}"><div class="row wrap" style="gap: 8px"><sc-for list="{{ p.acts }}" as="a" hint-placeholder-count="2"><button class="btn2 sm" onClick="{{ a.go }}">{{ a.l }}</button></sc-for></div></sc-if></div></sc-for>
+<div class="col" style="gap: 6px"><b>{{ acctL }}</b><div class="x"><sc-for list="{{ accts }}" as="k" hint-placeholder-count="6"><button class="{{ k.cls }}" onClick="{{ k.pick }}">{{ k.l }}</button></sc-for></div><sc-if value="{{ moving }}"><b>To</b><div class="x"><sc-for list="{{ accts2 }}" as="k" hint-placeholder-count="6"><button class="{{ k.cls }}" onClick="{{ k.pick }}">{{ k.l }}</button></sc-for></div></sc-if></div>
+<div class="col" style="gap: 6px"><b>Date and time</b><div class="row"><button class="btn2 grow" onClick="{{ pickDate }}">{{ tx.date }}</button><button class="btn2" onClick="{{ pickTime }}">{{ tx.time }}</button></div></div>
+<div class="col" style="gap: 4px"><label for="tx-note"><b>Note</b></label><input id="tx-note" class="inp" placeholder="Note (optional)"></div>
+<sc-if value="{{ showGrp }}"><div class="card col" style="gap: 8px"><sc-if value="{{ grpOff }}"><div class="row" style="justify-content: space-between"><span class="col grow" style="gap: 0"><b>Group</b><span class="sub">Put it on a trip or flat so everyone sees their share.</span></span><button class="btn2 sm" onClick="{{ toggleGrp }}">Add to a group</button></div></sc-if><sc-if value="{{ grpOn }}"><button class="row" style="width: 100%; min-height: 48px; justify-content: space-between" onClick="{{ toggleGrp }}" role="switch" aria-checked="true"><span class="col grow" style="gap: 0"><b>On Goa trip</b><span class="sub">Switch off to take it out of the group.</span></span><span style="width: 46px; height: 28px; border-radius: 99px; background: {{ grpSw.bg }}; position: relative; flex: none"><span style="position: absolute; top: 3px; left: {{ grpSw.x }}; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,.3)"></span></span></button><b>Who was it for?</b><div class="row wrap" style="gap: 8px"><sc-for list="{{ grpFors }}" as="k" hint-placeholder-count="4"><button class="{{ k.cls }}" onClick="{{ k.pick }}">{{ k.l }}</button></sc-for></div><span class="sub">{{ grpNote }}</span><button class="btn2 sm" style="align-self: flex-start" onClick="{{ moveGrp }}">Move to another group</button></sc-if></div></sc-if>
+<sc-if value="{{ showMore }}"><div class="col" style="gap: 8px"><button class="btn2" onClick="{{ toggleMore }}" aria-expanded="{{ moreOpen }}">{{ moreL }}</button>
+<sc-if value="{{ moreOpen }}"><div class="card col" style="gap: 8px">
+<sc-if value="{{ canEmi }}"><button class="btn2 sm" onClick="{{ toggleEmi }}" aria-expanded="{{ emiOpen }}">Convert to EMI</button><sc-if value="{{ emiOpen }}"><span class="sub">Months</span><div class="row wrap" style="gap: 8px"><sc-for list="{{ emiMonths }}" as="k" hint-placeholder-count="6"><button class="{{ k.cls }}" onClick="{{ k.pick }}">{{ k.l }}</button></sc-for></div><span class="num">{{ emiLine }}</span><button class="btn sm" onClick="{{ setEmi }}">Set up EMI</button></sc-if></sc-if>
+<button class="btn2 sm" onClick="{{ toggleRaw }}" aria-expanded="{{ rawOpen }}">{{ rawL }}</button><sc-if value="{{ rawOpen }}"><div class="col" style="gap: 4px"><span class="sub">{{ tx.src }}</span><span style="font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: var(--soft); border-radius: 12px; padding: 10px 12px; overflow-wrap: anywhere">{{ tx.raw }}</span></div></sc-if>
+<span class="sub">To merge this with another row, use Merge duplicates in Spends and pick the rows that are the same payment.</span>
+</div></sc-if></div></sc-if>
+<sc-if value="{{ err }}"><div class="note bad" role="alert">{{ err }}</div></sc-if>
+</div>
+<div class="row" style="padding: 12px 22px 18px; border-top: 1px solid var(--line); flex: none; justify-content: flex-end"><sc-if value="{{ canDel }}"><button class="btn2" style="color: var(--bad); margin-right: auto" onClick="{{ delTx }}">{{ tx.delL }}</button></sc-if><button class="btn2" onClick="{{ closeSheet }}">Cancel</button><button class="btn" style="min-width: 160px" onClick="{{ saveTx }}">{{ tx.saveL }}</button></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ storyOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; z-index: 40; background: rgba(10,6,30,.7); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box">
+<div class="hz" role="dialog" aria-label="Today's story" style="background: var(--hero); color: var(--ht); display: flex; flex-direction: column; padding: 18px 22px 24px; box-sizing: border-box; gap: 14px; width: 100%; max-width: 420px; min-height: min(680px, 92vh); border-radius: 28px">
+<div class="row" style="gap: 4px"><sc-for list="{{ segs }}" as="g" hint-placeholder-count="6"><span style="flex: 1; height: 4px; border-radius: 9px; background: {{ g.bg }}"></span></sc-for></div>
+<div class="row" style="justify-content: space-between"><span style="font-weight: 700; color: var(--hs)">SpendLog · {{ st.k }}</span><button aria-label="Close the story" onClick="{{ closeStory }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div class="col" style="flex: 1; justify-content: center; gap: 16px"><span class="mono" style="width: 72px; height: 72px; background: var(--ht); color: var(--hero)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 34px; height: 34px"><path d="{{ st.d }}"></path></svg></span><span class="h" style="font-size: 46px">{{ st.t }}</span><span style="font-size: 17px; line-height: 1.45; color: var(--hs)">{{ st.b }}</span></div>
+<button class="btna" onClick="{{ storyCta }}">{{ st.cta }}</button>
+<div class="row"><button class="btn2 grow" style="background: var(--hk); color: var(--ht)" onClick="{{ storyPrev }}">Back</button><button class="btn2 grow" style="background: var(--hk); color: var(--ht)" onClick="{{ storyNext }}">{{ storyNextL }}</button></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+<div class="toast" role="status" style="position: fixed; right: 24px; bottom: 24px; z-index: 50; background: var(--ink); color: var(--bg); padding: 14px 18px; border-radius: 14px; font-weight: 700; max-width: min(420px, calc(100% - 48px)); box-sizing: border-box">{{ toast }}</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"scheme":{"editor":"enum","options":["pop","night","clean"],"default":"pop"},"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  D() {
+    return { theme: '', screen: 'home', stack: [], coins: 1240, streak: 12, checked: false, seen: {}, story: -1, toast: '', filter: 'All', txn: null, kind: '', cat: '', also: {}, sortI: 0, paid: {}, picked: { 214: true }, mult: 1, game: 'w52', joined: { d365: true, nospend: true, roundup: true }, ctab: 'Family', done: {}, place: '', wtab: 'Mine', flip: '', chat: [], q: '', tipI: 0, read: {}, voice: 'Mix', off: { gold: true }, showKey: false, showPin: false, pin: '', aiKey: 'example-key-0000', page: 'subs', fixed: { rent: true, wifi: true }, freezes: 1, isNew: false, dir: 'out', amt: '', mer: '', items: [], disc: false, bill: false, fam: false, acct: 'HDFC Bank', acct2: 'HDFC Savings', grp: false, grpFor: 'Everyone', more: false, emiOpen: false, emi: 3, raw: false, del: false, banner: true, opt: {}, who: 'Meera', tdate: 'Tue, 29 Dec 2026', err: '', merge: false, sel: {}, allNeeds: false, showSav: false, acc: 'regalia', atab: 'Overview', spOpen: false, sp: '', showSp: false, savId: 'sav', fid: '', fv: {}, ftype: 'Bank account', fclosed: false, fnotext: false, stTitle: 'HDFC Regalia · December 2026', stab: 'Lines', mon: 0, fAcc: 0, fCat: 0, itab: 'Category', mrange: 'This month', logo: 'A' };
+  }
+  S() { return Object.assign(this.D(), this.state || {}); }
+  nav(to) {
+    const s = this.S();
+    if (['home', 'spends', 'play', 'circle', 'deals'].indexOf(to) >= 0) { this.setState({ stack: [], screen: to, story: -1, txn: null }); return; }
+    const next = { stack: s.stack.concat([s.screen]), screen: to, story: -1, txn: null };
+    if (to.indexOf('p:') === 0) { next.screen = 'page'; next.page = to.slice(2); }
+    if (to.indexOf('g:') === 0) { next.screen = 'game'; next.game = to.slice(2); }
+    this.setState(next);
+  }
+  back() { const s = this.S(); const st = s.stack.slice(); const to = st.pop() || 'home'; this.setState({ stack: st, screen: to }); }
+  say(msg, extra) {
+    clearTimeout(this.tm);
+    this.setState(Object.assign({ toast: msg }, extra || {}));
+    this.tm = setTimeout(() => this.setState({ toast: '' }), 2600);
+  }
+  earn(n, msg, extra) { const s = this.S(); this.say('+' + n + ' coins · ' + msg, Object.assign({ coins: s.coins + n }, extra || {})); }
+  componentWillUnmount() { clearTimeout(this.tm); }
+  rs(n) { return '₹' + Number(n).toLocaleString('en-IN'); }
+  IC() {
+    return {
+      home: 'M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6', list: 'M4 6h16M4 12h16M4 18h10',
+      trophy: 'M8 4h8v5a4 4 0 0 1-8 0V4zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6',
+      users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a6.5 6.5 0 0 1 3.5 5.5',
+      tag: 'M3 12V4h8l10 10-8 8L3 12zM7.5 8.5h.01', flame: 'M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z',
+      coin: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 8h6M9 11h6M9 8h2.5a2.5 2.5 0 0 1 0 5H9l4.5 4', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2zM10 20a2 2 0 0 0 4 0',
+      card: 'M3 6h18v12H3zM3 10h18M7 15h4', target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
+      repeat: 'M4 9a5 5 0 0 1 5-5h9M15 1l3 3-3 3M20 15a5 5 0 0 1-5 5H6M9 23l-3-3 3-3', bank: 'M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18',
+      flag: 'M5 21V4M5 4h11l-2 4 2 4H5', chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+      spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z',
+      trend: 'M3 17l6-6 4 4 8-8M15 7h6v6', file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', alert: 'M12 3l10 18H2L12 3zM12 10v5M12 18h.01',
+      shop: 'M4 9l1-5h14l1 5M4 9v11h16V9M9 20v-6h6v6', block: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8',
+      sliders: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M16 4v4M10 10v4M18 16v4', smile: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14a4 4 0 0 0 7 0M9 9.5h.01M15 9.5h.01',
+      gift: 'M4 10h16v10H4zM2.5 7h19v3h-19zM12 7v13M12 7c-1.5-4-6-3-4.5 0M12 7c1.5-4 6-3 4.5 0', cal: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
+      sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19',
+      up: 'M12 19V5M5 12l7-7 7 7', wallet: 'M3 7h15a3 3 0 0 1 3 3v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zM3 7l12-3v3M16.5 14h.01',
+      eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+      eyeoff: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 3l18 18'
+    };
+  }
+  baseVals() {
+    const s = this.S(), I = this.IC(), rs = (n) => this.rs(n);
+    const set = (o) => this.setState(o), nav = (to) => () => this.nav(to);
+    const theme = s.theme || (this.props || {}).scheme || 'pop';
+    const sc = s.screen, roots = ['home', 'spends', 'play', 'circle', 'deals'];
+    const isRoot = roots.indexOf(sc) >= 0;
+    const chip = (on) => (on ? 'chip on' : 'chip');
+    const soon = () => this.say('This opens its own screen in the real app');
+    const mk = (k, msg) => () => { const d = Object.assign({}, s.done); d[k] = true; this.say(msg, { done: d }); };
+    const tell = (msg) => () => this.say(msg);
+    const sbiOk = !!(s.done.sbi || s.done.sbiFix || s.done['passbookAn ATM fee the bank never texted about']);
+    const push = (to, extra) => () => set(Object.assign({ stack: s.screen === to ? s.stack : s.stack.concat([s.screen]), screen: to, story: -1, txn: null }, extra || {}));
+    const rootGo = (to, extra) => () => set(Object.assign({ stack: [], screen: to, story: -1, txn: null }, extra || {}));
+    const goAcct = (id, tab) => push('accounts', { acc: id, atab: tab || 'Overview', flip: '', spOpen: false });
+
+    // stories
+    const S0 = [
+      { l: 'Your day', d: I.sun, k: 'Yesterday', t: '₹1,460 spent', b: 'Three payments. The biggest was Zomato at ₹640. You stayed ₹365 under your daily number.', cta: 'See the spends', to: 'spends' },
+      { l: 'Wins', d: I.flame, k: 'Streak', t: s.streak + ' days in a row', b: 'Two more days and you unlock the 14-day badge and 50 coins. Bas do din aur.', cta: 'Open Play', to: 'play' },
+      { l: 'Bills', d: I.card, k: 'Heads up', t: 'HDFC bill ₹18,420', b: 'Due Friday. You have ₹42,310 on hand, so this one is easy. Late fee mat khilao bank ko.', cta: 'See the card', to: 'accounts' },
+      { l: 'Family', d: I.users, k: 'Family league', t: 'Karan leads by 40', b: 'He named all his spends before breakfast. Sort your six and you take the lead back.', cta: 'Sort my spends', to: 'sorter' },
+      { l: 'Deals', d: I.tag, k: 'Ends in 2 days', t: '60% off at Swiggy', b: 'Coupon SL60 is waiting. It would be your fourth order this week, but who is counting.', cta: 'Open Deals', to: 'deals' },
+      { l: 'Tip', d: I.spark, k: 'Aaj ka tile', t: '₹214 to savings', b: 'Chhota hai, kar do. It takes your 365 Challenge to ₹19,536.', cta: 'Pay the tile', to: 'g365' }
+    ];
+    const openStory = (i) => () => { const seen = Object.assign({}, s.seen); seen[i] = true; set({ story: i, seen: seen }); };
+    const stories = S0.map((x, i) => Object.assign({}, x, { ring: s.seen[i] ? 'var(--line)' : 'linear-gradient(135deg,var(--r1),var(--r2))', open: openStory(i) }));
+    const st = S0[s.story] || S0[0];
+    const lastStory = s.story >= S0.length - 1;
+
+    // streak
+    const week = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((l, i) => {
+      const done = i === 0 || (i === 1 && s.checked);
+      return { l: l, bg: done ? 'var(--p)' : (i === 1 ? 'var(--a)' : 'var(--soft)'), fg: done ? 'var(--pt)' : (i === 1 ? 'var(--at)' : 'var(--sub)') };
+    });
+    const checkIn = () => { if (!s.checked) this.earn(10, 'day ' + (s.streak + 1) + ' is yours', { checked: true, streak: s.streak + 1 }); };
+
+    // sorter
+    const Q = [
+      ['UPI to ravi.k', 350, 'Yesterday, 8:40 pm', 'Food'], ['BLINKIT', 612, 'Yesterday, 6:05 pm', 'Groceries'], ['IRCTC', 1240, 'Sunday, 11:20 am', 'Travel'],
+      ['POS DECATHLON', 2199, 'Saturday, 5:48 pm', 'Shopping'], ['BESCOM', 1830, 'Saturday, 9:02 am', 'Bills'], ['BookMyShow', 560, 'Friday, 7:30 pm', 'Fun']
+    ];
+    const left = Q.length - s.sortI, sorting = left > 0;
+    const cur = Q[Math.min(s.sortI, Q.length - 1)];
+    const sortCats = ['Food', 'Groceries', 'Travel', 'Shopping', 'Bills', 'Fun'].map((c) => ({ l: c, guess: c === cur[3], cls: c === cur[3] ? 'btn' : 'btn2', pick: () => this.earn(5, cur[0] + ' filed under ' + c, { sortI: s.sortI + 1 }) }));
+
+    // paid today / quests
+    const paidKeys = Object.keys(s.paid).filter((k) => s.paid[k]);
+    const paidToday = paidKeys.length > 0;
+    const N0 = [];
+    if (!sbiOk) N0.push({ d: I.alert, t: 'SBI ··1156 is ₹120 off from the bank', s: 'Since 24 December', tag: 'Find the cause', go: nav('p:passbook') });
+    N0.push({ d: I.card, t: 'HDFC Regalia bill ₹18,420', s: 'Due Friday, in 3 days', tag: 'See bill', go: goAcct('regalia') });
+    if (sorting) N0.push({ d: I.list, t: left + ' spends want a name', s: 'Tap through them in a minute', tag: '+' + left * 5, go: nav('sorter') });
+    if (!paidToday) N0.push({ d: I.cal, t: "Today's 365 tile: ₹214", s: 'Chhota hai, kar do', tag: '+20', go: nav('g365') });
+    if (!s.done.cameIn) N0.push({ d: I.up, t: '₹5,000 came in with no message', s: 'Salary, a refund or a friend paying back?', tag: 'Answer', go: mk('cameIn', 'Marked as paid back by Meera') });
+    if (!s.done.sbiStmt) N0.push({ d: I.file, t: "December's SBI statement is due", s: 'SBI does not text you about money coming in', tag: 'Get it', go: goAcct('sbi', 'Statements') });
+    if (!s.done.checkAll) N0.push({ d: I.spark, t: '3 entries look wrong', s: 'The AI check thinks they were read wrong', tag: 'Review', go: nav('p:check') });
+    if (!s.done.topup) N0.push({ d: I.smile, t: "Top up Anu's pocket money ₹850 today", s: 'It renews on the 1st', tag: 'Open', go: nav('p:kid') });
+    if (!s.done.pw) N0.push({ d: I.file, t: '1 statement could not be read', s: 'HDFC Bank, 27 December. It needs its password.', tag: 'Open', go: goAcct('bank', 'Statements') });
+    N0.push({ d: I.tag, t: '2 perks expiring soon', s: 'Swiggy SL60 ends in 2 days', tag: 'See', go: nav('deals') });
+    const needs = s.allNeeds ? N0 : N0.slice(0, 4);
+    const quests = [
+      { t: 'Check in today', s: 'Open the app once. That is it.', r: '+10', ok: s.checked, go: checkIn },
+      { t: "Name yesterday's spends", s: sorting ? left + ' to go' : 'All sorted', r: '+30', ok: !sorting, go: nav('sorter') },
+      { t: "Pay today's 365 tile", s: '₹214 into HDFC Savings', r: '+20', ok: paidToday, go: nav('g365') }
+    ].map((q) => Object.assign(q, { bg: q.ok ? 'var(--p)' : 'var(--soft)', fg: q.ok ? 'var(--pt)' : 'var(--line)' }));
+
+    // level and league
+    const lvl8 = s.coins >= 1500;
+    const levelName = lvl8 ? 'Level 8 · Pro' : 'Level 7 · Saver';
+    const levelPct = Math.max(4, Math.min(100, Math.round(((s.coins - (lvl8 ? 1500 : 1000)) / (lvl8 ? 1000 : 500)) * 100))) + '%';
+    const levelNote = lvl8 ? 'Level 8 reached. ' + (2500 - s.coins) + ' coins to Level 9.' : (1500 - s.coins) + ' coins to Level 8 · Pro';
+    const mine = 270 + (s.coins - 1240) + (s.freezes - 1) * 200;
+    const L = [{ n: 'Karan', v: 310 }, { n: 'You', v: mine }, { n: 'Anu', v: 120 }].sort((a, b) => b.v - a.v);
+    const league = L.map((p, i) => ({ rank: '#' + (i + 1), n: p.n, v: p.v, w: Math.round((p.v / L[0].v) * 100) + '%', c: p.n === 'You' ? 'var(--hn)' : 'color-mix(in srgb, var(--ht) 45%, transparent)' }));
+    const leadLine = L[0].n === 'You' ? 'You lead the family by ' + (mine - L[1].v) + ' coins' : 'Karan leads you by ' + (310 - mine) + ' coins';
+
+    // spends
+    const T = [
+      ['Today', '₹1,044 out', [
+        ['Swiggy', 'Food & Dining', 'SBI Cashback', 480, 0, '1:12 pm', { src: 'SMS', last: 'Swiggy · Food & Dining · for Karan', raw: 'Rs.480.00 spent on your SBI Credit Card ending 0918 at SWIGGY on 29-12-26. Avl Lmt Rs.21,600.00. Not you? Call 1800 000 000.' }],
+        ['Uber', 'Transport', 'HDFC Regalia', 214, 0, '9:02 am', { src: 'SMS', raw: 'Rs.214.00 spent on HDFC Bank Card x4521 at UBER INDIA on 2026-12-29:09:02:11. Avl bal Rs.2,81,580.00.' }],
+        ['UPI to ravi.k', '', 'HDFC Bank', 350, 0, '8:40 am', { src: 'SMS', raw: 'Rs.350.00 debited from A/c XX8830 to VPA ravi.k@okhdfc on 29-12-26. UPI Ref 636400001234.' }]]],
+      ['Yesterday', '₹1,460 out · ₹2,500 in', [
+        ['Zomato', 'Food & Dining', 'SBI Cashback', 640, 0, '9:15 pm', { src: 'SMS', kind: 'Split', badge: 'My share ₹320 · Dinner', bought: 'Butter chicken, Naan +1 · 1 bill', bill: true, items: [['Butter chicken', '1', '380'], ['Naan', '2', '70'], ['Lassi', '1', '120']], raw: 'Rs.640.00 spent on your SBI Credit Card ending 0918 at ZOMATO on 28-12-26.' }],
+        ['Netflix', 'Entertainment', 'SBI Cashback', 649, 0, '6:00 pm', { src: 'Email', also: { Subscription: true }, badge: 'Subscription', raw: 'Your Netflix membership has renewed. Amount charged: Rs. 649.00 to the card ending 0918.' }],
+        ['Meera paid you back', 'Lent & borrowed', 'HDFC Bank', 2500, 1, '4:22 pm', { src: 'SMS', kind: 'Paid back', raw: 'Rs.2,500.00 credited to A/c XX8830 from VPA meera.s@okicici on 28-12-26. UPI Ref 636300004321.' }],
+        ['BLINKIT', '', 'HDFC Bank', 171, 0, '11:05 am', { src: 'SMS', last: 'Blinkit · Groceries', raw: 'Rs.171.00 debited from A/c XX8830 to BLINKIT on 28-12-26.' }]]],
+      ['Saturday, 26 December', '₹24,199 out · ₹85,000 in', [
+        ['Salary', 'Income', 'HDFC Bank', 85000, 1, '10:00 am', { src: 'SMS', kind: 'Salary', raw: 'Rs.85,000.00 credited to A/c XX8830 by NEFT. Info: SALARY DEC.' }],
+        ['Rent', 'Housing', 'HDFC Bank', 22000, 0, '10:30 am', { src: 'By hand', also: { 'Fixed cost': true }, badge: 'Fixed cost' }],
+        ['Amazon refund', 'Shopping', 'Amazon Pay ICICI', 1299, 1, '2:10 pm', { src: 'Statement', kind: 'Refund', badge: 'Refund · not income', raw: 'AMZN MKTP IN REFUND 1,299.00 Cr' }],
+        ['POS DECATHLON', '', 'HDFC Regalia', 2199, 0, '5:48 pm', { src: 'SMS', raw: 'Rs.2,199.00 spent on HDFC Bank Card x4521 at POS DECATHLON on 2026-12-26:17:48:02.' }]]]
+    ];
+    const DATES = ['Tue, 29 Dec 2026', 'Mon, 28 Dec 2026', 'Sat, 26 Dec 2026'];
+    const pass = (r) => s.filter === 'All' || (s.filter === 'Needs a name' && !r[1]) || (s.filter === 'Food & Dining' && r[1] === 'Food & Dining') || (s.filter === 'Money in' && r[4]);
+    const openTx = (r, di) => () => { const x = r[6] || {}; set({ txn: r, isNew: false, dir: r[4] ? 'in' : 'out', amt: String(r[3]), mer: r[0], cat: r[1], kind: x.kind || (r[4] ? 'Income' : 'Spending'), also: Object.assign({}, x.also || {}), items: (x.items || []).map((i) => i.slice()), disc: false, bill: !!x.bill, fam: false, acct: r[2], acct2: 'HDFC Savings', grp: false, grpFor: 'Everyone', more: false, emiOpen: false, emi: 3, raw: false, del: false, banner: true, opt: {}, who: 'Meera', tdate: DATES[di] || DATES[0], err: '' }); };
+    const addNew = () => set({ txn: ['', '', 'HDFC Bank', 0, 0, 'Now', {}], isNew: true, dir: 'out', amt: '', mer: '', cat: '', kind: 'Spending', also: {}, items: [], disc: false, bill: false, fam: false, acct: 'HDFC Bank', acct2: 'HDFC Savings', grp: false, grpFor: 'Everyone', more: false, emiOpen: false, raw: false, del: false, banner: false, opt: {}, who: 'Meera', tdate: DATES[0], err: '' });
+    const rowKey = (r) => r[0] + r[5];
+    const selN = Object.keys(s.sel).filter((k) => s.sel[k]).length;
+    const days = T.map((d, di) => ({
+      label: d[0], total: d[1], rows: d[2].filter(pass).map((r) => {
+        const x = r[6] || {}, k = rowKey(r), on = !!s.sel[k];
+        return {
+          mono: r[0].charAt(0), m: r[0], sub: (r[1] || 'Needs a name') + ' · ' + r[2], meta: (x.src || 'SMS') + ' · ' + r[5], badge: x.badge || '', bought: x.bought || '',
+          amt: (r[4] ? '+' : '') + rs(r[3]), color: r[4] ? 'var(--good)' : 'var(--ink)',
+          mbg: r[1] ? 'var(--soft)' : 'var(--a)', mfg: r[1] ? 'var(--pk)' : 'var(--at)', line: on ? 'var(--p)' : 'var(--line)',
+          open: s.merge ? () => { const o = Object.assign({}, s.sel); o[k] = !o[k]; set({ sel: o }); } : openTx(r, di)
+        };
+      })
+    })).filter((d) => d.rows.length);
+    const filters = ['All', 'Needs a name', 'Food & Dining', 'Money in'].map((f) => ({ l: f, cls: chip(s.filter === f), pick: () => set({ filter: f }) }));
+
+    // payment editor
+    const t0 = s.txn || T[0][2][0], x0 = t0[6] || {};
+    const out = s.dir !== 'in', amtN = Number(s.amt) || 0, half = Math.round(amtN / 2);
+    const neutral = ['To own account', 'From own account', 'Card bill', 'For a future purchase'].indexOf(s.kind) >= 0;
+    const moving = s.kind === 'To own account' || s.kind === 'From own account';
+    const tx = {
+      title: s.isNew ? 'Add a payment' : 'Edit payment', sign: neutral ? '₹' : (out ? '−₹' : '+₹'), color: neutral ? 'var(--sub)' : (out ? 'var(--ink)' : 'var(--good)'),
+      dirNote: neutral ? 'Not spending or income' : (out ? 'Money out' : 'Money in'), merL: out ? 'Paid to' : 'From', date: s.tdate, time: s.isNew ? 'Now' : t0[5],
+      saveL: s.isNew ? 'Add' : 'Save', delL: s.del ? 'Really delete?' : 'Delete', last: x0.last || '', src: (x0.src || 'SMS') + ' · ' + s.tdate + ', ' + t0[5],
+      raw: x0.raw || 'Added by hand. There is no bank message for this one.'
+    };
+    const dirs = [['out', 'Out', 'Spending'], ['in', 'In', 'Income']].map((d) => ({ l: d[1], cls: chip(s.dir === d[0]), on: s.dir === d[0], pick: () => set({ dir: d[0], kind: d[2], also: {}, opt: {} }) }));
+    const CATS = ['Food & Dining', 'Groceries', 'Transport', 'Shopping', 'Bills & Utilities', 'Entertainment', 'Health', 'Housing', 'EMI & Loans', 'Investments', 'Income', 'Others', 'Lent & borrowed', 'Transfers', 'Gifting'];
+    const GUESS = { 'UPI to ravi.k': 'Food & Dining', BLINKIT: 'Groceries', 'POS DECATHLON': 'Shopping' };
+    const guess = !s.cat ? (GUESS[s.mer] || '') : '';
+    const txCats = CATS.map((k) => ({ l: k, cls: chip(s.cat === k), pick: () => set({ cat: k }) }));
+    const setItem = (i, j) => (e) => { const a = s.items.map((r) => r.slice()); a[i][j] = e.target.value; set({ items: a }); };
+    const itemRows = s.items.map((it, i) => ({ n: it[0], q: it[1], p: it[2], aN: 'Item ' + (i + 1) + ': what did you buy', aQ: 'Item ' + (i + 1) + ': quantity', aP: 'Item ' + (i + 1) + ': price in rupees', aX: 'Remove item ' + (i + 1), onN: setItem(i, 0), onQ: setItem(i, 1), onP: setItem(i, 2), del: () => set({ items: s.items.filter((r, k) => k !== i) }) }));
+    const listed = s.items.reduce((a, it) => a + (Number(it[1]) || 0) * (Number(it[2]) || 0), 0);
+    const billItems = s.mer === 'Swiggy' ? [['Paneer wrap', '1', '260'], ['Cold coffee', '2', '110']] : [[(s.mer || 'Item') + ' order', '1', String(amtN)]];
+    const knows = /upi|paid/i.test(s.mer) ? ['Ravi K', 'Meera', 'Dev'] : [];
+    const peopleChips = knows.map((p) => ({ l: p, pick: () => set({ kind: out ? 'Lent' : 'Paid back', cat: 'Lent & borrowed', who: p }) }));
+    const shortcuts = [['Swiggy', 'Food & Dining'], ['Uber', 'Transport'], ['Chai', 'Food & Dining'], ['Petrol', 'Transport']].map((c) => ({ l: c[0] + ' · ' + c[1], pick: () => set({ mer: c[0], cat: c[1] }) }));
+    const AUTO = { 'To own account': { mer: 'Transfer to HDFC Savings', cat: 'Transfers' }, 'From own account': { mer: 'Transfer from HDFC Savings', cat: 'Transfers' }, 'Card bill': { mer: 'HDFC Regalia card bill', cat: 'Transfers' }, 'Loan repayment': { mer: 'Car loan EMI', cat: 'EMI & Loans' }, Salary: { mer: 'Salary', cat: 'Income' }, Lent: { cat: 'Lent & borrowed' }, 'Paid back': { cat: 'Lent & borrowed' }, 'Settling up': { cat: 'Lent & borrowed' } };
+    const kindList = out ? ['Spending', 'Split', 'Lent', 'Paid for someone', 'To own account', 'Card bill', 'Loan repayment', 'Settling up'] : ['Income', 'Salary', 'Refund', 'For a future purchase', 'From own account', 'Paid back', "Part someone else's"];
+    const kinds = kindList.map((k) => ({ l: k, cls: chip(s.kind === k), pick: () => set(Object.assign({ kind: k }, AUTO[k] || {})) }));
+    const alsoList = out ? (['Card bill', 'Loan repayment', 'Settling up'].indexOf(s.kind) >= 0 ? ['Counts next month'] : ['Fixed cost', 'Counts next month', 'Subscription', 'Investment']) : ['Counts next month', 'For a goal', 'Keep out of savings bucket'];
+    const alsos = alsoList.map((k) => ({ l: k, on: !!s.also[k], cls: chip(!!s.also[k]), pick: () => { const a = Object.assign({}, s.also); a[k] = !a[k]; set({ also: a }); } }));
+    const pickOpt = (key, v) => () => { const o = Object.assign({}, s.opt); o[key] = v; set({ opt: o }); };
+    const opts = (key, list) => list.map((v) => ({ l: v, cls: chip((s.opt[key] || list[0]) === v), pick: pickOpt(key, v) }));
+    const P1 = (t, note, o, rows, sum, acts) => ({ t: t, note: note || '', opts: o || [], hasOpts: !!(o && o.length), rows: (rows || []).map((r) => ({ l: r[0], v: r[1] })), sum: sum || '', acts: (acts || []).map((a) => ({ l: a[0], go: a[1] })), hasActs: !!(acts && acts.length) });
+    const addPpl = ['Add people', tell('Opens your people, with what each one owes. You can pick from phone contacts too.')];
+    const evenly = ['Split evenly', tell('Split evenly between the people listed')];
+    const owed = ' counts as owed back to you, not as spending.';
+    const inv = s.opt.inv || 'Mutual fund';
+    const INV = {
+      'Mutual fund': ['Into which fund', 'Parag Parikh Flexi Cap · SIP ₹5,000', 'goes into funds.'], Gold: ['Into which gold or silver', 'Gold 24K · grams at the day rate', 'goes into gold.'],
+      Deposit: ['Into which RD or FD', 'HDFC RD · ₹5,000 a month', 'goes into deposits.'], Goals: ['For which goal', 'Home down payment · ₹1,86,000 of ₹8,00,000', 'goes to the goal. This becomes a transfer.'],
+      IPO: ['Into which IPO', 'Pick a name from the IPO calendar', 'is held for the IPO.'], Other: ['Into what', 'PPF, stocks, NPS...', 'goes into other investments.']
+    };
+    const KP = {
+      Split: () => P1('Who was it split with?', 'Include me is on. Add what it was for if you like, such as "Goa trip".', opts('split', ['Equal', 'Custom']), [['My share', rs(half)], [s.who, rs(amtN - half)]], rs(amtN - half) + owed, [addPpl]),
+      Lent: () => P1('Who did you lend it to?', '', [], [[s.who, rs(amtN)]], rs(amtN) + owed, [addPpl]),
+      'Paid for someone': () => P1('Who did you pay for?', '', [], [[s.who, rs(amtN)]], rs(amtN) + owed, [addPpl]),
+      'Settling up': () => P1('Who did you pay back?', '', [], [[s.who, rs(amtN)]], rs(amtN) + ' of ' + rs(amtN) + ' put down to people.', [addPpl, evenly, ['Part of it was for Splitwise', tell('Type how much of this was settled in Splitwise')]]),
+      'To own account': () => P1('Moved between your own accounts', 'Left out of spending and income. Cash counts as an account. Pick both accounts below.'),
+      'From own account': () => P1('Moved between your own accounts', 'Left out of spending and income. Cash counts as an account. Pick both accounts below.'),
+      'Card bill': () => P1('Which card got it?', 'SpendLog suggests the card payment that matches.', opts('bill', ['HDFC Regalia · 26 Dec · same amount', 'SBI Cashback · 24 Dec · ₹120 discount']), [['Bill paid for', (s.opt.bill || 'HDFC Regalia').split(' · ')[0]], ['Discount (optional), for CRED and similar', (s.opt.bill || '').indexOf('SBI') === 0 ? '₹120' : '₹0']]),
+      'Loan repayment': () => P1('Which loan is it for?', 'Amounts are filled from what each loan is due.', [], [['Car loan · up to date', rs(Math.min(amtN, 14200))], ['Personal loan · ₹2,000 behind', rs(Math.max(0, amtN - 14200))]], rs(amtN) + ' of ' + rs(amtN) + ' assigned · ₹0 not assigned', [['Fill dues', tell('Filled from the dues of each loan')], evenly]),
+      Salary: () => P1('Salary', 'Starts the spending period here, and uses this amount rather than the one in Budget.'),
+      Refund: () => P1('What is this a refund of?', s.done.refund ? rs(amtN) + ' linked to 1 purchase: Amazon, 19 December.' : 'Not linked to a purchase yet. A linked refund lowers that purchase and is not income.', [], [], '', [[s.done.refund ? 'Change' : 'Pick purchases', mk('refund', 'Linked to the Amazon order of 19 December')]]),
+      'For a future purchase': () => P1('Set aside for later', 'Waiting for the purchase - ' + rs(amtN) + ' set aside.', [], [], '', [['What did this pay for?', tell('Pick the purchase this money was for')], ['No longer needed - count as income', tell('Counted as income from today')]]),
+      'Paid back': () => P1('Who paid you back?', 'What was it for? Lunch and a cab, 20 December.', [], [[s.who, rs(amtN)]], rs(amtN) + ' of ' + rs(amtN) + ' put down to people.', [addPpl, evenly]),
+      "Part someone else's": () => P1('Whose money is in this?', '', opts('split', ['Equal', 'Custom']), [['My share', rs(half)], [s.who, rs(amtN - half)]], rs(amtN - half) + ' is theirs, so it is not your income.', [addPpl])
+    };
+    const AP = {
+      'Fixed cost': () => P1('Fixed monthly cost', 'Which fixed cost? It is ticked off as paid for this month.', opts('fc', ['Rent - ₹22,000 a month', 'Wi-Fi - ₹999 a month', 'House help - ₹3,000 a month', 'Car EMI - ₹14,200 a month'])),
+      Subscription: () => P1('Subscription', 'Which subscription? Settles the renewal due 28 December.', opts('sb', ['Netflix', 'Spotify', 'YouTube Premium', 'iCloud'])),
+      Investment: () => P1('What kind of investment?', INV[inv][0], opts('inv', Object.keys(INV)), [[INV[inv][1], rs(amtN)]], rs(amtN) + ' of ' + rs(amtN) + ' ' + INV[inv][2]),
+      'For a goal': () => P1('For which goal', '', opts('goal', ['Home down payment', 'Goa trip', 'Emergency fund']), [[s.opt.goal || 'Home down payment', rs(amtN)]]),
+      'Counts next month': () => P1('Counts next month', 'Counted against January instead of December.'),
+      'Keep out of savings bucket': () => P1('Kept out of the savings bucket', 'This money is not added to what is left for savings when the month ends.')
+    };
+    const panels = [];
+    if (KP[s.kind]) panels.push(KP[s.kind]());
+    alsoList.forEach((k) => { if (s.also[k] && AP[k]) panels.push(AP[k]()); });
+    const ACN = ['Cash', 'HDFC Bank', 'SBI', 'HDFC Savings', 'HDFC Regalia', 'SBI Cashback', 'Amazon Pay ICICI'];
+    const accts = ACN.map((a) => ({ l: a, cls: chip(s.acct === a), pick: () => set({ acct: a }) }));
+    const accts2 = ACN.map((a) => ({ l: a, cls: chip(s.acct2 === a), pick: () => set({ acct2: a }) }));
+    const GF = { Everyone: 'Split 4 ways: ' + rs(Math.round(amtN / 4)) + ' each.', 'Just mine': 'Stays yours. The group sees it, and nobody owes anything.', Choose: 'Karan and Meera, with you: ' + rs(Math.round(amtN / 3)) + ' each.', Custom: 'Type an amount for each person. Adds up to ' + rs(amtN) + '.' };
+    const grpFors = Object.keys(GF).map((g) => ({ l: g, cls: chip(s.grpFor === g), pick: () => set({ grpFor: g }) }));
+    const emiTotal = Math.round(amtN * (1 + (0.14 * s.emi) / 12)), emiEach = Math.round(emiTotal / s.emi);
+    const emiMonths = [3, 6, 9, 12, 18, 24].map((m) => ({ l: String(m), cls: chip(s.emi === m), pick: () => set({ emi: m }) }));
+    const closeTx = { txn: null, isNew: false, err: '', merge: false };
+    const saveTx = () => {
+      if (!amtN) { set({ err: 'Type an amount first.' }); return; }
+      if (s.isNew) { this.say('Added: ' + (s.mer || 'a payment') + ', ' + rs(amtN), closeTx); return; }
+      if (!t0[1] && s.cat) this.earn(5, t0[0] + ' filed under ' + s.cat, closeTx); else this.say('Saved', closeTx);
+    };
+    const delTx = () => { if (!s.del) set({ del: true }); else this.say('Deleted. It is out of every total.', closeTx); };
+
+    // 365
+    const basePaid = (n) => n <= 199 && n !== 188 && n !== 193 && n !== 197;
+    const isPaid = (n) => basePaid(n) || !!s.paid[n];
+    const open = []; for (let n = 183; n <= 224; n++) if (!isPaid(n)) open.push(n);
+    const picks = open.filter((n) => s.picked[n]);
+    const tiles = []; for (let n = 183; n <= 224; n++) {
+      const pd = isPaid(n), pk = !pd && !!s.picked[n];
+      tiles.push({ l: n * s.mult, bg: pd ? 'var(--p)' : (pk ? 'var(--a)' : 'var(--soft)'), fg: pd ? 'var(--pt)' : (pk ? 'var(--at)' : 'var(--ink)'), aria: 'Tile ' + rs(n * s.mult) + (pd ? ', paid' : pk ? ', picked' : ', open'), tap: ((m) => () => { if (isPaid(m)) return; const p = Object.assign({}, s.picked); p[m] = !p[m]; set({ picked: p }); })(n) });
+    }
+    const newSum = paidKeys.reduce((a, k) => a + Number(k), 0);
+    const pickSum = picks.reduce((a, n) => a + n, 0) * s.mult;
+    const paidCount = 196 + paidKeys.length;
+    const move = (dir) => () => {
+      const at = picks.length ? picks[0] : 214;
+      const c = dir < 0 ? open.filter((n) => n < at).pop() : open.filter((n) => n > at)[0];
+      if (!c) { this.say(dir < 0 ? 'That is the smallest open tile here' : 'That is the biggest open tile here'); return; }
+      const p = {}; p[c] = true; set({ picked: p });
+    };
+    const payPicked = () => {
+      if (!picks.length) { this.say('Tap an open tile first'); return; }
+      const p = Object.assign({}, s.paid); picks.forEach((n) => { p[n] = true; });
+      this.earn(20, rs(pickSum) + ' moved to savings', { paid: p, picked: {} });
+    };
+
+    // games
+    const G = [
+      { id: 'd365', n: '365 Challenge', d: I.cal, st: paidToday ? "Today's tile is paid" : 'Tile ₹214 today' },
+      { id: 'w52', n: '52-week ladder', d: I.trend, st: 'This week: ₹5,200', heroK: 'Saved on the ladder', heroV: '₹96,200', heroN: '37 of 52 tiles paid. All 52 comes to ₹1,37,800 by 31 December.', steps: ['A tile for every week, ₹100 to ₹5,200.', 'Pay any tile in any week.', 'SpendLog ticks it when the transfer reaches savings.'], stats: [["This week's tile", '₹5,200'], ['Left to pay', '₹41,600'], ['Reminder', 'Mondays, 9 am']], act: 'Mark this week as transferred' },
+      { id: 'nospend', n: 'No-spend days', d: I.block, st: '3-day streak', heroK: 'No-spend days this month', heroV: '9 of 12', heroN: 'Days with nothing beyond fixed costs. Your best streak is 5.', steps: ['Spend nothing beyond rent, bills and EMIs for a day.', 'Move what a day usually costs you into savings.', 'Hit your monthly target for a badge.'], stats: [['Current streak', '3 days'], ['Moved to savings', '₹10,800'], ['A day usually costs', '₹1,200']], act: 'Mark today as a no-spend day' },
+      { id: 'roundup', n: 'Round-up jar', d: I.coin, st: '₹386 in the jar', heroK: 'In the jar this week', heroV: '₹386', heroN: 'Every payment is rounded up to the next ₹50.', steps: ['Pay as usual. SpendLog rounds each payment up.', 'The difference collects in your jar.', 'Once a week, move the jar into savings.'], stats: [['Latest round-up', 'Swiggy ₹480, ₹20 to the jar'], ['Moved so far', '₹6,240'], ['Rounds up to', '₹50']], act: 'Move ₹386 to savings' },
+      { id: 'sweep', n: 'Leftover sweep', d: I.wallet, st: 'Sweep day is 5 Jan', heroK: 'Left of this month so far', heroV: '₹14,600', heroN: 'The day before salary, whatever is left goes to savings in one transfer.', steps: ['Spend within your monthly budget.', 'On sweep day SpendLog tells you what is left.', 'Move it to savings in one go.'], stats: [['Sweep day', '5 January'], ['Last month', '₹9,300 swept'], ['Best month', '₹16,850']], act: 'Remind me on sweep day' },
+      { id: 'detox', n: 'Merchant detox', d: I.shop, st: 'Cap a shop for 30 days', heroK: 'Swiggy detox, if you join', heroV: '₹2,000 cap', heroN: 'You usually spend ₹4,860 there. What you do not spend is yours to save.', steps: ['Pick a shop or category and a 30-day cap.', 'SpendLog counts every payment against it.', 'Move the difference to savings at the end.'], stats: [['Usual month', '₹4,860'], ['Your cap', '₹2,000'], ['You could save', '₹2,860']], act: 'Move the saving so far' },
+      { id: 'raise', n: 'Raise matching', d: I.up, st: 'Save a share of a raise', heroK: 'Your last raise', heroV: '₹7,000 a month', heroN: 'Save a share of it every month, before it turns into spending.', steps: ['SpendLog spots a higher salary credit.', 'Pick the share to save, say 50%.', 'Transfer it each month. Skip a month if you must.'], stats: [['Share to save', '50%'], ['Every month', '₹3,500'], ['In a year', '₹42,000']], act: 'Mark this month as transferred' }
+    ];
+    const games = G.map((g) => ({ n: g.n, d: g.d, on: !!s.joined[g.id], st: s.joined[g.id] ? g.st : 'Tap to see and join', open: nav(g.id === 'd365' ? 'g365' : 'g:' + g.id) }));
+    const g0 = G.filter((g) => g.id === s.game)[0] || G[1];
+    const gm = { heroK: g0.heroK, heroV: g0.heroV, heroN: g0.heroN, act: g0.act, steps: (g0.steps || []).map((t, i) => ({ i: i + 1, t: t })), stats: (g0.stats || []).map((x) => ({ k: x[0], v: x[1] })) };
+    const gmOn = !!s.joined[g0.id];
+    const toggleJoin = (id, name) => () => { const j = Object.assign({}, s.joined); j[id] = !j[id]; this.say(j[id] ? 'You joined ' + name : 'You left ' + name + '. Rejoin any time.', { joined: j }); };
+
+    // rewards
+    const TH = [['pop', 'Pop', 'Bold and playful', '#FF7A1A', '#FFD43B', '#FFEEDF'], ['night', 'Night', 'Dark and premium', '#0F1318', '#7CB7FF', '#FFB59E'], ['clean', 'Clean', 'Light and social', '#D92B45', '#FFE1E6', '#FFFFFF']];
+    const themes = TH.map((t) => ({ n: t[1], s: t[2], c1: t[3], c2: t[4], c3: t[5], on: theme === t[0], line: theme === t[0] ? 'var(--p)' : 'var(--line)', tag: theme === t[0] ? 'In use' : 'Use', use: () => this.say(t[1] + ' look is on', { theme: t[0] }) }));
+    const badges = [['First week', '7-day streak', 1], ['Deal hunter', 'Used 5 coupons', 1], ['Zero day', 'A no-spend day', 1], ['Two weeks', s.streak >= 14 ? '14-day streak' : (14 - s.streak) + ' days to go', s.streak >= 14], ['Budget boss', 'Finish a month under plan', 0], ['Family champ', 'Win the league', 0]].map((b) => ({ n: b[0], s: b[1], bg: b[2] ? 'var(--a)' : 'var(--soft)', fg: b[2] ? 'var(--at)' : 'var(--line)' }));
+    const buyFreeze = () => { if (s.coins < 200) { this.say('You need 200 coins for a freeze'); return; } this.say('Streak freeze bought. 200 coins spent.', { coins: s.coins - 200, freezes: s.freezes + 1 }); };
+
+    // circle
+    const ctabs = ['Family', 'Groups', 'People'].map((t) => ({ l: t, cls: chip(s.ctab === t), pick: () => set({ ctab: t }) }));
+    const mark = (k, msg) => () => { const d = Object.assign({}, s.done); d[k] = true; this.say(msg, { done: d }); };
+    const pocket = 650 + (s.done.topup ? 500 : 0);
+    const groups = [
+      { mono: 'G', n: 'Goa trip', s: '4 people · 12 to 16 January · synced with Trippin', tag: 'Active', line: 'You get back ₹3,150', color: 'var(--good)', who: 'Dev owes you ₹2,100 · Sana owes you ₹1,050 · total ₹48,200', act: s.done.goa ? 'Reminder sent' : 'Remind everyone to settle', do: mark('goa', 'Reminder sent to Dev and Sana') },
+      { mono: 'F', n: 'Flatmates', s: '3 people · every month', tag: 'Active', line: s.done.flat ? 'All settled' : 'You owe ₹840', color: 'var(--ink)', who: 'Electricity and Wi-Fi for December', act: s.done.flat ? 'Settled' : 'Settle ₹840', do: mark('flat', 'Settled with Sana. No money moved in SpendLog.') }
+    ];
+    const people = [
+      ['M', 'Meera', 'Lunch and a cab, 20 December', '₹2,500', 1, 'meera'], ['D', 'Dev', 'Goa flights', '₹3,900', 1, 'dev'], ['S', 'Sana', 'December electricity', '₹840', 0, 'sana']
+    ].map((p) => ({ mono: p[0], n: p[1], s: p[2], amt: p[3], color: p[4] ? 'var(--good)' : 'var(--ink)', cls: s.done[p[5]] ? 'btn2' : 'btn', act: s.done[p[5]] ? (p[4] ? 'Nudged' : 'Settled') : (p[4] ? 'Nudge ' + p[1] : 'Settle up'), do: mark(p[5], p[4] ? 'Nudge sent to ' + p[1] : 'Settled with ' + p[1]) }));
+
+    // deals
+    const PL = {
+      Swiggy: ['Coupon SL60, then SBI Cashback', '60% off up to ₹120, plus 5% back on the card. About ₹145 saved on a ₹500 order.'],
+      Amazon: ['Amazon Pay ICICI', '5% back as Amazon Pay balance. No coupon needed.'],
+      'Petrol pump': ['SBI Cashback', 'Fuel surcharge is waived, up to ₹100 a month. You have ₹38 of that left.'],
+      Croma: ['HDFC Regalia', 'No coupon found. Regalia gives you 47 days to pay and 4 reward points per ₹150.']
+    };
+    const hit = Object.keys(PL).filter((k) => k.toLowerCase() === s.place.trim().toLowerCase())[0];
+    const places = Object.keys(PL).map((k) => ({ l: k, pick: () => set({ place: k }) }));
+    const coupons = [['S', '60% off up to ₹120', 'Swiggy · from your screenshot', 'SL60', '2 days left'], ['M', '₹300 off on ₹1,499', 'Myntra · from an email', 'MYN300', '5 days left'], ['U', '25% off 3 rides', 'Uber · from an SMS', 'RIDE25', 'Ends today']]
+      .map((c) => ({ mono: c[0], t: c[1], src: c[2], code: c[3], left: c[4], cls: s.done[c[3]] ? 'btn2' : 'btn', act: s.done[c[3]] ? 'Copied' : 'Copy', copy: mark(c[3], c[3] + ' copied') }));
+
+    // hub
+    const hub = [['Wealth', I.trend, 'wealth'], ['Accounts & cards', I.card, 'accounts'], ['Budget', I.target, 'budget'], ['Subscriptions', I.repeat, 'p:subs'], ['Loans & EMIs', I.bank, 'p:loans'], ['Savings goals', I.flag, 'p:goals'], ['Insights', I.chart, 'insights'], ['Ask AI', I.spark, 'ask'], ['Rewards', I.gift, 'rewards'], ['Entries to check', I.alert, 'p:check'], ['Merchants', I.shop, 'p:merchants'], ['Kid mode', I.smile, 'p:kid'], ['Blocked', I.block, 'p:blocked'], ['Settings', I.sliders, 'settings']]
+      .map((t) => ({ l: t[0], d: t[1], go: nav(t[2]) }));
+
+    // wealth
+    const W = {
+      Mine: ['Split by kind. Gold and silver are counted at today\'s rate.', 'Add an investment', [['MF', 'Mutual funds', '6 funds · 3 SIPs', '₹5,12,400', '+18.4%'], ['Au', 'Gold and silver', '22.5 g gold · 150 g silver', '₹1,78,900', '+9.1%'], ['FD', 'Deposits', '2 FDs · 1 RD', '₹1,20,000', '7.1% a year'], ['IP', 'IPOs', '1 applied', '₹31,000', 'Waiting to list']]],
+      Funds: ['One fund needs a look: it is behind its category for a year.', 'Add a fund', [['PP', 'Parag Parikh Flexi Cap', 'SIP ₹10,000 on the 7th', '₹2,18,300', '+21.2%'], ['UT', 'UTI Nifty 50 Index', 'SIP ₹5,000 on the 10th', '₹1,42,700', '+16.8%'], ['AX', 'Axis Small Cap', 'Lagging its category', '₹86,400', '+6.3%'], ['HD', 'HDFC Mid-Cap', 'SIP paused', '₹65,000', '+19.0%']]],
+      Gold: ['Today is a good day to buy: gold is 1.8% under its 30-day average.', 'Add gold or silver', [['24', 'Gold 24K', 'IBJA rate today', '₹13,420', 'per gram'], ['22', 'Gold 22K', 'IBJA rate today', '₹12,293', 'per gram'], ['Ag', 'Silver', 'IBJA rate today', '₹178', 'per gram'], ['Au', 'You hold', '22.5 g gold · 150 g silver', '₹1,78,900', 'SIP ₹2,000']]],
+      IPOs: ['Mainboard and SME. Grey-market premium is a rumour, not a promise.', 'Mark one as applied', [['OP', 'Open now', '2 mainboard · 1 SME', '3', 'closing this week'], ['UP', 'Upcoming', 'Opens in January', '5', 'price bands out'], ['AP', 'You applied', 'Waiting to list on 2 January', '₹31,000', '1 lot']]],
+      Deposits: ['Closes by itself when it matures.', 'Add a deposit', [['FD', 'HDFC FD', 'Matures March 2027', '₹75,000', '7.25%'], ['FD', 'SBI FD', 'Matures August 2026', '₹25,000', '6.8%'], ['RD', 'Post office RD', '₹2,000 a month', '₹20,000', '6.7%']]],
+      Goals: ['A cost, a date and a monthly plan, with funds linked.', 'Add a goal', [['H', 'Home down payment', 'By 2030 · ₹18,000 a month', '₹4,10,000', 'of ₹25 L'], ['A', "Anu's college", 'By 2038 · ₹6,000 a month', '₹1,96,000', 'of ₹40 L']]],
+      Advice: ['Written by AI from your holdings. Read it as a second opinion.', 'Ask for fresh advice', [['1', 'Axis Small Cap is lagging', 'Behind its category for 4 quarters', 'Review', ''], ['2', 'Your home goal is short', '₹3,000 more a month closes the gap', 'Plan', ''], ['3', 'Gold is 21% of your money', 'Above the 10 to 15% most planners suggest', 'Note', '']]]
+    };
+    const w0 = W[s.wtab] || W.Mine;
+    const wtabs = Object.keys(W).map((t) => ({ l: t, cls: chip(s.wtab === t), pick: () => set({ wtab: t }) }));
+    const wrows = w0[2].map((r) => ({ mono: r[0], t: r[1], s: r[2], r: r[3], rs: r[4] }));
+
+    // accounts
+    const A = [
+      { id: 'regalia', kind: 'card', n: 'HDFC Regalia', bank: 'HDFC Bank', net: 'VISA', last: '4521', lim: 300000, owed: 18420, cyc: 6240, st: '12th', due: '1st', fl: '47 days', bill: '₹18,420', billNote: 'Due in 3 days', dueLine: 'Bill due 1 Jan · 3d', bg: 'var(--hero)', fg: 'var(--ht)', num: '4521 0000 0000 4521', exp: '08/29' },
+      { id: 'sbic', kind: 'card', n: 'SBI Cashback', bank: 'SBI Card', net: 'VISA', last: '0918', lim: 100000, owed: 78400, cyc: 11240, st: '24th', due: '12th', fl: '19 days', bill: '₹67,160', billNote: 'Due in 14 days', dueLine: 'Bill due 12 Jan · 14d', bg: 'var(--ink)', fg: 'var(--bg)', num: '4000 0000 0000 0918', exp: '11/28' },
+      { id: 'icici', kind: 'card', n: 'Amazon Pay ICICI', bank: 'ICICI Bank', net: 'VISA', last: '7702', lim: 150000, owed: 6300, cyc: 6300, st: '5th', due: '23rd', fl: '33 days', bill: 'Paid', billNote: 'Nothing due until 23 January', dueLine: 'No bill due', bg: 'var(--a)', fg: 'var(--at)', num: '4000 0000 0000 7702', exp: '02/30' },
+      { id: 'bank', kind: 'bank', n: 'HDFC Bank', last: '8830', bal: 31870, ob: '₹28,400 on 1 Dec · +₹87,500 in · −₹84,030 out · 96 payments', ifsc: 'HDFC0000123' },
+      { id: 'sbi', kind: 'bank', n: 'SBI', last: '1156', bal: 8240, ob: '₹12,000 on 1 Dec · +₹2,400 in · −₹6,160 out · 14 payments', ifsc: 'SBIN0000456' },
+      { id: 'cash', kind: 'cash', n: 'Cash', last: '', bal: 2200, ob: '₹4,000 on 20 Dec · −₹1,800 out · 6 payments' },
+      { id: 'sav', kind: 'bank', n: 'HDFC Savings', last: '3307', bal: 186000, ob: '₹1,74,000 on 1 Dec · +₹12,000 in · 9 payments', ifsc: 'HDFC0000123' }
+    ];
+    const savId = s.savId || 'sav';
+    const cards = A.filter((c) => c.kind === 'card').map((c) => {
+      const pct = Math.round((c.owed / c.lim) * 100);
+      return {
+        n: c.n, bank: c.bank, net: c.net, last: c.last, pct: Math.max(4, pct) + '%', dueLine: c.dueLine, usedL: 'Used ' + rs(c.owed), availL: rs(c.lim - c.owed) + ' available', limL: 'Limit ' + rs(c.lim), barL: rs(c.owed) + ' used of a ' + rs(c.lim) + ' limit, ' + rs(c.lim - c.owed) + ' available', bg: c.bg, fg: c.fg,
+        front: s.flip !== c.id, back: s.flip === c.id, num: c.num, exp: c.exp, eyeL: 'Show card details for ' + c.n, backL: 'Hide card details for ' + c.n,
+        capNote: pct >= 70 ? pct + '% of the limit is used' : '', capC: 'var(--bad)',
+        cap2: c.bill === 'Paid' ? 'Bill paid · ' + rs(c.cyc) + ' spent this cycle' : 'Bill ' + c.bill + ' · ' + c.billNote.toLowerCase() + ' · ' + rs(c.cyc) + ' spent since statement',
+        flip: () => { if (s.flip === c.id) set({ flip: '' }); else this.say('Vault PIN accepted. Hides again in 60 seconds.', { flip: c.id }); },
+        open: goAcct(c.id)
+      };
+    });
+    const wtiles = A.filter((a) => a.kind !== 'card' && a.id !== savId).map((a) => {
+      const off = a.id === 'sbi' && !sbiOk;
+      return { mono: a.n.charAt(0), n: a.n, last: a.last ? '··' + a.last : 'In hand', amt: rs(a.bal), note: off ? '₹120 off · find the cause' : (a.kind === 'cash' ? 'Counted on Sunday' : 'Matches the bank'), noteC: off ? 'var(--bad)' : 'var(--sub)', go: off ? nav('p:passbook') : goAcct(a.id) };
+    });
+    const unfiled = s.acc === 'unfiled';
+    const a0 = A.filter((a) => a.id === s.acc)[0] || A[0];
+    const isCard = !unfiled && a0.kind === 'card', isBank = !unfiled && a0.kind !== 'card';
+    const acChips = A.map((a) => ({ l: a.n + (a.last ? ' ··' + a.last : ''), cls: chip(!unfiled && a0.id === a.id), pick: () => set({ acc: a.id, atab: 'Overview', flip: '', spOpen: false }) }));
+    const acRows = A.map((a) => ({ mono: a.n.charAt(0), n: a.n + (a.last ? ' ··' + a.last : ''), s: a.kind === 'card' ? 'Credit card · ' + rs(a.lim - a.owed) + ' available' : (a.kind === 'cash' ? 'Cash' : (a.id === savId ? 'Savings account' : 'Bank account')), amt: a.kind === 'card' ? rs(a.owed) + ' owed' : rs(a.bal), line: !unfiled && a0.id === a.id ? 'var(--p)' : 'var(--line)', pick: () => set({ acc: a.id, atab: 'Overview', flip: '', spOpen: false }) }));
+    const card0 = cards.filter((c) => c.n === a0.n)[0] || cards[0];
+    const drift = a0.id === 'sbi' && !sbiOk;
+    const ac = {
+      title: unfiled ? 'Not on an account' : a0.n + (a0.last ? ' ··' + a0.last : ''),
+      sub: unfiled ? '1 statement SpendLog could not place' : (isCard ? 'Credit card · ' + a0.net + ' · ' + a0.bank : (a0.kind === 'cash' ? 'Cash · counts as an account' : 'Bank account' + (a0.id === savId ? ' · savings, not counted in money on hand' : ''))),
+      bal: drift ? '₹8,360' : rs(a0.bal || 0), balNote: drift ? 'Bank said ₹8,240 on 24 December · ₹120 off' : (a0.kind === 'cash' ? 'What should be in your wallet' : 'Matches the bank as of today, 9:10 am'), balC: drift ? 'var(--bad)' : 'var(--sub)'
+    };
+    const TABS = unfiled ? ['Statements'] : (a0.kind === 'cash' ? ['Overview'] : ['Overview', 'Statements', 'Details']);
+    const atab = TABS.indexOf(s.atab) >= 0 ? s.atab : TABS[0];
+    const atabs = TABS.map((t) => ({ l: t, cls: chip(atab === t), pick: () => set({ atab: t }) }));
+    const goForm = (id) => () => { const a = A.filter((x) => x.id === id)[0]; set({ stack: s.stack.concat([s.screen]), screen: 'acctform', txn: null, fid: id || '', fv: {}, ftype: a ? (a.kind === 'card' ? 'Credit card' : (a.kind === 'cash' ? 'Cash' : 'Bank account')) : 'Bank account', fclosed: false, fnotext: id === 'sbi', showSp: false, sp: '' }); };
+    const openStmt = (title, tab) => () => set({ stack: s.stack.concat([s.screen]), screen: 'stmt', txn: null, stTitle: title, stab: tab || 'Lines' });
+    const O = (k, v, note, acts, bar, vc) => ({ k: k, v: v, note: note || '', bar: bar || '', vc: vc || 'var(--ink)', acts: (acts || []).map((x) => ({ l: x[0], go: x[1] })), hasActs: !!(acts && acts.length) });
+    let ov = [];
+    if (isCard) {
+      const pct = Math.round((a0.owed / a0.lim) * 100), emi = a0.id === 'regalia';
+      ov = [
+        O('Owed on this card', rs(a0.owed), 'of ' + rs(a0.lim) + ' limit · ' + rs(a0.cyc) + ' spent since statement', [], Math.max(3, pct) + '%'),
+        O('Available now', rs(a0.lim - a0.owed), "From your bank's SMS · 2 h ago. A newer message takes over by itself.", [['Update', tell('Type what your bank app shows as available, as of now or the end of a day')]], '', pct >= 70 ? 'var(--bad)' : 'var(--ink)'),
+        O('Dates', 'Statement ' + a0.st + ' · Due ' + a0.due, 'Float: ' + a0.fl + ' to pay for something bought today', [['Change', goForm(a0.id)]]),
+        O('Latest bill', a0.bill, a0.billNote, [['See the statement', openStmt(a0.n + ' · December 2026')]]),
+        O('EMIs on this card', emi ? '1 running' : 'None', emi ? 'iPhone 15 · 4 of 12 paid · ₹43,336 left · next ₹5,417 due 5 Jan' : 'No EMIs running on this card.', [['Add an EMI you already have', tell('Add the months, the monthly amount and how many are paid')]], emi ? '33%' : ''),
+        O('Payments', 'This statement cycle', '', [['Open', rootGo('spends')]])
+      ];
+    } else if (!unfiled) {
+      ov = [
+        O('Should have', drift ? '₹8,360' : rs(a0.bal), a0.ob, [[a0.kind === 'cash' ? 'Check against wallet' : 'Check against bank', tell(drift ? '₹120 less than expected — likely a payment SpendLog has not seen.' : 'Matches — nothing missing.')], ['Change', tell('Set a new starting balance, as of now or the end of a day')], ['Stop tracking', tell('Stops counting a balance for this account')]]),
+        O('Passbook', drift ? '₹120 off from the bank since 24 December' : 'Every row, with the running balance', '', [['Open', nav('p:passbook')]], '', drift ? 'var(--bad)' : 'var(--ink)')
+      ];
+      if (a0.kind === 'bank') ov.push(O('Savings account', a0.id === savId ? 'This is my savings account' : 'Not the savings account', 'Kept out of money on hand. Only one account can be the savings account. Savings games pay into it.', [[a0.id === savId ? 'Unmark' : 'Make this my savings account', () => this.say(a0.id === savId ? 'No savings account now. Savings games need one.' : a0.n + ' is now your savings account', { savId: a0.id === savId ? 'none' : a0.id })]]));
+      ov.push(O('Pocket money', 'Off', 'For an account someone else spends from, like a child without UPI. Give it a monthly limit and a day it renews.', [['Make this pocket money', tell('Set whose it is, the monthly limit and the day it renews')]]));
+      if (a0.id === 'bank') ov.push(O('Debit cards on it', 'HDFC Debit ··6612 · RuPay', 'This account is where their spending is counted.'));
+      ov.push(O('Payments', 'This month', '', [['Open', rootGo('spends')]]));
+    }
+    const pw = !!s.done.pw;
+    const ST = {
+      regalia: [['December 2026', [['HDFC Regalia statement, 13 Nov – 12 Dec', 'Read', '12 Dec · HDFC Bank · 45 lines · 2 added, 42 already known', 'Statement says ₹18,420, SpendLog had ₹17,580.', 2]]], ['November 2026', [['HDFC Regalia statement, 13 Oct – 12 Nov', 'Read', '12 Nov · HDFC Bank · 38 lines · 0 added, 38 already known', '', 0]]]],
+      sbic: [['December 2026', [['SBI Card e-statement', 'Read', '24 Dec · SBI Card · 61 lines · 3 added, 58 already known', '', 3]]]],
+      icici: [['December 2026', [['Amazon Pay ICICI statement', 'Read', '5 Dec · ICICI Bank · 22 lines · 0 added, 22 already known', '', 0]]]],
+      bank: [['December 2026', [['HDFC Bank account statement (bank)', pw ? 'Read' : 'Locked', pw ? '27 Dec · HDFC Bank · 96 lines · 1 added, 95 already known' : '27 Dec · The PDF needs its password', '', pw ? 1 : 0]]]],
+      sbi: [['November 2026', [['SBI account statement (bank)', 'Read', '30 Nov · SBI · 18 lines · 2 added, 16 already known', '', 2]]]],
+      unfiled: s.done.unfiled ? [] : [['December 2026', [['Credit card statement ··3391', 'Unknown card', '18 Dec · No card of yours ends in 3391', '', 0]]]]
+    };
+    const BADGE = { Read: ['var(--good)', 'var(--bg)'], Locked: ['var(--a)', 'var(--at)'], 'Unknown card': ['var(--p)', 'var(--pt)'], 'Could not open': ['var(--bad)', 'var(--bg)'] };
+    const stGroups = (ST[unfiled ? 'unfiled' : a0.id] || []).map((g) => ({
+      m: g[0], rows: g[1].map((r) => {
+        const acts = r[1] === 'Read' ? [['Open', openStmt(r[0])], ['Compare with app', openStmt(r[0], 'Compare')]] : (r[1] === 'Locked' ? [['Add the password', () => set({ spOpen: true })], ['Read again', tell('Still locked. Add the password first.')]] : [['Pick the account', () => this.say('Filed under Amazon Pay ICICI. 22 lines read.', { done: Object.assign({}, s.done, { unfiled: true }), acc: 'icici', atab: 'Statements' })]]);
+        if (r[4]) acts.push(['Undo ' + r[4], tell('Took back the ' + r[4] + ' payments this statement added')]);
+        acts.push(['Forget', tell('Forgotten. Its payments stay in your ledger.')]);
+        if (r[1] !== 'Read') acts.push(['Block', tell('Blocked. Statements like this are ignored from now on.')]);
+        return { t: r[0], badge: r[1], bbg: BADGE[r[1]][0], bfg: BADGE[r[1]][1], sub: r[2], sub2: r[3], acts: acts.map((x) => ({ l: x[0], go: x[1] })) };
+      })
+    }));
+    const pwSet = isCard || a0.id === 'sbi' || pw;
+    const savePw = () => { if (!s.sp) { this.say('Type the password first'); return; } this.say(a0.id === 'bank' ? 'Password saved. The statement opened and 1 payment was added.' : 'Password saved, encrypted. It is never shown again.', { done: Object.assign({}, s.done, { pw: true }), spOpen: false, sp: '', showSp: false }); };
+    const unlocked = !!s.done.unlocked;
+    const vaultRows = (isCard ? [['Card number', a0.num], ['Expires', a0.exp], ['Name on card', 'RIYA SHARMA'], ['Note', 'Example details']] : [['Account number', '5010 0000 00' + a0.last], ['IFSC', a0.ifsc || ''], ['Account holder', 'Riya Sharma']]).map((r) => ({ l: r[0], v: r[1] }));
+    const FT = ['Bank account', 'Credit card', 'Debit card', 'UPI', 'Cash'];
+    const f0 = A.filter((a) => a.id === s.fid)[0];
+    const fIsCard = s.ftype === 'Credit card', fIsDebit = s.ftype === 'Debit card', fIsBank = s.ftype === 'Bank account', fCash = s.ftype === 'Cash';
+    const fld = (id, l, ph, def, mode) => ({ id: 'f-' + id, l: l, ph: ph, mode: mode || 'text', v: s.fv[id] !== undefined ? s.fv[id] : (def || ''), on: (e) => { const v = Object.assign({}, s.fv); v[id] = e.target.value; set({ fv: v }); } });
+    const fields = [fld('name', 'Name it', 'Salary account', f0 ? f0.n : '')];
+    if (!fCash) { fields.push(fld('bank', 'Bank name', 'HDFC Bank', f0 ? (f0.bank || 'HDFC Bank') : '')); fields.push(fld('last', 'Last digits', '1377', f0 ? f0.last : '', 'numeric')); }
+    if (fIsCard || fIsDebit) fields.push(fld('net', 'Network', 'Visa, Mastercard, RuPay', f0 && f0.net ? 'Visa' : ''));
+    if (fIsCard) { fields.push(fld('lim', 'Credit limit (₹)', '200000', f0 && f0.lim ? String(f0.lim) : '', 'numeric')); fields.push(fld('st', 'Statement day', '18', f0 && f0.st ? String(parseInt(f0.st, 10)) : '', 'numeric')); fields.push(fld('due', 'Due day', '7', f0 && f0.due ? String(parseInt(f0.due, 10)) : '', 'numeric')); }
+    const sw = (on) => ({ bg: on ? 'var(--p)' : 'var(--line)', x: on ? '21px' : '3px' });
+    const SL = [['SWIGGY BANGALORE', 'Already known', '10 Dec · Swiggy · Spending', '−₹480'], ['UBER INDIA SYSTEMS', 'Already known', '9 Dec · Uber · Spending', '−₹214'], ['CROMA KORAMANGALA', 'Added', '6 Dec · Croma · Spending', '−₹640'], ['FUEL SURCHARGE WAIVER', 'Not counted', '5 Dec · A reversal, not a payment', '+₹38'], ['AMZN MKTP IN', 'Not sure', '2 Dec · Could be your ₹1,299 Amazon order', '−₹1,299'], ['PAYMENT RECEIVED THANK YOU', 'Already known', '1 Dec · Card bill', '+₹16,240']];
+    const LB = { 'Already known': ['var(--soft)', 'var(--ink)'], Added: ['var(--good)', 'var(--bg)'], 'Not sure': ['var(--a)', 'var(--at)'], 'Not counted': ['var(--line)', 'var(--ink)'] };
+    const stLines = SL.map((r, i) => {
+      const b = s.done['sl' + i] || r[1], open = b === 'Not sure';
+      return { t: r[0], badge: b, bbg: LB[b][0], bfg: LB[b][1], sub: r[2], amt: r[3], open: open, add: () => this.say('Added to your ledger', { done: Object.assign({}, s.done, (() => { const o = {}; o['sl' + i] = 'Added'; return o; })()) }), skip: () => this.say('Left out', { done: Object.assign({}, s.done, (() => { const o = {}; o['sl' + i] = 'Not counted'; return o; })()) }) };
+    });
+    const stabs = ['Lines', 'Compare', 'What was read'].map((t) => ({ l: t === 'Lines' ? 'Lines (45)' : (t === 'Compare' ? 'Compare with app' : t), cls: chip(s.stab === t), pick: () => set({ stab: t }) }));
+    const rawRows = ['10/12/2026  SWIGGY BANGALORE  480.00 Dr', '09/12/2026  UBER INDIA SYSTEMS  214.00 Dr', '06/12/2026  CROMA KORAMANGALA  640.00 Dr', '05/12/2026  FUEL SURCHARGE WAIVER  38.00 Cr', '02/12/2026  AMZN MKTP IN  1,299.00 Dr', '01/12/2026  PAYMENT RECEIVED THANK YOU  16,240.00 Cr'].map((t, i) => ({ n: i + 1, t: t }));
+
+    // budget
+    const cats = [['Food and eating out', 8200, 10000], ['Groceries', 5140, 7000], ['Travel', 3010, 3000], ['Shopping', 9520, 8000], ['Fun', 1120, 3000]].map((c) => {
+      const p = Math.round((c[1] / c[2]) * 100);
+      return { n: c[0], v: rs(c[1]) + ' of ' + rs(c[2]), w: Math.min(100, p) + '%', c: p > 100 ? 'var(--bad)' : 'var(--p)', over: p > 100 ? 'Over by ' + rs(c[1] - c[2]) : '' };
+    });
+    const FX = [['rent', 'Rent', 'Paid on 26 December', 22000], ['wifi', 'Wi-Fi', 'Paid on 3 December', 999], ['maid', 'House help', 'Due on the 1st', 3000], ['emi', 'Car EMI', 'Due on the 5th', 14200]];
+    const fixed = FX.map((f) => ({ n: f[1], s: s.fixed[f[0]] ? 'Paid' : f[2], a: rs(f[3]), on: !!s.fixed[f[0]], bg: s.fixed[f[0]] ? 'var(--p)' : 'var(--soft)', fg: s.fixed[f[0]] ? 'var(--pt)' : 'var(--line)', deco: s.fixed[f[0]] ? 'line-through' : 'none', tick: () => { const x = Object.assign({}, s.fixed); x[f[0]] = !x[f[0]]; set({ fixed: x }); } }));
+    const fixedLeft = rs(FX.reduce((a, f) => a + (s.fixed[f[0]] ? 0 : f[3]), 0));
+    const bigPays = [[T[2][2][1], 2, 'Housing · 26 Dec', '₹22,000'], [T[2][2][3], 2, 'Needs a name · 26 Dec', '₹2,199'], [T[1][2][0], 1, 'Food & Dining · 28 Dec · your part of ₹640', '₹320']].map((b) => ({ m: b[0][0], s: b[2], a: b[3], open: openTx(b[0], b[1]) }));
+
+    // generic pages
+    const P = {
+      subs: ['Subscriptions', 'Every month', '₹2,847', '7 subscriptions. That is ₹34,164 a year.', '', [['Coming up', [['N', 'Netflix', 'Renews tomorrow · SBI Cashback', '₹649', '', 'Tomorrow', 'Pause it', 'Paused'], ['S', 'Spotify', 'Renews 4 January · shared with Karan', '₹119', '', '', 'Mark as paid', 'Paid'], ['Y', 'YouTube Premium', 'Free trial ends 6 January', '₹129', '', 'Trial', 'Cancel before it charges', 'Cancelled']]], ['Found for you', [['i', 'iCloud+', 'Three payments that look like a subscription', '₹75', '', 'New', 'Track it', 'Tracking']]], ['All', [['J', 'JioFiber', 'Monthly · HDFC Bank', '₹999', ''], ['A', 'Amazon Prime', 'Yearly · renews in August', '₹1,499', ''], ['C', 'Cult.fit', 'Every 3 months', '₹2,400', '']]]]],
+      loans: ['Loans & EMIs', 'Every month', '₹24,650', '₹6,19,250 still to pay across 3.', '38%', [['Loans', [['H', 'Car loan · HDFC', 'EMI 19 of 60 · next on 5 January', '₹14,200', '₹5,82,000 left', '', 'Mark as paid', 'Paid'], ['P', 'Personal loan', 'EMI 9 of 12', '₹7,500', '₹22,500 left', '3 to go', 'Close it early', 'Asked the bank']]], ['Card EMIs', [['i', 'iPhone on HDFC Regalia', 'EMI 4 of 9 · no extra cost', '₹2,950', '₹14,750 left', '', 'See the plan', 'Opened']]]]],
+      goals: ['Savings goals', 'Put aside so far', '₹1,86,000', 'Across 3 goals. ₹12,500 needed this month.', '46%', [['Your goals', [['G', 'Goa trip', '₹48,000 of ₹60,000 · by March', '80%', '', '', 'Add ₹1,000', 'Added ₹1,000'], ['M', 'MacBook', '₹88,000 of ₹1,40,000 · by June', '63%', '', '', 'Add ₹1,000', 'Added ₹1,000'], ['E', 'Emergency fund', '₹50,000 of ₹2,00,000', '25%', '', 'Slow', 'Add ₹1,000', 'Added ₹1,000']]]]],
+      passbook: ['Passbook', 'SBI ··1156 · SpendLog expects', sbiOk ? '₹8,240' : '₹8,360', sbiOk ? 'Matches the bank as of today.' : 'Bank said ₹8,240 on 24 December. The figures part there: ₹120 off.', '', (sbiOk ? [] : [['Find the cause', [['1', 'An ATM fee the bank never texted about', '24 December · explains the whole gap', '₹120', '', 'Most likely', 'Add it', 'Fixed'], ['2', 'A UPI payment counted twice', '23 December · explains ₹100 of it', '₹100', '', '', 'Look at it', 'Looked']]]]).concat([['Latest', [['U', 'UPI to Chai Point', 'Today, 8:10 am', '₹60 out', sbiOk ? '₹8,240' : '₹8,360'], ['B', 'Bank app said ₹8,240', '24 December · checkpoint · hold to remove', '', '', sbiOk ? 'Matches' : '₹120 off']]], ['Earlier', [['C', 'Came in without a text', '18 December', '₹2,400 in', '', '', 'Explain it', 'Explained'], ['S', 'Started fresh on 1 December', 'Starting balance', '₹12,000', ''], ['A', 'Add a checkpoint', 'Type what the bank app shows today', '', '', '', 'Add checkpoint', 'Added']]]])],
+      vault: ['Card vault', 'Locked with one PIN', '4 cards', 'Kept encrypted. CVV is never stored. Unlocks for 5 minutes.', '', [['Inside', [['H', 'HDFC Regalia', s.done.unlocked ? '4521 0000 0000 4521 · 08/29' : 'Locked', '', '', '', 'Copy the number', 'Copied'], ['S', 'SBI Cashback', s.done.unlocked ? '4000 0000 0000 0918 · 11/28' : 'Locked', '', '', '', 'Copy the number', 'Copied']]]]],
+      check: ['Entries to check', 'Daily AI check', '3 look wrong', 'Checked this morning at 6 am.', '', [['Look at these', [['D', 'Duplicate: Uber ₹214', 'Logged twice at 9:02 am', '', '', 'Duplicate', 'Delete one', 'Deleted'], ['?', 'Wrong amount: BigBasket', 'The SMS says ₹1,440. The entry says ₹144.', '', '', 'Amount', 'Fix it', 'Fixed'], ['O', 'Not a payment', 'An OTP message was read as a ₹5,000 spend', '', '', 'Not real', 'Delete it', 'Deleted']]]]],
+      merchants: ['Merchants', 'Your top place this month', 'Swiggy', '11 orders · ₹4,860 · about ₹442 each.', '', [['December', [['S', 'Swiggy', '11 orders', '₹4,860', ''], ['A', 'Amazon', '6 payments', '₹7,320', ''], ['B', 'BigBasket', '4 payments', '₹5,140', ''], ['U', 'Uber', '14 rides', '₹3,010', ''], ['Z', 'Zomato', '5 orders', '₹2,480', '']]]]],
+      blocked: ['Blocked', 'Kept out of your ledger', '3 rules', 'Block an account, a statement, or messages with certain words.', '', [['Rules', [['A', 'Old salary account ··2210', 'A whole account', '', '', '', 'Unblock', 'Unblocked'], ['W', 'Messages with "pre-approved loan"', 'Words in a message', '', '', '', 'Unblock', 'Unblocked'], ['S', 'Kotak statements', 'All statements for an account', '', '', '', 'Unblock', 'Unblocked']]]]],
+      kid: ['Kid mode', "Anu's pocket money", rs(pocket) + ' left', 'Of ₹1,500. Renews on 1 January.', Math.round((pocket / 1500) * 100) + '%', [['This month', [['C', 'Canteen', 'Today', '₹60', ''], ['B', 'Book fair', 'Saturday', '₹340', ''], ['N', 'Got from Nani', '22 December', '+₹500', '']]], ['What Anu sees', [['M', 'Money', 'What is left, and a big button to add a spend', '', ''], ['A', 'Analytics', 'Day by day, and where it went', '', ''], ['S', 'Settings', 'Password and look', '', '']]]]]
+    };
+    const p0 = P[s.page] || P.subs;
+    const pg = { heroK: p0[1], heroV: p0[2], heroN: p0[3], bar: p0[4], pin: s.page === 'vault', secs: p0[5].map((sec) => ({ t: sec[0], rows: sec[1].map((r) => { const k = s.page + r[1]; return { mono: r[0], t: r[1], s: r[2], r: r[3], rs: r[4], tag: r[5] || '', act: r[6] || '', actL: s.done[k] ? r[7] : r[6], cls: s.done[k] ? 'btn2' : 'btn', do: mark(k, r[7] || 'Done') }; }) })) };
+    const titles = { me: 'Everything', wealth: 'Wealth', accounts: 'Accounts & cards', budget: 'Budget', insights: 'Insights', ask: 'Ask AI', notifs: 'Notifications', settings: 'Settings', rewards: 'Rewards', g365: '365 Challenge', game: g0.n, sorter: 'Name your spends', page: p0[0], acctform: f0 ? 'Edit account' : 'Add an account', stmt: 'Statement' };
+
+    // insights
+    const MO = [
+      ['December 2026', '₹33,150', '₹4,200 less than November', 'var(--good)', '₹87,500', '+₹54,350', '₹1,143', 'over 29 days', '118', 'Shopping', '₹9,520'],
+      ['November 2026', '₹37,350', '₹2,900 more than October', 'var(--bad)', '₹85,000', '+₹47,650', '₹1,245', 'over 30 days', '131', 'Food & Dining', '₹10,940'],
+      ['October 2026', '₹34,450', '₹1,100 less than September', 'var(--good)', '₹85,000', '+₹50,550', '₹1,111', 'over 31 days', '124', 'Shopping', '₹8,870']
+    ];
+    const m0 = MO[Math.min(s.mon, MO.length - 1)];
+    const stats = [['Spent', m0[1], m0[2], m0[3]], ['Received', m0[4], 'Salary and 3 others', 'var(--sub)'], ['Net', m0[5], 'more in than out', 'var(--sub)'], ['Average a day', m0[6], m0[7], 'var(--sub)'], ['Payments', m0[8], 'this month', 'var(--sub)'], ['Top category', m0[9], m0[10], 'var(--sub)']].map((x) => ({ k: x[0], v: x[1], n: x[2], c: x[3] }));
+    const FA = ['All accounts', 'HDFC Bank', 'HDFC Regalia', 'SBI Cashback', 'Cash'], FC = ['All categories', 'Food & Dining', 'Shopping', 'Groceries', 'Uncategorised'];
+    const hasFilter = !!(s.fAcc || s.fCat);
+    const dayBars = [38, 22, 61, 12, 44, 80, 30, 18, 52, 100, 26, 40, 48, 34].map((h, i) => ({ h: h + '%', c: i === 13 ? 'var(--a)' : 'var(--p)' }));
+    const split = [['Shopping', 29, '₹9,520', 'var(--p)', '+18%', 'var(--bad)'], ['Food & Dining', 25, '₹8,200', 'var(--a)', '−25%', 'var(--good)'], ['Groceries', 16, '₹5,140', 'var(--r2)', '+4%', 'var(--sub)'], ['Transport', 9, '₹3,010', 'var(--good)', '−23%', 'var(--good)'], ['Other', 21, '₹7,280', 'var(--sub)', '−6%', 'var(--good)']].map((c) => ({ n: c[0], f: c[1], v: c[2], c: c[3], ch: c[4], chc: c[5] }));
+    const weekdays = [['M', 40], ['T', 35], ['W', 52], ['T', 44], ['F', 100], ['S', 86], ['S', 61]].map((d) => ({ l: d[0], h: Math.round(d[1] * 0.8) + '%', c: d[1] === 100 ? 'var(--p)' : 'var(--soft)' }));
+    const byAcct = [['SBI Cashback', 38, '₹12,600'], ['HDFC Regalia', 27, '₹8,950'], ['HDFC Bank', 24, '₹7,960'], ['Cash', 7, '₹2,320'], ['Amazon Pay ICICI', 4, '₹1,320']].map((a) => ({ n: a[0], w: Math.round((a[1] / 38) * 100) + '%', v: a[2] }));
+    const IT = {
+      Category: ['Spend by category', [['Shopping', 100, '₹9,520 · 29%'], ['Food & Dining', 86, '₹8,200 · 25%'], ['Groceries', 54, '₹5,140 · 16%'], ['Transport', 32, '₹3,010 · 9%'], ['Others', 30, '₹2,861 · 8%'], ['Bills & Utilities', 28, '₹2,650 · 8%'], ['Entertainment', 19, '₹1,769 · 5%']]],
+      Merchant: ['₹33,150 across 41 merchants', [['Swiggy ×11', 100, '₹4,860'], ['Amazon ×6', 87, '₹4,210'], ['BigBasket ×5', 72, '₹3,480'], ['Uber ×14', 54, '₹2,610'], ['Decathlon ×1', 45, '₹2,199']]],
+      'vs last': ['This month ₹33,150 · Last month ₹37,350 · Change −₹4,200', [['Shopping', 53, '+₹1,450'], ['Food & Dining', 100, '−₹2,740'], ['Transport', 32, '−₹890'], ['Health', 23, 'new · ₹620'], ['Gifting', 60, 'stopped · was ₹1,640']]]
+    };
+    const itabs = Object.keys(IT).map((t) => ({ l: t, cls: chip(s.itab === t), pick: () => set({ itab: t }) }));
+    const i0 = IT[s.itab] || IT.Category;
+    const irows = i0[1].map((r) => ({ n: r[0], w: r[1] + '%', v: r[2] }));
+    const mranges = ['This month', '3 months', '6 months', '12 months', 'All time'].map((r) => ({ l: r, cls: chip(s.mrange === r), pick: () => set({ mrange: r }) }));
+    const months = [['Jul', 70, 85], ['Aug', 82, 85], ['Sep', 64, 85], ['Oct', 69, 85], ['Nov', 75, 85], ['Dec', 66, 88]].map((m) => ({ l: m[0], h: Math.round(m[1] * 0.76) + '%', h2: Math.round(m[2] * 0.76) + '%' }));
+    const tips = ['Friday is your expensive day: 31% of the week goes out then, mostly on eating out.', 'Three subscriptions overlap. Spotify and YouTube Premium both play music. Dropping one saves ₹1,428 a year.', 'You spend 22% less in weeks when you check in every day. Bas, aate raho.'];
+    const rules = [['Eating out under ₹10,000', 'On track', '₹8,200 of ₹10,000', 82], ['Shopping under ₹8,000', 'Over', '₹9,520 of ₹8,000 - over the cap', 100], ['Move ₹15,000 to savings', 'Watch', '₹12,000 moved so far', 80]].map((r) => ({ t: r[0], st: r[1], n: r[2], w: r[3] + '%', bg: r[1] === 'Over' ? 'var(--bad)' : (r[1] === 'Watch' ? 'var(--a)' : 'var(--good)'), fg: r[1] === 'Watch' ? 'var(--at)' : 'var(--bg)' }));
+
+    // ask
+    const QA = [['How much did I spend eating out?', 'You spent ₹8,200 on eating out in December across 16 orders. That is ₹1,300 less than November.', 'Looked up: 16 payments in Food'], ['Top 5 merchants this month', 'Amazon ₹7,320, BigBasket ₹5,140, Swiggy ₹4,860, Uber ₹3,010 and Zomato ₹2,480.', 'Looked up: 118 payments in December'], ['How is my budget going?', '₹14,600 is free with 8 days left, which is ₹1,825 a day. Shopping is over its limit by ₹1,520.', 'Looked up: budget and category limits'], ['How much is left on my loans?', '₹6,19,250 across the car loan, the personal loan and the iPhone EMI. The personal loan ends in 3 months.', 'Looked up: 3 loans']];
+    const ask = (q, a, look) => () => set({ chat: s.chat.concat([{ q: q, a: a, look: look }]), q: '' });
+    const prompts = QA.map((x) => ({ q: x[0], ask: ask(x[0], x[1], x[2]) }));
+
+    // notifications
+    const N = [
+      [I.flame, 'play', '9:00 pm', ['Your streak is sweating', 'Day 13 is one tap away. Do not make the flame cry.'], ['Streak toot jayegi!', 'Bas ek tap. Day 13 pakka karo.'], ['Keep your streak going', 'Check in today to reach day 13.']],
+      [I.list, 'spends', '1:14 pm', ['Fourth Swiggy order this week', 'Your kitchen misses you. ₹480 logged under Food.'], ['Phir se Swiggy?', 'Is hafte ka chautha order. ₹480 Food mein likh diya.'], ['₹480 at Swiggy, logged', 'That is 4 food orders this week. ₹1,800 is left in Food.']],
+      [I.card, 'accounts', '10:00 am', ['HDFC wants ₹18,420 by Friday', 'Pay on time and the bank earns nothing extra from you.'], ['Bill aa gaya: ₹18,420', 'Friday tak bhar do. Late fee mat khilao bank ko.'], ['HDFC card bill: ₹18,420', 'Due Friday. You have enough on hand to pay in full.']],
+      [I.cal, 'g365', '9:00 am', ['Tile ₹214 is feeling ignored', 'Send it to savings. It is less than a pizza.'], ['Aaj ka tile: ₹214', 'Chhota hai, kar do.'], ["Today's 365 tile is ₹214", 'Transfer it to HDFC Savings to stay on pace.']],
+      [I.users, 'circle', '8:40 am', ['Karan just took the lead', 'He is 40 coins ahead. Are you going to allow that?'], ['Karan aage nikal gaya', '40 coins ka farak. Chalo, lead wapas lo.'], ['Family league update', 'Karan leads by 40 coins. Naming six spends puts you ahead.']],
+      [I.tag, 'deals', 'Yesterday', ['A coupon is about to expire', 'Swiggy SL60 ends in 2 days. Use it or wave goodbye.'], ['Coupon jaane wala hai', 'Swiggy SL60, sirf 2 din baaki.'], ['Coupon ending soon', 'Swiggy SL60 gives 60% off and ends in 2 days.']],
+      [I.repeat, 'p:subs', 'Yesterday', ['Netflix renews tomorrow', 'Still watching, or just paying? ₹649.'], ['Kal Netflix ₹649 katega', 'Dekh rahe ho ya bas bhar rahe ho?'], ['Netflix renews tomorrow', '₹649 on SBI Cashback. Pause it if you are not using it.']]
+    ];
+    const vIdx = { Cheeky: 3, Hinglish: 4, Coach: 5 }, vNames = ['Cheeky', 'Hinglish', 'Coach'];
+    const notifs = N.map((n, i) => {
+      const col = s.voice === 'Mix' ? 3 + (i % 3) : vIdx[s.voice];
+      return { d: n[0], when: n[2], t: n[col][0], b: n[col][1], v: vNames[col - 3], bg: s.read[i] ? 'var(--bg)' : 'var(--card)', go: () => { const r = Object.assign({}, s.read); r[i] = true; this.setState({ read: r }); this.nav(n[1]); } };
+    });
+    const hasUnread = Object.keys(s.read).length < N.length;
+    const voices = ['Mix', 'Cheeky', 'Hinglish', 'Coach'].map((v) => ({ l: v === 'Mix' ? 'A mix of all three' : v, cls: chip(s.voice === v), pick: () => set({ voice: v }) }));
+    const toggles = [['story', 'Morning story', '8 am. Yesterday in 30 seconds.'], ['streak', 'Streak rescue', '9 pm, only if you have not checked in'], ['spend', 'Spend pings', 'Right after a payment is read'], ['bills', 'Bills and renewals', 'Three days before, and on the day'], ['deals', 'Deals about to expire', 'At most one a day'], ['family', 'Family and groups', 'When someone pays, joins or overtakes you'], ['gold', 'A good day to buy gold', 'Only when the rate dips']]
+      .map((t) => ({ t: t[1], s: t[2], on: !s.off[t[0]], bg: s.off[t[0]] ? 'var(--line)' : 'var(--p)', x: s.off[t[0]] ? '3px' : '21px', flip: () => { const o = Object.assign({}, s.off); o[t[0]] = !o[t[0]]; set({ off: o }); } }));
+
+    const tabs = [['home', 'Home', I.home], ['spends', 'Spends', I.list], ['play', 'Play', I.trophy], ['circle', 'Circle', I.users], ['deals', 'Deals', I.tag]].map((t) => ({
+      l: t[1], d: t[2], cls: sc === t[0] ? 'tab on' : 'tab', go: nav(t[0]),
+      bub: t[0] === 'play' ? 'width: 48px; height: 48px; margin-top: -22px; background: var(--a); color: var(--at); box-shadow: 0 0 0 5px var(--card)' : 'width: 30px; height: 28px'
+    }));
+
+    return {
+      themeClass: 'app t-' + theme, coins: s.coins.toLocaleString('en-IN'), streak: s.streak, toast: s.toast, soon: soon,
+      isRoot: isRoot, isSub: !isRoot && sc !== 'login' && sc !== 'perm', subTitle: titles[sc] || '', back: () => this.back(),
+      isHome: sc === 'home', isSpends: sc === 'spends', isPlay: sc === 'play', isCircle: sc === 'circle', isDeals: sc === 'deals', isMe: sc === 'me', isWealth: sc === 'wealth', isAccounts: sc === 'accounts', isBudget: sc === 'budget', isPage: sc === 'page', isInsights: sc === 'insights', isAsk: sc === 'ask', isNotifs: sc === 'notifs', isSettings: sc === 'settings', isRewards: sc === 'rewards', isG365: sc === 'g365', isGame: sc === 'game', isSorter: sc === 'sorter', isLogin: sc === 'login', isPerm: sc === 'perm',
+      goHome: nav('home'), goMe: nav('me'), goRewards: nav('rewards'), goNotifs: nav('notifs'), goBudget: nav('budget'), goDeals: nav('deals'), goCircle: nav('circle'), goAccounts: nav('accounts'), goWealth: nav('wealth'), goSorter: nav('sorter'), goPlay: nav('play'), goKid: nav('p:kid'), goPassbook: nav('p:passbook'), goMerchants: nav('p:merchants'), goBlocked: nav('p:blocked'),
+      logOut: () => this.setState({ stack: [], screen: 'login' }), toPerm: () => this.setState({ stack: [], screen: 'perm' }),
+      tabs: tabs, stories: stories, hasUnread: hasUnread,
+      week: week, canCheckIn: !s.checked, checkIn: checkIn, streakNote: s.checked ? 'Checked in. Come back tomorrow for day ' + (s.streak + 1) + '.' : 'Best so far: 21 days. Check in to keep it alive.',
+      leadLine: leadLine,
+      hasSort: sorting, sortLine: left + ' spends want a name', filters: filters, days: days, checkMsgs: () => this.say('Checked your messages. Nothing new since 1:12 pm.'),
+      sorting: sorting, sortDone: !sorting, sortCount: 'Spend ' + Math.min(s.sortI + 1, Q.length) + ' of ' + Q.length, sortPct: Math.round((s.sortI / Q.length) * 100) + '%', sq: { m: cur[0], amt: rs(cur[1]), when: cur[2], src: 'Read from a bank SMS' }, sortCats: sortCats, sortSkip: () => set({ sortI: s.sortI + 1 }),
+      levelName: levelName, levelPct: levelPct, levelNote: levelNote, quests: quests, games: games, league: league,
+      saved365: rs((19322 + newSum) * s.mult), multLabel: 'Multiplier ×' + s.mult, cycleMult: () => { const m = [1, 2, 5, 10]; set({ mult: m[(m.indexOf(s.mult) + 1) % 4] }); }, tilesNote: paidCount + ' of 365 tiles paid. All of them is ' + rs(66795 * s.mult) + ' by 31 December.', tilesPct: Math.round((paidCount / 365) * 100) + '%',
+      pickLine: picks.length ? rs(pickSum) + (picks.length > 1 ? ' for ' + picks.length + ' tiles' : '') : 'Nothing picked', payLabel: picks.length ? 'I transferred ' + rs(pickSum) + ' · +20 coins' : 'Pick a tile to pay', smaller: move(-1), bigger: move(1), payPicked: payPicked, tiles: tiles, leave365: toggleJoin('d365', '365 Challenge'),
+      gm: gm, gmOn: gmOn, gmOff: !gmOn, gmToggle: toggleJoin(g0.id, g0.n), gmAct: () => this.earn(20, 'nice one'),
+      themes: themes, badges: badges, freezes: s.freezes, buyFreeze: buyFreeze,
+      ctabs: ctabs, cFamily: s.ctab === 'Family', cGroups: s.ctab === 'Groups', cPeople: s.ctab === 'People', pocketLine: rs(pocket) + ' left of ₹1,500 · renews on 1 January', pocketPct: Math.min(100, Math.round((pocket / 1500) * 100)) + '%', topUp: mark('topup', 'Topped up Anu with ₹500'), addMember: soon,
+      askPaid: !s.done.paidAsk, paidYes: mark('paidAsk', 'Added: Dev paid ₹900 for scooters. Your share is ₹225.'), paidNo: mark('paidAsk', 'Noted. Nothing today.'), groups: groups, newGroup: soon, joinGroup: () => this.say('Point the camera at a group QR, or type its code'), people: people, otherPaid: soon,
+      place: s.place, onPlace: (e) => set({ place: e.target.value }), places: places, hasAnswer: s.place.trim().length > 0, answerT: hit ? PL[hit][0] : 'SBI Cashback', answerB: hit ? PL[hit][1] : 'No coupon found for this place. SBI Cashback gives you 5% back online and 1% in a shop.', coupons: coupons, reviewCoupons: () => this.say('3 coupons read from your screenshots are ready to review'), addCoupon: () => this.say('Pick a screenshot. AI reads the code and the expiry.'),
+      hub: hub,
+      wtabs: wtabs, wrows: wrows, wNote: w0[0], wActL: w0[1], wAct: soon,
+      cats: cats, fixed: fixed, editBudget: soon,
+      pg: pg, pin: s.pin, onPin: (e) => set({ pin: e.target.value.replace(/[^0-9]/g, '').slice(0, 6) }), pinType: s.showPin ? 'text' : 'password', pinEye: s.showPin ? 'Hide PIN' : 'Show PIN', pinIcon: s.showPin ? I.eyeoff : I.eye, togglePin: () => set({ showPin: !s.showPin }), unlockL: s.done.unlocked ? 'Unlocked for 5 minutes' : 'Unlock', unlock: () => { if (s.pin.length < 4) { this.say('Type your 4 to 6 digit PIN'); return; } mark('unlocked', 'Vault unlocked for 5 minutes')(); },
+      dayBars: dayBars, split: split, months: months, tip: tips[s.tipI % tips.length], nextTip: () => set({ tipI: s.tipI + 1 }), rules: rules,
+      chat: s.chat, prompts: prompts, q: s.q, onQ: (e) => set({ q: e.target.value }), sendQ: () => { if (s.q.trim()) ask(s.q.trim(), 'In the real app this is answered from your ledger. Try one of the questions above to see an example answer.', 'Looked up: nothing yet')(); },
+      notifs: notifs, voice: s.voice === 'Mix' ? 'a mix of all three' : s.voice, readAll: () => { const r = {}; N.forEach((n, i) => { r[i] = true; }); set({ read: r }); },
+      voices: voices, sampleT: notifs[1].t, sampleB: notifs[1].b, toggles: toggles,
+      aiKey: s.aiKey, onKey: (e) => set({ aiKey: e.target.value }), keyType: s.showKey ? 'text' : 'password', keyEye: s.showKey ? 'Hide password' : 'Show password', keyIcon: s.showKey ? I.eyeoff : I.eye, toggleKey: () => set({ showKey: !s.showKey }),
+      needs: needs, needNote: N0.length + (N0.length === 1 ? ' thing' : ' things'), needsMore: N0.length > 4 && !s.allNeeds, needsMoreL: 'Show ' + (N0.length - 4) + ' more', showNeeds: () => set({ allNeeds: true }),
+      bigPays: bigPays, fixedLeft: fixedLeft, wtiles: wtiles, savAmt: s.showSav ? '₹1,86,000' : '₹ • • • •', savNote: s.showSav ? 'Savings · not counted · tap to hide' : 'Savings · tap to show', toggleSav: () => set({ showSav: !s.showSav }), goSav: goAcct('sav'),
+      goSubs: nav('p:subs'), goLoans: nav('p:loans'), goGoals: nav('p:goals'), goInsights: nav('insights'), goAsk: nav('ask'), goCheck: nav('p:check'), goPeople: rootGo('circle', { ctab: 'People' }), goFamily: rootGo('circle', { ctab: 'Family' }), goRegalia: goAcct('regalia'), goSbic: goAcct('sbic'), goIcici: goAcct('icici'), goGold: push('wealth', { wtab: 'Gold' }), goFunds: push('wealth', { wtab: 'Funds' }),
+      addByHand: addNew, mergeOn: !!s.merge, mergeOff: !s.merge, mergeLine: selN ? selN + ' selected' : 'Pick the rows that are the same payment', startMerge: () => set({ merge: true, sel: {} }), cancelMerge: () => set({ merge: false, sel: {} }),
+      doMerge: () => { if (selN < 2) { this.say('Pick at least two rows'); return; } this.say(selN + ' rows merged into one payment', { merge: false, sel: {} }); },
+      sheetOpen: !!s.txn, tx: tx, amt: s.amt, onAmt: (e) => set({ amt: e.target.value.replace(/[^0-9.]/g, '').slice(0, 9), err: '' }), mer: s.mer, onMer: (e) => set({ mer: e.target.value }), dirs: dirs,
+      hasLast: !s.isNew && s.banner && !!x0.last, useLast: () => { const p = (x0.last || '').split(' · '); this.say('Filled in like last time', { banner: false, mer: p[0], cat: p[1] || s.cat, fam: p.length > 2 }); }, dropLast: () => set({ banner: false }),
+      hasGuess: !!guess, guessL: 'Suggested: ' + guess, useGuess: () => set({ cat: guess }), txCats: txCats, limitNote: out && s.acct === 'SBI Cashback' ? 'SBI Cashback has ₹21,600 of its credit limit left.' : '',
+      showPaidFor: out && !neutral, itemRows: itemRows, addItem: () => set({ items: s.items.concat([['', '1', '']]) }), hasItems: s.items.length > 0, listedLine: rs(listed) + ' of ' + rs(amtN) + ' listed',
+      discOpen: !!s.disc, toggleDisc: () => set({ disc: !s.disc }), hasBill: !!s.bill, noBill: !s.bill, attach: () => this.say(s.isNew ? 'Bill attached. It is saved when you add the payment.' : 'Bill attached', { bill: true }), dropBill: () => set({ bill: false }),
+      readBill: () => this.say('Read ' + billItems.length + (billItems.length === 1 ? ' product' : ' products') + ' from the bill', { items: billItems }),
+      hasPeople: peopleChips.length > 0, peopleChips: peopleChips, isGift: out && s.cat === 'Gifting', giftL: s.done.gift ? 'For Meera' : 'Who was the gift for?', giftBtn: s.done.gift ? 'Change' : 'Pick', pickGift: mk('gift', 'Gift marked for Meera'),
+      showFam: out && !neutral, famL: s.fam ? 'For Karan ' + rs(half) + ', Anu ' + rs(amtN - half) : 'For family?', famBtn: s.fam ? 'Change' : 'Pick', toggleFam: () => set({ fam: !s.fam }),
+      shortcuts: shortcuts, saveShortcut: () => this.say(s.mer ? 'Saved "' + s.mer + '" as a shortcut' : 'Type who it was paid to first'),
+      kinds: kinds, alsos: alsos, panels: panels, accts: accts, accts2: accts2, moving: moving, acctL: moving ? 'From' : 'Account', pickDate: tell('Opens the calendar'), pickTime: tell('Opens the clock'),
+      showGrp: out, grpOn: !!s.grp, grpOff: !s.grp, toggleGrp: () => set({ grp: !s.grp }), grpSw: sw(!!s.grp), grpFors: grpFors, grpNote: GF[s.grpFor] || '', moveGrp: tell('Pick another group: Flatmates, or a new one'),
+      showMore: !s.isNew, moreOpen: !!s.more, toggleMore: () => set({ more: !s.more }), moreL: s.more ? 'Hide more' : 'More: EMI, the original message, merging',
+      canEmi: out, emiOpen: !!s.emiOpen, toggleEmi: () => set({ emiOpen: !s.emiOpen }), emiMonths: emiMonths, emiLine: 'Each month ' + rs(emiEach) + ' · Total ' + rs(emiTotal) + ' · Extra ' + rs(emiTotal - amtN) + ' at 14% a year',
+      setEmi: () => this.say('EMI set up: ' + s.emi + ' months of ' + rs(emiEach), closeTx), rawOpen: !!s.raw, toggleRaw: () => set({ raw: !s.raw }), rawL: s.raw ? 'Hide the original message' : 'See the original message',
+      err: s.err, canDel: !s.isNew, delTx: delTx, saveTx: saveTx, closeSheet: () => set(closeTx),
+      cards: cards, card0: card0, cardOne: isCard ? [card0] : [], isCard: isCard, isBank: isBank, unfiled: unfiled, acChips: acChips, acRows: acRows, hasUnfiled: !s.done.unfiled, unfiledCls: chip(unfiled), pickUnfiled: () => set({ acc: 'unfiled', atab: 'Statements' }),
+      ac: ac, atabs: atabs, tOverview: atab === 'Overview', tStatements: atab === 'Statements', tDetails: atab === 'Details', ov: ov, canRm: !unfiled && a0.kind !== 'cash', notUnfiled: !unfiled, editAcct: goForm(a0.id),
+      rmAcct: tell('14 payments are filed under it. Removing keeps them without an account. To move them, merge it into another account from Edit.'), blockAcct: tell('Blocking ignores its messages and statements from now on. Removed payments do not come back.'),
+      addAccount: goForm(''), sync: tell('Read 2 of 2 statements from your mailbox. 14 payments added, 1 on an unknown card.'), startFresh: tell('Balances reset to today. Undo is in the passbook.'),
+      dueStmt: !unfiled && a0.id === 'sbi' && !s.done.sbiStmt, readMail: mk('sbiStmt', 'Read 1 of 1. 3 payments added.'), noStmt: mk('sbiStmt', 'Okay. SpendLog asks again in January.'),
+      stGroups: stGroups, stEmpty: stGroups.length === 0, pwL: pwSet ? 'Set' : 'Not set', pwBtn: pwSet ? 'Change' : 'Add', spOpen: !!s.spOpen, toggleSp: () => set({ spOpen: !s.spOpen }),
+      sp: s.sp, onSp: (e) => set({ sp: e.target.value }), spType: s.showSp ? 'text' : 'password', spEye: s.showSp ? 'Hide password' : 'Show password', spIcon: s.showSp ? I.eyeoff : I.eye, toggleSpEye: () => set({ showSp: !s.showSp }), savePw: savePw,
+      unlocked: unlocked, locked: !unlocked, vaultRows: vaultRows, vaultT: isCard ? 'Card details' : 'Account details', copyNum: tell('Copied'), lock: () => set({ done: Object.assign({}, s.done, { unlocked: false }), pin: '' }),
+      isAcctForm: sc === 'acctform', form: { title: f0 ? 'Edit account' : 'Add an account', note: f0 ? 'The name is yours to choose. The bank name is what incoming messages are matched against.' : 'For anything your bank does not text you about. Most accounts appear on their own the first time a bank texts you.', saveL: f0 ? 'Save' : 'Add' },
+      fEdit: !!f0, ftypes: FT.map((t) => ({ l: t, cls: chip(s.ftype === t), pick: () => set({ ftype: t }) })), fields: fields, fIsCard: fIsCard, fIsDebit: fIsDebit, fIsBank: fIsBank,
+      drawsOn: opts('draw', ['Nothing — it stands on its own', 'HDFC Bank', 'SBI']), sharesWith: opts('share', ['Nothing — a limit of its own', 'HDFC Regalia', 'SBI Cashback', 'Amazon Pay ICICI']), mergeInto: opts('merge', ['HDFC Bank ··8830', 'SBI ··1156', 'HDFC Savings ··3307']),
+      noText: sw(!!s.fnotext), noTextOn: !!s.fnotext, toggleNoText: () => set({ fnotext: !s.fnotext }), closedSw: sw(!!s.fclosed), closedOn: !!s.fclosed, toggleClosed: () => set({ fclosed: !s.fclosed }),
+      doMergeAcct: tell('Merged. Its payments moved across and it is recognised under both names.'), delAcct: tell('14 payments are filed under it. Tap again to delete anyway, or keep it.'),
+      saveForm: () => { this.back(); this.say(f0 ? 'Saved' : 'Added. It is in your accounts now.'); },
+      isStmt: sc === 'stmt', stTitle: s.stTitle, stabs: stabs, sLines: s.stab === 'Lines', sCompare: s.stab === 'Compare', sRaw: s.stab === 'What was read', stLines: stLines, rawRows: rawRows,
+      billL: s.done.billFix ? '₹18,420 bill total, entered by hand' : '₹18,420 bill total, read from the statement', billBtn: s.done.billFix ? 'Change' : 'Not right?', billFix: mk('billFix', 'Type the total yourself. SpendLog uses yours.'),
+      waived: !!s.done.waive, notWaived: !s.done.waive, waive: mk('waive', '₹214 marked as covered by cashback'), openPdf: tell('Opens the PDF in your PDF app'), cmpOpen: openTx(T[0][2][1], 0),
+      monL: m0[0], prevMon: () => { if (s.mon < MO.length - 1) set({ mon: s.mon + 1 }); else this.say('The preview has three months. The app goes back to April 2026.'); }, nextMon: () => { if (s.mon > 0) set({ mon: s.mon - 1 }); else this.say('That is the newest month'); },
+      stats: stats, fAccL: FA[s.fAcc], fCatL: FC[s.fCat], cycleAcc: () => set({ fAcc: (s.fAcc + 1) % FA.length }), cycleCat: () => set({ fCat: (s.fCat + 1) % FC.length }), hasFilter: hasFilter, clearF: () => set({ fAcc: 0, fCat: 0 }),
+      weekdays: weekdays, byAcct: byAcct, itabs: itabs, irows: irows, iNote: i0[0], isMerch: s.itab === 'Merchant', mranges: mranges,
+      isLgA: s.logo === 'A', isLgB: s.logo === 'B', isLgC: s.logo === 'C', lgA: s.logo === 'A' ? 'var(--p)' : 'var(--line)', lgB: s.logo === 'B' ? 'var(--p)' : 'var(--line)', lgC: s.logo === 'C' ? 'var(--p)' : 'var(--line)',
+      pickLgA: () => set({ logo: 'A' }), pickLgB: () => set({ logo: 'B' }), pickLgC: () => set({ logo: 'C' }),
+      storyOpen: s.story >= 0, st: st, segs: S0.map((x, i) => ({ bg: i <= s.story ? 'var(--hn)' : 'var(--hk)' })), closeStory: () => set({ story: -1 }), storyCta: () => this.nav(st.to), storyNextL: lastStory ? 'Done' : 'Next',
+      storyPrev: () => { if (s.story > 0) openStory(s.story - 1)(); }, storyNext: () => { if (lastStory) set({ story: -1 }); else openStory(s.story + 1)(); }
+    };
+  }
+  renderVals() {
+    const v = this.baseVals(), s = this.S(), I = this.IC();
+    const at = s.screen === 'page' ? 'p:' + s.page : s.screen;
+    const jump = (to) => () => {
+      const next = { stack: [], screen: to, story: -1, txn: null };
+      if (to.indexOf('p:') === 0) { next.screen = 'page'; next.page = to.slice(2); }
+      this.setState(next);
+    };
+    const item = (l, d, to) => ({ l: l, d: d, cls: at === to ? 'nv on' : 'nv', go: jump(to) });
+    v.side = [
+      { t: '', items: [item('Home', I.home, 'home'), item('Spends', I.list, 'spends'), item('Play', I.trophy, 'play'), item('Circle', I.users, 'circle'), item('Deals', I.tag, 'deals')] },
+      { t: 'Money', items: [item('Wealth', I.trend, 'wealth'), item('Accounts & cards', I.card, 'accounts'), item('Budget', I.target, 'budget'), item('Subscriptions', I.repeat, 'p:subs'), item('Loans & EMIs', I.bank, 'p:loans'), item('Savings goals', I.flag, 'p:goals')] },
+      { t: 'Insights', items: [item('Insights', I.chart, 'insights'), item('Merchants', I.shop, 'p:merchants'), item('Entries to check', I.alert, 'p:check')] },
+      { t: 'You', items: [item('Ask AI', I.spark, 'ask'), item('Rewards', I.gift, 'rewards'), item('Settings', I.sliders, 'settings')] }
+    ];
+    const T = {
+      home: ['Hey Riya', 'Tuesday, 29 December. Here is your money today.'],
+      spends: ['Spends', 'Every payment, read from your bank messages and mail.'],
+      play: ['Play', 'Quests, savings games and the family league.'],
+      circle: ['Circle', 'Family, groups, and the people you owe or are owed by.'],
+      deals: ['Deals', 'The best coupon and card for wherever you are paying.'],
+      wealth: ['Wealth', 'Funds, gold, deposits, IPOs, goals and advice.'],
+      accounts: ['Accounts & cards', 'Every card, bank and cash in one place, with its statements, passbook and saved details.'],
+      budget: ['Budget', 'Your plan from one salary to the next.'],
+      insights: ['Insights', 'December at a glance.'],
+      ask: ['Ask AI', 'Questions answered from your own ledger.'],
+      notifs: ['Notifications', 'What SpendLog told you lately.'],
+      settings: ['Settings', 'Look, voice, notifications and connections.'],
+      rewards: ['Rewards', 'Coins, looks and badges.'],
+      g365: ['365 Challenge', 'A tile for every day of the year.'],
+      game: [v.subTitle, 'Savings game'],
+      sorter: ['Name your spends', 'A minute of clicking. 5 coins for each one.'],
+      page: [v.subTitle, ''],
+      acctform: [v.form.title, 'Name, type, bank and card details.'],
+      stmt: ['Statement', 'What the bank says, set against what SpendLog has.']
+    };
+    const t = T[s.screen] || [v.subTitle, ''];
+    v.webTitle = t[0];
+    v.webSub = t[1];
+    v.canBack = s.stack.length > 0;
+    v.isShell = s.screen !== 'login' && s.screen !== 'perm';
+    v.rows = [];
+    v.days.forEach((d) => d.rows.forEach((r) => v.rows.push(Object.assign({ day: d.label, sel: r.line === 'var(--p)' ? 'var(--p)' : 'transparent' }, r))));
+    v.askFromBar = () => {
+      const q = s.q.trim();
+      const next = { stack: [], screen: 'ask', story: -1, txn: null, q: '' };
+      if (q) next.chat = s.chat.concat([{ q: q, a: 'In the real app this is answered from your ledger. Try one of the example questions to see an answer.', look: 'Looked up: nothing yet' }]);
+      this.setState(next);
+    };
+    return v;
+  }
+}
+</script>
+</body>
+</html>

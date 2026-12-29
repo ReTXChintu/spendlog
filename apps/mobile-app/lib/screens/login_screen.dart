@@ -234,9 +234,9 @@ class _LoginScreenState extends State<LoginScreen> {
               Text(
                 'Track every rupee, every day.',
                 style: TextStyle(
-                  fontSize: 28,
+                  fontFamily: c.display, fontFamilyFallback: const [Ds.sans], fontSize: 28,
                   height: 34 / 28,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w800,
                   letterSpacing: -0.56,
                   color: c.tx,
                 ),

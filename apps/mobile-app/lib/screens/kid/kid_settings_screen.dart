@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../services/api_client.dart';
 import '../../services/kid_service.dart';
-import '../../services/theme_service.dart';
+import '../../widgets/look_picker.dart';
 import '../../widgets/ds/ds.dart';
 import '../../version.dart';
 
@@ -54,23 +54,11 @@ class KidSettingsScreen extends StatelessWidget {
         card([
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 14, 16, 6),
-            child: DsSectionHeader('Theme'),
+            child: DsSectionHeader('Look'),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-            child: AnimatedBuilder(
-              animation: ThemeService.instance,
-              builder: (context, _) => DsSegmented<ThemeMode>(
-                height: 40,
-                segments: const [
-                  (ThemeMode.light, 'Light'),
-                  (ThemeMode.dark, 'Dark'),
-                  (ThemeMode.system, 'Phone'),
-                ],
-                selected: ThemeService.instance.mode,
-                onChanged: ThemeService.instance.set,
-              ),
-            ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: LookPicker(),
           ),
         ]),
         const SizedBox(height: kCardGap),
