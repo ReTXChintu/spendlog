@@ -399,3 +399,43 @@ describe("rewards: the voice notifications speak in", () => {
     assert.match(cheeky.body, /1 payment matched\.$/);
   });
 });
+
+describe("rewards: spend pings", () => {
+  it("picks the busiest shop paid today, four or more times, not yet mentioned", async () => {
+    const { pingFor, pingNotice } = await import("./pings");
+    const weeks = [
+      { merchant: "Swiggy", count: 4, totalMinor: 1_920_00, paidToday: true },
+      { merchant: "Uber", count: 6, totalMinor: 900_00, paidToday: false },
+      { merchant: "Zomato", count: 3, totalMinor: 2_000_00, paidToday: true },
+      { merchant: "Chai Point", count: 5, totalMinor: 300_00, paidToday: true },
+    ];
+    assert.equal(pingFor(weeks, new Set())?.merchant, "Chai Point");
+    assert.equal(pingFor(weeks, new Set(["chai point"]))?.merchant, "Swiggy");
+    assert.equal(pingFor(weeks, new Set(["chai point", "swiggy"])), null);
+    assert.deepEqual(pingNotice(weeks[0], "coach"), { title: "4 payments to Swiggy this week", body: "₹1,920 so far this week." });
+    assert.equal(pingNotice(weeks[0], "cheeky").title, "Swiggy, 4 times this week");
+    assert.equal(pingNotice(weeks[0], "hinglish").title, "Swiggy iss hafte 4 baar");
+  });
+
+  it("marks a shop once a week, never shows among the coins, and can be switched off", async () => {
+    const { user, token, current } = await setUp();
+    const { pingUser } = await import("./pings");
+    const today = istToday();
+    for (let i = 0; i < 4; i++) await spend(user._id, current, today, 120);
+    // No phone is registered in tests, so nothing is sent; the mark is still made.
+    assert.equal(await pingUser(user._id), false);
+    assert.equal(await models.RewardEvent.countDocuments({ userId: user._id, kind: "PING" }), 1);
+    await pingUser(user._id);
+    assert.equal(await models.RewardEvent.countDocuments({ userId: user._id, kind: "PING" }), 1);
+
+    const rewards = (await call("/rewards", token)).body;
+    assert.equal(rewards.coins, 0);
+    assert.deepEqual(rewards.recent, []);
+    assert.equal(rewards.spendPings, true);
+
+    assert.equal((await call("/rewards/pings", token, { method: "POST", body: { enabled: "no" } })).status, 400);
+    const off = await call("/rewards/pings", token, { method: "POST", body: { enabled: false } });
+    assert.deepEqual(off.body, { spendPings: false });
+    assert.equal((await call("/rewards", token)).body.spendPings, false);
+  });
+});

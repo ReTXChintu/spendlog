@@ -133,7 +133,9 @@ async function leagueFor(userId: Types.ObjectId, today: string) {
 /** Everything the rewards screens show, for one person, as of now. */
 export async function rewardsFor(userId: Types.ObjectId, now = new Date(), today: string = istToday()) {
   const { sort, hasGame } = await settle(userId, today, now);
-  const events = await RewardEvent.find({ userId }).sort({ at: -1 }).lean();
+  // Pings are markers, not rewards: they never show among the coins.
+  const events = await RewardEvent.find({ userId, kind: { $ne: "PING" } }).sort({ at: -1 }).lean();
+  const settings = await User.findById(userId).select("spendPings noteVoice").lean();
 
   const coins = events.reduce((sum, e) => sum + e.coins, 0);
   const lifetime = events.reduce((sum, e) => sum + Math.max(0, e.coins), 0);
@@ -175,6 +177,8 @@ export async function rewardsFor(userId: Types.ObjectId, now = new Date(), today
     }),
     freezeCost: FREEZE_COST,
     maxFreezes: MAX_FREEZES,
+    spendPings: settings?.spendPings !== false,
+    voice: settings?.noteVoice ?? null,
     recent: events.slice(0, 12).map((e) => ({ kind: e.kind, label: labelFor(e.kind), coins: e.coins, day: e.day })),
   };
 }

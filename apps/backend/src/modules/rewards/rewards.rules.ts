@@ -9,11 +9,11 @@
  * money and are never shown as money.
  */
 
-export const REWARD_KINDS = ["CHECKIN", "NAMED", "SORTED", "SAVED", "LOGGED", "FREEZE"] as const;
+export const REWARD_KINDS = ["CHECKIN", "NAMED", "SORTED", "SAVED", "LOGGED", "FREEZE", "PING"] as const;
 export type RewardKind = (typeof REWARD_KINDS)[number];
 
 /** What each job earns. A freeze is bought, so it is not in here. */
-export const COINS: Record<Exclude<RewardKind, "FREEZE">, number> = {
+export const COINS: Record<Exclude<RewardKind, "FREEZE" | "PING">, number> = {
   /** Opening the app and saying so, once a day. */
   CHECKIN: 10,
   /** Giving a payment that had no category its first one. */
@@ -251,5 +251,7 @@ export function labelFor(kind: RewardKind): string {
       return "Wrote down a spend";
     case "FREEZE":
       return "Bought a streak freeze";
+    case "PING":
+      return "A spend ping";
   }
 }

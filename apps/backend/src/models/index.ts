@@ -171,6 +171,9 @@ export interface UserDoc {
   /// Whether the day's gold and silver rates are pushed to this user's
   /// phone once IBJA publishes them. Off until they turn it on.
   metalRatesPush?: boolean;
+  /// An evening note when a shop reaches four payments in a week. On
+  /// unless switched off.
+  spendPings?: boolean;
   /// One-off repairs to this user's data, by name, and the version of
   /// each that has run. Checked at start-up so each runs once per user,
   /// and again only when its version is raised.
@@ -285,6 +288,7 @@ const userSchema = new Schema<UserDoc>(
     geminiApiKeyHint: { type: String, default: null },
     geminiModel: { type: String, default: null },
     metalRatesPush: { type: Boolean, default: false },
+    spendPings: { type: Boolean, default: true },
     role: { type: String, enum: ["OWNER", "KID"], default: "OWNER" },
     noteVoice: { type: String, enum: [...NOTE_VOICES, null], default: null },
     parentId: { type: Schema.Types.ObjectId, ref: "User", default: null, index: true },
@@ -3915,7 +3919,9 @@ export const SavingsGameClaim = model<SavingsGameClaimDoc>("SavingsGameClaim", s
 // Rewards
 // ---------------------------------------------------------------------------
 
-export const REWARD_EVENT_KINDS = ["CHECKIN", "NAMED", "SORTED", "SAVED", "LOGGED", "FREEZE"] as const;
+/// PING is not a reward: it marks that a shop was mentioned this week, so
+/// it is not mentioned again. It carries no coins.
+export const REWARD_EVENT_KINDS = ["CHECKIN", "NAMED", "SORTED", "SAVED", "LOGGED", "FREEZE", "PING"] as const;
 export type RewardEventKind = (typeof REWARD_EVENT_KINDS)[number];
 
 /**

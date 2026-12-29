@@ -1,6 +1,7 @@
 import { Request, Response, Router } from "express";
 import { currentUserId, requireAuth } from "../../middleware/auth";
 import { RewardError, buyFreeze, checkIn, rewardsFor } from "./rewards.service";
+import { User } from "../../models";
 import { isNoteVoice, saveVoice } from "./voice";
 
 /**
@@ -36,4 +37,12 @@ rewardsRouter.post("/voice", async (req: Request, res: Response) => {
   if (!isNoteVoice(voice)) return res.status(400).json({ error: "Pick a voice: mix, cheeky, hinglish or coach." });
   await saveVoice(currentUserId(req), voice);
   res.json({ voice });
+});
+
+// POST /rewards/pings — spend pings on or off.
+rewardsRouter.post("/pings", async (req: Request, res: Response) => {
+  const enabled = (req.body as { enabled?: unknown } | undefined)?.enabled;
+  if (typeof enabled !== "boolean") return res.status(400).json({ error: "Say whether spend pings are on." });
+  await User.updateOne({ _id: currentUserId(req) }, { $set: { spendPings: enabled } });
+  res.json({ spendPings: enabled });
 });

@@ -24,6 +24,7 @@ import { runAiEntryChecks } from "./modules/transactions/transactions.aiCheck";
 import { runMetalRefresh } from "./modules/metals/metals.service";
 import { STATEMENT_WATCH_MS, runStatementNoticeBackfill, runStatementWatch } from "./modules/statements/statements.notify";
 import { runSubscriptionNotices } from "./modules/subscriptions/subscriptions.notify";
+import { runSpendPings } from "./modules/rewards/pings";
 import { runTransferLegBackfill } from "./modules/transactions/transactions.transfer";
 import { runLoanSplitBackfill } from "./modules/loans/loans.backfill";
 import { runTowardsFollowMonthBackfill } from "./modules/budget/budget.commitmentShares";
@@ -236,6 +237,11 @@ async function start() {
     runSubscriptionNotices().catch((err) => console.error("Subscription notices failed:", err));
   subscriptionNotices();
   setInterval(subscriptionNotices, DAILY_JOB_CHECK_MS);
+
+  // Spend pings: a shop paid four or more times this week, once an evening.
+  const spendPings = () => runSpendPings().catch((err) => console.error("Spend pings failed:", err));
+  spendPings();
+  setInterval(spendPings, DAILY_JOB_CHECK_MS);
 
   // The month that just closed, the morning after each person's pay day.
   const monthlyDigests = () => runMonthlyDigests().catch((err) => console.error("Monthly digests failed:", err));
