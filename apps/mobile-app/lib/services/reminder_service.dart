@@ -12,6 +12,7 @@ import 'package:workmanager/workmanager.dart';
 import '../config.dart';
 import '../models/savings_game_models.dart';
 import 'credential_store.dart';
+import 'notification_voice.dart';
 import 'perk_reader.dart';
 import 'plan_warning_rule.dart';
 
@@ -74,6 +75,9 @@ const int _billNotificationId = 3;
 const int _couponNotificationId = 4;
 const int _planNotificationId = 5;
 const int _otherPaidNotificationId = 6;
+
+/// The evening nudge when today has not been checked in yet.
+const int _streakNotificationId = 9;
 
 /// A savings game's reminder, one per kind of game: off until switched on
 /// in that game. The key is this prefix and the kind ("DAY_365").
@@ -267,10 +271,11 @@ class ReminderService {
     await init();
     final now = tz.TZDateTime.now(tz.local);
     final today = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
+    final copy = noteCopy(NoteKind.otherPaid, await savedNoteVoice(), name: groupName);
     await _plugin.zonedSchedule(
       id: _otherPaidNotificationId,
-      title: 'Did anyone in $groupName pay for something today?',
-      body: 'Add what they paid now, so the split stays right.',
+      title: copy.title,
+      body: copy.body,
       scheduledDate: today.isAfter(now) ? today : today.add(const Duration(days: 1)),
       notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
@@ -289,6 +294,46 @@ class ReminderService {
   Future<void> cancelOtherPaid() async {
     await init();
     await _plugin.cancel(id: _otherPaidNotificationId);
+  }
+
+  /// The streak's evening nudge, at 8:30 pm: tonight while today is still
+  /// to check in, from tomorrow once it is. Called whenever the rewards are
+  /// read, so a check-in moves it within a moment. It only shows where
+  /// notifications are already allowed; it never asks for the permission.
+  Future<void> scheduleStreak({required int days, required bool checkedInToday}) async {
+    try {
+      await init();
+      final now = tz.TZDateTime.now(tz.local);
+      final tonight = tz.TZDateTime(tz.local, now.year, now.month, now.day, 20, 30);
+      final at = !checkedInToday && tonight.isAfter(now) ? tonight : tonight.add(const Duration(days: 1));
+      final copy = noteCopy(NoteKind.streak, await savedNoteVoice(), on: at, count: days);
+      await _plugin.zonedSchedule(
+        id: _streakNotificationId,
+        title: copy.title,
+        body: copy.body,
+        scheduledDate: at,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'spendlog-streak',
+            'Streak',
+            channelDescription: 'An evening reminder on days you have not checked in yet.',
+            importance: Importance.defaultImportance,
+          ),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      );
+    } catch (_) {
+      // No notifications here (or not yet allowed): the streak card still says it.
+    }
+  }
+
+  Future<void> cancelStreak() async {
+    try {
+      await init();
+      await _plugin.cancel(id: _streakNotificationId);
+    } catch (_) {
+      // Nothing was scheduled.
+    }
   }
 
   Future<bool> planWarningsEnabled() async =>
@@ -406,10 +451,11 @@ class ReminderService {
     }
     await prefs.setBool(_dailyEnabledKey, true);
 
+    final copy = noteCopy(NoteKind.dayDone, await savedNoteVoice());
     await _plugin.zonedSchedule(
       id: _dailyNotificationId,
-      title: 'Yesterday is done',
-      body: 'Add the notes and categories while you still remember what they were.',
+      title: copy.title,
+      body: copy.body,
       scheduledDate: _nextMidnight(),
       notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
@@ -479,11 +525,12 @@ class ReminderService {
   /// would be stale the moment anything was categorised, and a reminder
   /// that says the wrong number is worse than one that says none.
   Future<void> _armSlots() async {
+    final copy = noteCopy(NoteKind.needNames, await savedNoteVoice());
     for (final (index, slot) in _slots().indexed) {
       await _plugin.zonedSchedule(
         id: _nagSlotBaseId + index,
-        title: 'Yesterday still needs categories',
-        body: 'They stay uncategorised until you say what they were.',
+        title: copy.title,
+        body: copy.body,
         scheduledDate: slot,
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
@@ -656,10 +703,11 @@ Future<bool> _remindIfAnythingIsUnfiled() async {
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       ),
     );
+    final copy = noteCopy(NoteKind.needNamesCount, await savedNoteVoice(), count: count);
     await plugin.show(
       id: _nagNotificationId,
-      title: '$count from yesterday still ${count == 1 ? 'needs' : 'need'} a category',
-      body: 'They stay uncategorised until you say what they were.',
+      title: copy.title,
+      body: copy.body,
       notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           'spendlog-review',

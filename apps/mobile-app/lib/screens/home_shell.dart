@@ -220,7 +220,7 @@ class _HomeShellState extends State<HomeShell> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          DateFormat('EEEE, d MMMM').format(DateTime.now()),
+                          DateFormat('EEE, d MMM').format(DateTime.now()),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 12, height: 15 / 12, fontWeight: FontWeight.w500, color: c.tx3),

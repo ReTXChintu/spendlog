@@ -73,6 +73,9 @@ void main() {
     await http.runWithClient(() async {
       await _phone(tester, const Scaffold(body: DashboardScreen()));
       expect(find.text('Did anyone in Flatmates pay for something today?'), findsOneWidget);
+      // Home has more above it now (the stories), so the answer may be a scroll away.
+      await tester.ensureVisible(find.text('Nothing today'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Nothing today'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('other-paid-card')), findsNothing);

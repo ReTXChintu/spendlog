@@ -270,7 +270,7 @@ void main() {
       await tester.pumpAndSettle();
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('../build/look/${look.name}_budget.png'));
     });
-    for (final tab in ['Home', 'Spends', 'Play', 'Circle', 'Deals', 'Everything', 'Rewards']) {
+    for (final tab in ['Home', 'Spends', 'Play', 'Circle', 'Deals', 'Everything', 'Rewards', 'Story']) {
       testWidgets('${look.name} $tab', (tester) async {
         await http.runWithClient(() async {
           SharedPreferences.setMockInitialValues({});
@@ -281,6 +281,9 @@ void main() {
           await tester.pumpAndSettle();
           if (tab == 'Everything') {
             await tester.tap(find.byTooltip('Everything'));
+            await tester.pumpAndSettle();
+          } else if (tab == 'Story') {
+            await tester.tap(find.text('Streak').first);
             await tester.pumpAndSettle();
           } else if (tab == 'Rewards') {
             await tester.tap(find.byType(CoinsChip));

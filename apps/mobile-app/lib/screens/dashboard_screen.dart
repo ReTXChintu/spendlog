@@ -1,4 +1,5 @@
 import '../widgets/home/family_tile.dart';
+import '../widgets/home/stories.dart';
 import 'family_screen.dart';
 import 'sorter_screen.dart';
 import 'dart:async';
@@ -393,6 +394,30 @@ class DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAliv
           // standing up to use. Everything else can wait for a scroll.
           _AskBar(onTap: _openPerks),
           const SizedBox(height: kCardGap),
+
+          // This morning in a few short cards: each repeats, in plainer
+          // words, something the screen below already knows.
+          AnimatedBuilder(
+            animation: RewardsService.instance,
+            builder: (context, _) {
+              final stories = storiesFor(
+                data,
+                RewardsService.instance.value,
+                StoryActions(
+                  onBudget: _editBudget,
+                  onCheckIn: () => checkInAndSay(context),
+                  onBills: widget.onOpenTransactions,
+                  onSort: _openSorter,
+                  onDeals: _openPerks,
+                ),
+              );
+              if (stories.isEmpty) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: kCardGap),
+                child: StoriesRow(stories: stories),
+              );
+            },
+          ),
 
           // Above the money, because a broken rule is the one thing here
           // meant to change what you do next.

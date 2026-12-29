@@ -30,7 +30,7 @@ Defined in `apps/mobile-app/lib/theme.dart` as `DsColors.pop`, `DsColors.night` 
 | `ln` | `#F2DCCB` | `#303A47` | `#E3E3E9` | Card borders |
 | `tx` | `#1F1410` | `#F1F5F9` | `#121216` | Text, money out |
 | `tx2` | `#5E4A3F` | `#B6C2CF` | `#4A4B54` | Labels |
-| `ac` | `#B93D08` | `#7CB7FF` | `#D92B45` | Accent as text: links, active tab, icons |
+| `ac` | `#B93D08` | `#7CB7FF` | `#C81E3A` | Accent as text: links, active tab, icons |
 | `acFill` / `acFillTx` | `#FF7A1A` / `#1F1410` | `#7CB7FF` / `#0F1318` | `#D92B45` / `#FFFFFF` | Filled buttons, switches, the Play tab |
 | `hi` / `hiTx` | `#FFD43B` / `#1F1410` | `#FFB59E` / `#0F1318` | `#FFE1E6` / `#8E1228` | Tags, the streak, the logo plate |
 | `hero` / `heroTx` | `#FF7A1A` / `#1F1410` | `#1B2634` / `#F1F5F9` | `#D92B45` / `#FFFFFF` | The big "safe to spend" card |

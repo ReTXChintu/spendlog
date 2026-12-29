@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../models/reward_models.dart';
 import 'api_client.dart';
+import 'reminder_service.dart';
 
 /// The signed-in owner's rewards, held once for the whole app: the coins in
 /// the bar, the streak card on Home and the Play tab all show the same
@@ -25,6 +26,9 @@ class RewardsService extends ChangeNotifier {
     _value = Rewards.fromJson(json);
     _failed = false;
     notifyListeners();
+    // The evening nudge follows the streak: tonight if today is still to do.
+    final streak = _value!.streak;
+    ReminderService.instance.scheduleStreak(days: streak.days, checkedInToday: streak.checkedInToday);
   }
 
   /// Reads the rewards again. Quiet on failure: what was showing stays.
@@ -78,5 +82,6 @@ class RewardsService extends ChangeNotifier {
     _value = null;
     _failed = false;
     notifyListeners();
+    ReminderService.instance.cancelStreak();
   }
 }

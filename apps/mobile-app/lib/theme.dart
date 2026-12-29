@@ -243,7 +243,8 @@ class DsColors extends ThemeExtension<DsColors> {
     tx: Color(0xFF121216),
     tx2: Color(0xFF4A4B54),
     tx3: Color(0xFF666772),
-    ac: Color(0xFFD92B45),
+    // A shade deeper than the fill, so it reads as text on the blush tint too.
+    ac: Color(0xFFC81E3A),
     acTx: Color(0xFFFFFFFF),
     acSoft: Color(0xFFFFE1E6),
     acLine: Color(0xFFF6A9B5),
@@ -253,9 +254,9 @@ class DsColors extends ThemeExtension<DsColors> {
     hiTx: Color(0xFF8E1228),
     hero: Color(0xFFD92B45),
     heroTx: Color(0xFFFFFFFF),
-    heroSub: Color(0xFFFFE9EC),
+    heroSub: Color(0xFFFFFFFF),
     heroNum: Color(0xFFFFFFFF),
-    heroTrack: Color(0x3DFFFFFF), // rgba(255,255,255,.24)
+    heroTrack: Color(0x33121216), // rgba(18,18,22,.2): text on it has to stay readable
     display: 'Plus Jakarta Sans',
     good: Color(0xFF0B7A4B),
     goodSoft: Color(0xFFE1F0E6),

@@ -13,6 +13,7 @@ import '../utils/format.dart';
 import '../version.dart';
 import '../widgets/commitment_amount.dart';
 import '../widgets/look_picker.dart';
+import '../widgets/note_voice_card.dart';
 import '../widgets/ds/ds.dart';
 import '../widgets/family_section.dart';
 import '../widgets/person_picker_sheet.dart';
@@ -888,6 +889,8 @@ class SettingsScreenState extends State<SettingsScreen> with SingleTickerProvide
       ];
     }
     return [
+          const NoteVoiceCard(),
+          const SizedBox(height: kCardGap),
           _SettingsCard(
             icon: DsIcons.bell,
             title: 'Reminders',
