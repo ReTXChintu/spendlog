@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
+import '../services/deals_service.dart';
+import '../widgets/deals/deals_sections.dart';
+import '../widgets/deals/deals_strip.dart';
 import '../widgets/ds/ds.dart';
 import '../utils/format.dart';
 
@@ -25,7 +28,12 @@ import '../widgets/state_block.dart';
 class PerksScreen extends StatefulWidget {
   final bool embedded;
 
-  const PerksScreen({super.key, this.embedded = false});
+  /// Whether the search takes focus when the screen opens on its own.
+  /// True from "Where are you paying?", which is a question; false from
+  /// the deals strip, which is there to be read.
+  final bool focusSearch;
+
+  const PerksScreen({super.key, this.embedded = false, this.focusSearch = true});
 
   @override
   State<PerksScreen> createState() => PerksScreenState();
@@ -66,6 +74,10 @@ class PerksScreenState extends State<PerksScreen> {
   /// How many perks a model wrote that nobody has confirmed.
   int get _unreviewed => _perks.where((perk) => perk.needsReview).length;
 
+  /// The credit cards benefits can be added to.
+  List<Account> get _creditCards =>
+      _accounts.where((account) => account.accountType == 'CARD' && account.isActive).toList();
+
   /// Every app or bank named on a perk, for the filter chips.
   List<String> get _sources {
     final seen = <String>{};
@@ -85,6 +97,9 @@ class PerksScreenState extends State<PerksScreen> {
     super.initState();
     _jobWasRunning = _watcher.job?.isRunning ?? false;
     _watcher.addListener(_onJobChanged);
+    // The feed arrives on its own and changes when a find is saved or a
+    // benefit ticked off; the screen follows it.
+    DealsService.instance.addListener(_onDeals);
     _load();
     PerkReader.instance.available().then((can) {
       if (!mounted) return;
@@ -110,15 +125,22 @@ class PerksScreenState extends State<PerksScreen> {
     setState(() {});
   }
 
+  void _onDeals() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
     _watcher.removeListener(_onJobChanged);
+    DealsService.instance.removeListener(_onDeals);
     _query.dispose();
     _amount.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
+    // Not waited for: the feed is an extra, and the list must not hang on it.
+    DealsService.instance.load();
     try {
       final results = await Future.wait([
         ApiClient.instance.get('/perks'),
@@ -177,6 +199,7 @@ class PerksScreenState extends State<PerksScreen> {
         _answer = PerkLookup(
           query: answer.query,
           matches: answer.matches.where((match) => match.id != perk.id).toList(),
+          found: answer.found,
           floatAlternative: answer.floatAlternative,
           verdict: answer.verdict,
         );
@@ -426,6 +449,80 @@ class PerksScreenState extends State<PerksScreen> {
   }
 
 
+  /// The question the screen is for, on the hero: where, optionally how
+  /// much, and the shops paid most as one-tap answers.
+  Widget _hero(Widget search, Widget? readButton, List<String> places) {
+    final c = context.c;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: c.hero, borderRadius: BorderRadius.circular(Ds.rXl)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('Where are you paying?', style: dsDisplay(context, 22, color: c.heroTx, height: 28 / 22)),
+              ),
+              if (widget.embedded && readButton != null) readButton,
+            ],
+          ),
+          const SizedBox(height: 10),
+          search,
+          if (places.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final place in places)
+                  _PlaceChip(
+                    label: place,
+                    onTap: () {
+                      _query.text = place;
+                      _ask();
+                    },
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _amount,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  style: TextStyle(color: c.tx, fontSize: 15, fontFeatures: Ds.tabular),
+                  decoration: const InputDecoration(
+                    hintText: 'Amount (optional)',
+                    prefixText: '₹ ',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                height: 52,
+                child: FilledButton(
+                  onPressed: _asking ? null : _ask,
+                  // The brand fill is the hero's own colour; the button takes
+                  // the hero's ink so it can be seen on it.
+                  style: FilledButton.styleFrom(
+                    backgroundColor: c.heroTx,
+                    foregroundColor: c.hero,
+                    disabledBackgroundColor: c.heroTx.withValues(alpha: .6),
+                    disabledForegroundColor: c.hero,
+                  ),
+                  child: Text(_asking ? '…' : 'Check'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.c;
@@ -438,17 +535,19 @@ class PerksScreenState extends State<PerksScreen> {
         ? IconButton(
             tooltip: 'Read coupons from screenshots',
             onPressed: _sending ? null : _offerToRead,
-            icon: _sending ? const DsSpinner(size: 18) : const DsIcon(DsIcons.upload),
+            icon: _sending
+                ? const DsSpinner(size: 18)
+                : DsIcon(DsIcons.upload, color: widget.embedded ? c.heroTx : null),
           )
         : null;
     final search = TextField(
       controller: _query,
-      autofocus: !widget.embedded,
+      autofocus: !widget.embedded && widget.focusSearch,
       textInputAction: TextInputAction.search,
       onSubmitted: (_) => _ask(),
       style: TextStyle(color: c.tx, fontSize: 15),
       decoration: InputDecoration(
-        hintText: 'Where are you?',
+        hintText: 'Shop or site name',
         prefixIcon: Padding(
           padding: const EdgeInsets.only(left: 14, right: 10),
           child: DsIcon(DsIcons.search, size: 20, color: c.tx3),
@@ -464,7 +563,7 @@ class PerksScreenState extends State<PerksScreen> {
       appBar: widget.embedded
           ? null
           : AppBar(
-              title: const Text('Perks'),
+              title: const Text('Deals'),
               actions: [if (readButton != null) readButton, const SizedBox(width: 4)],
             ),
       floatingActionButton: FloatingActionButton(
@@ -479,39 +578,15 @@ class PerksScreenState extends State<PerksScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: [
-          if (widget.embedded && readButton != null)
-            Row(children: [Expanded(child: search), const SizedBox(width: 4), readButton])
-          else
-            search,
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _amount,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  style: TextStyle(color: c.tx, fontSize: 15, fontFeatures: Ds.tabular),
-                  decoration: const InputDecoration(
-                    hintText: 'About to spend (optional)',
-                    prefixText: '₹ ',
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                height: 52,
-                child: FilledButton(
-                  onPressed: _asking ? null : _ask,
-                  child: Text(_asking ? '…' : 'Ask'),
-                ),
-              ),
-            ],
-          ),
+          _hero(search, readButton, DealsService.instance.value?.places ?? const []),
 
           if (_answer != null) ...[
             const SizedBox(height: 16),
             _Answer(answer: _answer!, onUsed: (perk) => _setUsed(perk, true)),
           ],
+
+          // What matters soonest, in a few cards.
+          const DealsStrip(padding: EdgeInsets.only(top: 20)),
 
           // A batch being read on the server, or one that just finished.
           if (_watcher.job != null) ...[
@@ -530,7 +605,7 @@ class PerksScreenState extends State<PerksScreen> {
               tone: DsTone.ac,
               icon: DsIcons.sparkles,
               title: '$_unreviewed ${_unreviewed == 1 ? 'perk was' : 'perks were'} read off a '
-                  'picture. Nobody has checked the figures yet — open any that look off.',
+                  'picture or found online. Nobody has checked the figures yet — open any that look off.',
               action: Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: OutlinedButton(
@@ -540,6 +615,13 @@ class PerksScreenState extends State<PerksScreen> {
                 ),
               ),
             ),
+          ],
+
+          if (DealsService.instance.value != null) ...[
+            const SizedBox(height: 24),
+            FoundOnlineSection(feed: DealsService.instance.value!, onSaved: _load),
+            const SizedBox(height: 24),
+            CardPerksSection(feed: DealsService.instance.value!, cards: _creditCards),
           ],
 
           const SizedBox(height: 24),
@@ -597,6 +679,41 @@ class PerksScreenState extends State<PerksScreen> {
                 ),
               ),
         ],
+      ),
+    );
+  }
+}
+
+/// One of the shops paid most, as a one-tap answer on the hero.
+class _PlaceChip extends StatelessWidget {
+  const _PlaceChip({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Material(
+      color: c.heroTrack,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          // As wide as its label, and centred in the height it is given.
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.heroTx),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -705,6 +822,33 @@ class _Answer extends StatelessWidget {
             ),
           ),
           for (final match in answer.matches) _MatchRow(match: match, onUsed: () => onUsed(match)),
+          // Offers found online for this shop. Under the answer, never in
+          // it: nobody has checked them.
+          for (final find in answer.found)
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: c.ln))),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    find.title,
+                    style: TextStyle(fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w600, color: c.tx),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    find.sourceName == null
+                        ? 'Found online. Check it before you use it.'
+                        : 'Found on ${find.sourceName}. Check it before you use it.',
+                    style: TextStyle(fontSize: 13, height: 18 / 13, color: c.tx2),
+                  ),
+                  if (find.code != null) ...[
+                    const SizedBox(height: 10),
+                    DealCodeStrip(code: find.code!),
+                  ],
+                ],
+              ),
+            ),
           if (answer.floatAlternative != null)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

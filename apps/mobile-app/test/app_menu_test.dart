@@ -55,7 +55,7 @@ void main() {
 
       await tester.tap(find.descendant(of: bar, matching: find.text('Deals')));
       await tester.pumpAndSettle();
-      expect(find.text('Where are you?'), findsOneWidget);
+      expect(find.text('Where are you paying?'), findsOneWidget);
     }, fakeServer);
   });
 

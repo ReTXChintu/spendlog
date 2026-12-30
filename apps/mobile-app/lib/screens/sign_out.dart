@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../services/push_service.dart';
 import '../services/rewards_service.dart';
+import '../services/deals_service.dart';
 import 'login_screen.dart';
 
 /// Signs this phone out and goes back to the login screen, from anywhere.
@@ -16,6 +17,7 @@ Future<void> signOutAndLeave(BuildContext context) async {
   await AuthService.instance.signOut();
   // The next person to sign in starts with their own coins, not these.
   RewardsService.instance.clear();
+  DealsService.instance.clear();
   navigator.pushAndRemoveUntil(
     MaterialPageRoute(builder: (_) => const LoginScreen()),
     (route) => false,

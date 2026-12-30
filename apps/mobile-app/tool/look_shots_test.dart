@@ -23,6 +23,7 @@ import 'package:spendlog/widgets/home/monthly_budget_card.dart';
 import 'package:spendlog/widgets/look_picker.dart';
 import 'package:spendlog/widgets/rewards/reward_widgets.dart';
 import 'package:spendlog/services/rewards_service.dart';
+import 'package:spendlog/services/deals_service.dart';
 
 Future<void> loadFonts() async {
   Future<void> family(String name, List<String> files) async {
@@ -68,11 +69,51 @@ const rewardsJson = '''
             {"label": "Bought a streak freeze", "coins": -200, "day": "2026-12-27"}]}
 ''';
 
+const dealsJson = '''
+{"strip": [
+   {"kind": "EXPIRING", "tag": "Ends in 2 days", "title": "60% off up to \u20b9120", "detail": "Code SL60 at swiggy", "ref": "p1"},
+   {"kind": "FOR_YOU", "tag": "You pay Amazon often", "title": "5% back on Amazon", "detail": "With your Amazon Pay ICICI", "ref": "p2"},
+   {"kind": "BENEFIT", "tag": "Card perk", "title": "2 left: Domestic lounge visits", "detail": "Regalia, this quarter", "ref": "b1"},
+   {"kind": "FOUND", "tag": "Found online", "title": "\u20b9300 off on \u20b91,499 at Myntra", "detail": "On myntra.com. Check before you use it.", "ref": "f1"},
+   {"kind": "CARD", "tag": "Which card today", "title": "Regalia", "detail": "47 days to pay", "ref": null}],
+ "cardToday": {"accountId": "k1", "name": "Regalia", "last4": "4521", "floatDays": 47},
+ "places": ["Swiggy", "Amazon", "Uber", "Croma"],
+ "expiring": [], "forYou": [],
+ "found": [
+   {"id": "f1", "kind": "COUPON", "title": "\u20b9300 off on \u20b91,499 at Myntra", "merchant": "Myntra", "code": "MYN300", "daysLeft": 5,
+    "sourceName": "myntra.com", "sourceUrl": "https://example.com/a"},
+   {"id": "f2", "kind": "CARD_OFFER", "title": "10% off on Swiggy with HDFC cards", "merchant": "Swiggy", "cardName": "Regalia",
+    "sourceName": "hdfcbank.com", "sourceUrl": "https://example.com/b"}],
+ "benefits": [
+   {"id": "b1", "accountId": "k1", "cardName": "Regalia", "kind": "COUNT", "title": "Domestic lounge visits", "period": "QUARTER",
+    "allowance": 3, "needsReview": false, "used": 1, "left": 2, "value": "2 left", "detail": "1 of 3 used this quarter", "daysLeft": 1},
+   {"id": "b2", "accountId": "k1", "cardName": "Regalia", "kind": "FUEL", "title": "Fuel surcharge waiver", "period": "MONTH",
+    "percent": 1, "capMinor": 10000, "needsReview": true, "usedMinor": 6200, "leftMinor": 3800, "value": "\u20b962 used",
+    "detail": "Up to \u20b9100 a month", "daysLeft": 1}],
+ "toReview": 0, "benefitsToReview": 1, "saved": 2,
+ "finder": {"available": true, "enabled": true, "lookedAt": "2026-12-30T01:32:00.000Z", "problem": null}}
+''';
+
+const perksJson = '''
+[{"id": "p1", "kind": "COUPON", "title": "60% off up to \u20b9120", "merchants": ["swiggy"], "percent": 60, "maxDiscountMinor": 12000,
+  "code": "SL60", "isLive": true, "daysLeft": 2, "source": "Swiggy", "expiresOn": "2027-01-01T18:29:59.000Z"},
+ {"id": "p2", "kind": "CARD_OFFER", "title": "5% back on Amazon", "merchants": ["amazon"], "percent": 5, "isLive": true,
+  "accountId": {"id": "k2", "bankName": "ICICI Bank", "nickname": "Amazon Pay ICICI"}}]
+''';
+
+const cardsJson = '''
+[{"id": "k1", "bankName": "HDFC Bank", "nickname": "Regalia", "last4": "4521", "accountType": "CARD", "cardNetwork": "VISA"},
+ {"id": "k2", "bankName": "ICICI Bank", "nickname": "Amazon Pay ICICI", "last4": "7702", "accountType": "CARD", "cardNetwork": "VISA"}]
+''';
+
 http.Client fakeServer() => MockClient((request) async {
       final path = request.url.path;
       final body = switch (path) {
         _ when path.endsWith('/auth/me') => '{"id": "u1", "email": "asha@example.com", "name": "Asha Rao"}',
         _ when path.endsWith('/rewards') => rewardsJson,
+        _ when path.endsWith('/deals') => dealsJson,
+        _ when path.endsWith('/perks') => perksJson,
+        _ when path.endsWith('/accounts') => cardsJson,
         _ when path.endsWith('/transactions/by-day') => '{"days": [], "hasMore": false}',
         _ when path.endsWith('/budget/profile') => '{"salaryAmountMinor": 8000000, "salaryDay": 1}',
         _ when path.endsWith('/categories') ||
@@ -85,7 +126,7 @@ http.Client fakeServer() => MockClient((request) async {
           '[]',
         _ => '{}',
       };
-      return http.Response(body, 200);
+      return http.Response(body, 200, headers: {'content-type': 'application/json; charset=utf-8'});
     });
 
 http.Client accountsServer() => MockClient((request) async {
@@ -161,6 +202,7 @@ void main() {
     CredentialStore.instance = CredentialStore();
     InstallInfo.load = () async => const InstallInfo();
     RewardsService.instance.clear();
+    DealsService.instance.clear();
   });
 
   CardFace card(String name, String bank, int limit, int used, String state, {String? color}) => CardFace.fromJson({
@@ -274,7 +316,7 @@ void main() {
       testWidgets('${look.name} $tab', (tester) async {
         await http.runWithClient(() async {
           SharedPreferences.setMockInitialValues({});
-          tester.view.physicalSize = Size(1080, tab == 'Play' || tab == 'Rewards' ? 4200 : 2340);
+          tester.view.physicalSize = Size(1080, tab == 'Play' || tab == 'Rewards' || tab == 'Deals' ? 4800 : 2340);
           tester.view.devicePixelRatio = 3;
           addTearDown(tester.view.reset);
           await tester.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: look.theme, home: const HomeShell()));

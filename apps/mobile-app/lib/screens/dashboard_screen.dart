@@ -8,6 +8,8 @@ import '../models/fund_models.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/rewards_service.dart';
+import '../services/deals_service.dart';
+import '../widgets/deals/deals_strip.dart';
 import '../widgets/rewards/reward_widgets.dart';
 import '../widgets/ds/ds.dart';
 import '../utils/format.dart';
@@ -125,6 +127,8 @@ class DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAliv
   Future<void> load() async {
     // What was named or saved since the last look has earned its coins.
     RewardsService.instance.load();
+    // The deals strip follows what was saved, used or found since.
+    DealsService.instance.load();
     try {
       final result = await ApiClient.instance.get('/dashboard');
       if (!mounted) return;
@@ -350,6 +354,12 @@ class DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAliv
     await load();
   }
 
+  /// Deals, opened to be read rather than asked: the keyboard stays down.
+  Future<void> _openDeals() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PerksScreen(focusSearch: false)));
+    DealsService.instance.load();
+  }
+
   Future<void> _openPerks() async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PerksScreen()));
     await load();
@@ -418,6 +428,10 @@ class DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAliv
               );
             },
           ),
+
+          // What is worth knowing before paying: a coupon about to run
+          // out, an offer for a shop paid often. Away when there is none.
+          DealsStrip(onSeeAll: _openDeals, padding: const EdgeInsets.only(bottom: kCardGap)),
 
           // Above the money, because a broken rule is the one thing here
           // meant to change what you do next.
@@ -613,9 +627,18 @@ class _AskBar extends StatelessWidget {
               DsIcon(DsIcons.tag, size: 20, color: c.ac),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  'Where are you? Check for a coupon or cashback',
-                  style: TextStyle(fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w500, color: c.tx2),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Where are you paying?',
+                      style: TextStyle(fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w700, color: c.tx),
+                    ),
+                    Text(
+                      'Check for a coupon or cashback first',
+                      style: TextStyle(fontSize: 13, height: 18 / 13, color: c.tx2),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: 8),

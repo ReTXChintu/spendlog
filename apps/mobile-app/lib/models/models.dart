@@ -1,5 +1,6 @@
 import '../utils/format.dart';
 import 'budget_models.dart';
+import 'deal_models.dart';
 import 'family_models.dart';
 import 'home_models.dart';
 import 'paid_for_models.dart';
@@ -78,6 +79,9 @@ class Account {
   final String? issuer;
   final String? cardNetwork;
 
+  /// The card as the bank sells it ("HDFC Regalia Gold"), once it has been said.
+  final String? cardProduct;
+
   /// For a debit card, the bank account it draws on. A debit card is a
   /// way of reaching an account rather than a pot of its own, so its
   /// spending belongs to that account.
@@ -136,6 +140,7 @@ class Account {
     this.aliases = const [],
     this.issuer,
     this.cardNetwork,
+    this.cardProduct,
     this.linkedAccountId,
     this.sharesLimitWith,
     this.creditLimitMinor,
@@ -172,6 +177,7 @@ class Account {
             .toList(),
         issuer: json['issuer'] as String?,
         cardNetwork: json['cardNetwork'] as String?,
+        cardProduct: json['cardProduct'] as String?,
         linkedAccountId: json['linkedAccountId'] as String?,
         sharesLimitWith: json['sharesLimitWith'] as String?,
         creditLimitMinor: json['creditLimitMinor'] as int?,
@@ -2328,17 +2334,25 @@ class PerkLookup {
   final CardStatus? floatAlternative;
   final String verdict;
 
+  /// Offers found online for this shop. Shown under the answer, never in
+  /// it: nobody has checked them.
+  final List<DealFind> found;
+
   PerkLookup({
     required this.query,
     required this.matches,
     this.floatAlternative,
     required this.verdict,
+    this.found = const [],
   });
 
   factory PerkLookup.fromJson(Map<String, dynamic> json) => PerkLookup(
         query: json['query'] as String? ?? '',
         matches: (json['matches'] as List<dynamic>? ?? [])
             .map((m) => PerkMatch.fromJson(m as Map<String, dynamic>))
+            .toList(),
+        found: (json['found'] as List<dynamic>? ?? [])
+            .map((f) => DealFind.fromJson(f as Map<String, dynamic>))
             .toList(),
         floatAlternative: json['floatAlternative'] != null
             ? CardStatus.fromJson(json['floatAlternative'] as Map<String, dynamic>)

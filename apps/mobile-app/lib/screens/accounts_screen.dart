@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
+import '../services/deals_service.dart';
+import '../widgets/deals/benefit_sheet.dart';
 import '../widgets/ds/ds.dart';
 import '../utils/format.dart';
 import '../widgets/account_balance_panel.dart';
@@ -883,6 +885,23 @@ class _AccountsScreenState extends State<AccountsScreen> {
               hasDetails: row.hasCardDetails,
               isBank: isBank,
               onChanged: _load,
+            ),
+
+          // What the card gives that is counted: lounge visits, fuel waiver.
+          if (tab == 'Details' && isCard)
+            _row(
+              DsIcons.tag,
+              'Card benefits',
+              'Lounge visits, fuel waiver',
+              on: true,
+              action: TextButton(
+                onPressed: () async {
+                  await DealsService.instance.load();
+                  if (!mounted) return;
+                  await CardBenefitsSheet.open(context, cards: [account], accountId: account.id);
+                },
+                child: const Text('Open'),
+              ),
             ),
 
           // A debit card emails no statement, so there is no password for
