@@ -1,25 +1,39 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BenefitsEditor } from "../components/deals/BenefitsEditor";
+import { CardPerksSection, CodeStrip, FoundOnlineSection, foundWords } from "../components/deals/DealsSections";
+import { DealsStrip } from "../components/deals/DealsStrip";
 import { Icon } from "../components/Icon";
 import { PerkModal } from "../components/PerkModal";
 import { PerkImportBar, PerkImportStatus } from "../components/PerkImportBar";
 import { onImportFinished, subscribeImports, getImportState } from "../lib/perkImports";
 import "../styles/perks.css";
+import "../styles/deals.css";
 import { StateBlock } from "../components/States";
 import { api } from "../lib/api";
+import { loadDeals, savedFromFind, useDeals } from "../lib/deals";
 import { formatMoney, formatMoneyShort } from "../lib/format";
+import { say } from "../lib/say";
 import { Account, Category, Perk, PerkLookup, PerkMatch } from "../types";
 
 /**
- * "I am at Gucci. Do I have anything?"
+ * Deals: "Where are you paying?"
  *
- * The search is the point of the page, so it is the first thing on it and
- * it holds focus. Everything below is the filing cabinet behind the answer.
+ * The question is the point of the page, so it is the first thing on it,
+ * on the hero, and it holds focus. Under it: what matters soonest in a few
+ * cards, the offers found online, what the cards themselves give, and then
+ * the filing cabinet of everything saved.
  */
 export function PerksPage() {
   const [query, setQuery] = useState("");
   const [amount, setAmount] = useState("");
   const [answer, setAnswer] = useState<PerkLookup | null>(null);
   const [asking, setAsking] = useState(false);
+  const shopInput = useRef<HTMLInputElement | null>(null);
+
+  /// The feed: the strip, the finds, the card benefits, the usual shops.
+  const { deals } = useDeals();
+  /// The benefits editor, and the card it opens on.
+  const [managing, setManaging] = useState<{ accountId?: string } | null>(null);
 
   const [perks, setPerks] = useState<Perk[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -51,9 +65,15 @@ export function PerksPage() {
     load();
   }
 
-  const load = useCallback(() => {
+  const loadPerks = useCallback(() => {
     api.get<Perk[]>("/perks").then(setPerks).catch(() => setPerks([]));
   }, []);
+
+  const load = useCallback(() => {
+    loadPerks();
+    // What is saved decides what the strip says, so the two move together.
+    void loadDeals();
+  }, [loadPerks]);
 
   useEffect(load, [load]);
 
@@ -108,20 +128,43 @@ export function PerksPage() {
     api.get<Category[]>("/categories").then(setCategories).catch(() => setCategories([]));
   }, []);
 
-  async function ask(event: FormEvent) {
-    event.preventDefault();
-    if (!query.trim()) return;
+  /// The user's credit cards, for the benefits editor.
+  const creditCards = useMemo(
+    () => accounts.filter((account) => account.accountType === "CARD" && account.isActive !== false),
+    [accounts]
+  );
+
+  /// Looks a shop up: the one typed, or one of the usual places pressed.
+  async function ask(shop = query) {
+    const place = shop.trim();
+    if (!place) {
+      shopInput.current?.focus();
+      return;
+    }
 
     setAsking(true);
     try {
-      const rupees = Number.parseFloat(amount);
-      const params = new URLSearchParams({ q: query.trim() });
+      const rupees = Number.parseFloat(amount.replace(/,/g, ""));
+      const params = new URLSearchParams({ q: place });
       if (Number.isFinite(rupees) && rupees > 0) params.set("amountMinor", String(Math.round(rupees * 100)));
 
       setAnswer(await api.get<PerkLookup>(`/perks/lookup?${params}`));
+    } catch {
+      say("Couldn't check just now.");
     } finally {
       setAsking(false);
     }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    void ask();
+  }
+
+  /// One of the usual shops: it fills the box and asks at once.
+  function askAt(place: string) {
+    setQuery(place);
+    void ask(place);
   }
 
   async function markUsed(perk: Perk, used: boolean) {
@@ -158,77 +201,106 @@ export function PerksPage() {
         </div>
       </div>
 
-      <div className="perks-top">
-        <form className="card ask-bar" onSubmit={ask}>
-          <div className="ask-bar-head">
-            <span className="icon-tile">
-              <Icon name="ic-search" />
-            </span>
-            <div>
-              <h2 className="t-title-card">Do I have anything here?</h2>
-              <p className="ask-bar-sub">Say where you are, and roughly how much, before you pay.</p>
-            </div>
-          </div>
-          <div className="ask-bar-row">
-            <div className="filter-input-icon ask-field">
+      <form className="deals-hero" onSubmit={submit} aria-labelledby="deals-hero-title">
+        <h2 className="deals-hero-title" id="deals-hero-title">
+          <label htmlFor="deals-shop">Where are you paying?</label>
+        </h2>
+        <div className="deals-hero-fields">
+          <div className="deals-hero-where">
+            <div className="filter-input-icon">
               <Icon name="ic-search" />
               <input
+                id="deals-shop"
+                ref={shopInput}
                 autoFocus
-                className="filter-input"
-                placeholder="Where are you? “I'm at Gucci”"
-                aria-label="Where are you?"
+                className="filter-input deals-hero-input"
+                placeholder="Shop or site name"
+                enterKeyHint="search"
+                autoComplete="off"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
             </div>
-            <div className="amount-input ask-amount">
-              <span className="prefix">₹</span>
+            {(deals?.places.length ?? 0) > 0 && (
+              <div className="deals-places" role="group" aria-label="Shops you pay most">
+                {deals!.places.map((place) => (
+                  <button type="button" className="deals-place" key={place} onClick={() => askAt(place)} disabled={asking}>
+                    {place}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="deals-hero-amount">
+            <div className="amount-input">
+              <span className="prefix" aria-hidden="true">
+                ₹
+              </span>
               <input
-                className="filter-input"
-                placeholder="About to spend"
-                aria-label="About to spend"
+                className="filter-input deals-hero-input"
+                placeholder="Amount (optional)"
+                aria-label="Amount (optional)"
                 inputMode="decimal"
+                autoComplete="off"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
               />
             </div>
-            <button className="btn btn-primary ask-submit" type="submit" disabled={asking || !query.trim()}>
-              {asking ? "Looking…" : "Ask"}
+            <button className="deals-check" type="submit" disabled={asking}>
+              {asking ? "Checking…" : "Check"}
             </button>
           </div>
-        </form>
+        </div>
+      </form>
 
-        {/* Only where the server has a model to read with. A deployment
-            without one hides this rather than offering a button that
-            fails - reading a picture is an extra way to add a coupon
-            and never the only one. */}
-        {reader?.available && (
-          <div className="perk-dropzone">
-            <span className="icon-tile">
-              <Icon name="ic-upload" />
-            </span>
-            <div className="perk-dropzone-text">
-              <h2 className="t-title-card">Read coupon screenshots</h2>
-              <p>Reading takes about 30 seconds a picture — we’ll notify you when they’re ready. Up to 40 at a time.</p>
-            </div>
-            <PerkImportBar
-              onStarted={(job) =>
-                setNotice({
-                  tone: "ok",
-                  text: `Reading ${job.total} ${
-                    job.total === 1 ? "screenshot" : "screenshots"
-                  } in the background — about 30 seconds each. ${
-                    job.total === 1 ? "It'll" : "They'll"
-                  } appear here for review, and you'll get a notification when ${
-                    job.total === 1 ? "it's" : "they're"
-                  } done. You can leave this page.`,
-                })
-              }
-              onError={(text) => setNotice({ tone: "warn", text })}
-            />
+      {/* The answer is announced when it arrives; the box is always here for that. */}
+      <div aria-live="polite">{answer && <Answer answer={answer} onUsed={(perk) => markUsed(perk, true)} />}</div>
+
+      {/* What matters soonest, in a few cards. */}
+      <DealsStrip />
+
+      {deals && (
+        <div className="deals-cols">
+          {/* Saving a find re-reads the feed itself; only the saved list is left to reload. */}
+          <FoundOnlineSection feed={deals} onSaved={loadPerks} />
+          <CardPerksSection
+            feed={deals}
+            hasCards={creditCards.length > 0}
+            onManage={(accountId) => setManaging({ accountId })}
+          />
+        </div>
+      )}
+
+      {/* Only where the server has a model to read with. A deployment
+          without one hides this rather than offering a button that
+          fails - reading a picture is an extra way to add a coupon
+          and never the only one. */}
+      {reader?.available && (
+        <div className="perk-dropzone deals-dropzone">
+          <span className="icon-tile">
+            <Icon name="ic-upload" />
+          </span>
+          <div className="perk-dropzone-text">
+            <h2 className="t-title-card">Read coupon screenshots</h2>
+            <p>Reading takes about 30 seconds a picture — we’ll notify you when they’re ready. Up to 40 at a time.</p>
           </div>
-        )}
-      </div>
+          <PerkImportBar
+            onStarted={(job) =>
+              setNotice({
+                tone: "ok",
+                text: `Reading ${job.total} ${
+                  job.total === 1 ? "screenshot" : "screenshots"
+                } in the background — about 30 seconds each. ${
+                  job.total === 1 ? "It'll" : "They'll"
+                } appear here for review, and you'll get a notification when ${
+                  job.total === 1 ? "it's" : "they're"
+                } done. You can leave this page.`,
+              })
+            }
+            onError={(text) => setNotice({ tone: "warn", text })}
+          />
+        </div>
+      )}
 
       {notice && (
         <div
@@ -244,14 +316,12 @@ export function PerksPage() {
       )}
       <PerkImportStatus />
 
-      {answer && <Answer answer={answer} onUsed={(perk) => markUsed(perk, true)} />}
-
       {unreviewed.length > 0 && (
         <div className="callout callout-info review-bar">
           <Icon name="ic-info" />
           <div className="callout-body">
             <div className="callout-title">
-              {unreviewed.length} {unreviewed.length === 1 ? "perk was" : "perks were"} read off a picture.
+              {unreviewed.length} {unreviewed.length === 1 ? "perk was" : "perks were"} read off a picture or found online.
             </div>
             <div className="callout-detail">
               Nobody has checked the figures yet — open any that look off, then say you are happy.
@@ -325,6 +395,10 @@ export function PerksPage() {
         )}
       </div>
 
+      {managing && creditCards.length > 0 && (
+        <BenefitsEditor cards={creditCards} accountId={managing.accountId} onClose={() => setManaging(null)} />
+      )}
+
       {editing && (
         <PerkModal
           perk={editing.perk}
@@ -392,6 +466,21 @@ function Answer({ answer, onUsed }: { answer: PerkLookup; onUsed: (perk: PerkMat
               Used it
             </button>
           )}
+        </div>
+      ))}
+
+      {/* Offers found online for this shop. Under the answer, never in
+          it: nobody has checked them. */}
+      {(answer.found ?? []).map((find) => (
+        <div className="answer-row answer-found" key={find.id}>
+          <span className="icon-tile tile-neutral">
+            <Icon name="ic-search" />
+          </span>
+          <div className="answer-main">
+            <div className="answer-title">{find.title}</div>
+            <div className="answer-sub">{foundWords(find)}</div>
+            {find.code && <CodeStrip code={find.code} />}
+          </div>
         </div>
       ))}
 
@@ -498,7 +587,9 @@ function PerkRow({
         ) : null}
         {/* Which of them a machine wrote, so the count in the banner
             above is findable rather than just a number. */}
-        {perk.needsReview && <span className="badge badge-outline">Read from a picture</span>}
+        {perk.needsReview && (
+          <span className="badge badge-outline">{savedFromFind(perk) ? "Found online" : "Read from a picture"}</span>
+        )}
       </div>
 
       <p className="perk-where">{perk.merchants.length > 0 ? perk.merchants.join(", ") : "Anywhere"}</p>

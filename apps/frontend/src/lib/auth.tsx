@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { api, clearToken, getToken } from "./api";
+import { clearDeals } from "./deals";
 import { User } from "../types";
 
 interface AuthContextValue {
@@ -33,6 +34,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Signed out locally regardless.
     }
     clearToken();
+    // The page is about to be replaced, which empties every store with it;
+    // the feed is dropped by name so nothing of it can show meanwhile.
+    clearDeals();
     window.location.href = url ?? "/login";
   }
 

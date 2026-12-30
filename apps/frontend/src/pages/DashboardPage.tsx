@@ -10,6 +10,8 @@ import { PlanWarnings } from "../components/home/PlanWarnings";
 import { possessive } from "../components/PocketMoneyPanel";
 import { SORTER_PATH, StreakCard, checkInAndSay } from "../components/rewards/RewardWidgets";
 import { StoriesRow, storiesFor } from "../components/home/Stories";
+import { DealsStrip } from "../components/deals/DealsStrip";
+import { loadDeals } from "../lib/deals";
 import { loadRewards, useRewards } from "../lib/rewards";
 import { Icon } from "../components/Icon";
 import { LoanModal } from "../components/LoanModal";
@@ -61,8 +63,10 @@ export function DashboardTab() {
   const { rewards } = useRewards();
 
   // Half of what earns coins happens elsewhere: read them as Home opens.
+  // The deals strip likewise: a coupon may have been saved on the phone.
   useEffect(() => {
     void loadRewards();
+    void loadDeals();
   }, []);
 
   const load = useCallback(() => {
@@ -147,6 +151,10 @@ export function DashboardTab() {
   return (
     <div className="home-dash">
       <StoriesRow stories={stories} />
+
+      {/* What is worth knowing before paying, in a few cards. Away until
+          the feed has answered and has something to show. */}
+      <DealsStrip seeAllTo="/deals" />
 
       <div className="home-top">
         {(budget || (data.planWarnings ?? []).length > 0) && (

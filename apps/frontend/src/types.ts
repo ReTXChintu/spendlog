@@ -1,3 +1,5 @@
+import type { DealFind } from "./lib/deals";
+
 export type TransactionType = "DEBIT" | "CREDIT";
 export type TransactionSource = "SMS" | "EMAIL" | "MANUAL" | "STATEMENT";
 
@@ -51,6 +53,9 @@ export interface Account {
   aliases: AccountAlias[];
   issuer: string | null;
   cardNetwork: string | null;
+  /// A credit card's name as the bank sells it ("HDFC Regalia Gold"), kept
+  /// when its benefits are filled in by AI. Missing until then.
+  cardProduct?: string | null;
   /// For a debit card, the bank account it draws on.
   linkedAccountId: string | null;
   /// For a credit card on a limit shared with another card: the card that
@@ -1040,6 +1045,8 @@ export interface Perk {
   /// is a real perk either way; the flag only says where the figures came
   /// from.
   needsReview?: boolean;
+  /** Saved from an offer found online, not read off a picture. */
+  foundOnline?: boolean;
   isActive: boolean;
   notes: string | null;
   /** The app or bank it came from: "Google Pay", "CRED", "HDFC Bank"… */
@@ -1065,6 +1072,9 @@ export interface PerkMatch extends Perk {
 export interface PerkLookup {
   query: string;
   matches: PerkMatch[];
+  /// Offers found online for this shop. Nobody has checked them, so they
+  /// are listed under the answer and never change it.
+  found?: DealFind[];
   bestForFloat: CardStatus | null;
   /** Only set when it is a different card from the one the offer names. */
   floatAlternative: CardStatus | null;

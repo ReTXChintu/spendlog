@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { savedFromFind } from "../lib/deals";
 import { Account, Category, Perk, PerkKind, accountLabel } from "../types";
 import { Icon } from "./Icon";
 import "../styles/perks.css";
@@ -134,10 +135,17 @@ export function PerkModal({
         {perk?.needsReview && (
           <div className="callout callout-info read-banner">
             <Icon name="ic-info" />
-            <div className="callout-body">
-              <b>Read from a screenshot.</b> Check the figures against the text below before
-              relying on it — "20% up to ₹150" and "₹150 off" are easy to mix up.
-            </div>
+            {savedFromFind(perk) ? (
+              <div className="callout-body">
+                <b>Found online.</b> Nobody has checked it. Check the figures and the code against the page it came
+                from before relying on it.
+              </div>
+            ) : (
+              <div className="callout-body">
+                <b>Read from a screenshot.</b> Check the figures against the text below before
+                relying on it — "20% up to ₹150" and "₹150 off" are easy to mix up.
+              </div>
+            )}
           </div>
         )}
 

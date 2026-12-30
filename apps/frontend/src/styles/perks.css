@@ -1,23 +1,11 @@
-/* Perks (design screenshot 12, right half): ask before you pay, the
-   screenshot dropzone and its processing card, filter chips, and the
-   coupon grid. Tokens only, so both themes come for free. */
-
-.perks-top{display:flex;flex-wrap:wrap;gap:20px;align-items:stretch;margin-bottom:20px}
-.perks-top>*{min-width:0}
-
-/* ------------------------------------------------- "do I have anything?" */
-.ask-bar{flex:7 1 520px;display:flex;flex-direction:column;gap:16px}
-.ask-bar-head{display:flex;gap:12px;align-items:flex-start}
-.ask-bar-head h2{margin:0}
-.ask-bar-sub{margin:2px 0 0;font-size:13px;line-height:18px;color:var(--tx3)}
-.ask-bar-row{display:flex;gap:8px;flex-wrap:wrap}
-.ask-field{flex:1 1 260px}
-.ask-amount{flex:0 1 200px}
-.ask-submit{min-height:44px}
-.ask-amount input::placeholder{font-weight:400}
+/* Perks: the saved coupons and card offers on the Deals page - the
+   screenshot dropzone and its processing card, the lookup's answer, filter
+   chips, and the coupon grid. The hero, the strip, "Found online" and
+   "Card perks" above them are in deals.css. Tokens only, so all three
+   looks follow. */
 
 /* The dropzone: 1.5px dashed --ln2. */
-.perk-dropzone{flex:5 1 380px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:20px;border:1.5px dashed var(--ln2);
+.perk-dropzone{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:20px;border:1.5px dashed var(--ln2);
   border-radius:var(--r-xl);background:var(--sf2)}
 .perk-dropzone .icon-tile svg{width:24px;height:24px}
 .perk-dropzone-text{flex:1;min-width:200px}

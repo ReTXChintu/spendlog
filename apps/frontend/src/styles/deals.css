@@ -1,0 +1,166 @@
+/* Deals: the "Where are you paying?" hero, the "Deals for you" strip (also
+ * on Home), the offers found online, what the cards give, and the benefits
+ * editor. The saved coupons under them are in perks.css. Tokens only, so
+ * all three looks follow.
+ *
+ * Anything that index.css also styles is scoped here to win on
+ * specificity, whichever of the two sheets the bundle puts first.
+ */
+
+/* ------------------------------------------------------- section heads */
+.deals-head { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0 0 8px; }
+.deals-head h2 { flex: 1; min-width: 0; margin: 0; }
+.deals-head-meta { font-size: 13px; line-height: 18px; color: var(--tx3); white-space: nowrap; }
+.deals-head .deals-head-action { min-height: 44px; flex-shrink: 0; }
+.deals-head .btn.deals-head-action { margin-right: -12px; padding: 0 12px; }
+.deals-head a.deals-head-action { text-decoration: none; }
+
+/* ---------------------------------------------------------------- hero */
+/* The question the page is for, on the look's hero colour. The boxes keep
+   the page's own surface, so what is typed reads as it does anywhere else;
+   the chips and the button take the hero's ink. */
+.deals-hero { display: flex; flex-direction: column; gap: 12px; padding: 20px; margin: 0 0 20px; border-radius: var(--r-xl);
+  background: var(--hero); color: var(--hero-tx); min-width: 0; }
+.deals-hero .deals-hero-title { margin: 0; font-size: 24px; line-height: 30px; color: var(--hero-tx); }
+/* Side by side while there is room: where, then how much. One under the
+   other on a phone, in the same order. */
+.deals-hero-fields { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.deals-hero-where { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.deals-hero-amount { flex: 2 1 280px; min-width: 0; display: flex; gap: 8px; }
+.deals-hero-amount .amount-input { flex: 1; min-width: 0; }
+.deals-hero .deals-hero-input { min-height: 52px; font-size: 15px; }
+.deals-hero-amount input::placeholder { font-weight: 400; }
+.deals-hero .deals-hero-input:focus-visible { outline: 3px solid var(--hero-tx); outline-offset: 2px; }
+.deals-places { display: flex; flex-wrap: wrap; gap: 8px; }
+.deals-place { min-height: 44px; max-width: 100%; padding: 0 16px; border: 0; border-radius: var(--r-full); background: var(--hero-track);
+  color: var(--hero-tx); font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: box-shadow var(--dur-fast) var(--ease); }
+.deals-place:not(:disabled):hover { box-shadow: inset 0 0 0 2px var(--hero-tx); }
+.deals-place:disabled { opacity: .6; cursor: progress; }
+.deals-check { min-height: 52px; padding: 0 24px; border: 0; border-radius: var(--r-lg); background: var(--hero-tx); color: var(--hero);
+  font-size: 15px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+.deals-check:not(:disabled):hover { opacity: .92; }
+.deals-check:disabled { opacity: .6; cursor: progress; }
+.deals-place:focus-visible, .deals-check:focus-visible { outline: 3px solid var(--hero-tx); outline-offset: 3px; }
+
+/* Offers found online for the shop asked about, under the answer. */
+.answer-found .deal-code { margin-top: 10px; max-width: 420px; }
+
+/* --------------------------------------------------------------- strip */
+.deals-strip { min-width: 0; margin: 0 0 20px; }
+.home-dash .deals-strip { margin: 0; }
+/* The cards scroll inside the row; the page never scrolls sideways. A few
+   cards share the width; more than fit run off the edge. */
+.deals-strip-row { list-style: none; margin: 0 -4px; padding: 4px 4px 8px; display: flex; gap: 12px; overflow-x: auto; scrollbar-width: thin;
+  overscroll-behavior-x: contain; border-radius: var(--r-xl); }
+.deals-strip-row:focus-visible { outline: 3px solid var(--ac); outline-offset: 2px; }
+.deals-strip-row > li { flex: 1 0 240px; max-width: 340px; min-width: 0; display: flex; }
+.deals-strip-card { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px;
+  background: var(--sf); border: 1px solid var(--ln); border-radius: var(--r-xl); color: var(--tx); text-decoration: none; }
+a.deals-strip-card { transition: border-color var(--dur-fast) var(--ease); }
+a.deals-strip-card:hover { border-color: var(--ln2); color: var(--tx); }
+a.deals-strip-card:focus-visible { outline: 3px solid var(--ac); outline-offset: 0; }
+.badge.deals-strip-tag { display: block; max-width: 100%; margin-bottom: 6px; line-height: 24px; overflow: hidden; text-overflow: ellipsis; }
+.deals-strip-title, .deals-strip-detail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  overflow-wrap: anywhere; }
+.deals-strip-title { font-size: 15px; line-height: 20px; font-weight: 700; color: var(--tx); }
+.deals-strip-detail { font-size: 13px; line-height: 18px; color: var(--tx2); }
+
+/* ---------------------------------------- found online beside card perks */
+.deals-cols { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 24px; align-items: start; margin: 0 0 24px; }
+.deals-cols > * { min-width: 0; }
+.deals-cols > :only-child { grid-column: 1 / -1; }
+@media (max-width: 1180px) { .deals-cols { grid-template-columns: minmax(0, 1fr); } }
+.deals-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.deals-section .deals-head { margin: 0; }
+.deals-callout { margin: 0; align-items: center; }
+.deals-callout .callout-body { margin: 0; }
+.deals-callout.callout-neutral { padding: 14px 16px; font-size: 14px; line-height: 20px; }
+.deals-empty { margin: 0; padding: 0 4px; font-size: 13px; line-height: 18px; color: var(--tx3); }
+.deals-dropzone { margin: 0 0 20px; }
+
+/* The switch, and "Look now" under it while it is on. */
+.card.finder-card { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; }
+.finder-row { display: flex; align-items: center; gap: 16px; }
+.finder-words { flex: 1; min-width: 0; }
+.finder-title { font-size: 15px; line-height: 20px; font-weight: 700; color: var(--tx); }
+.finder-sub { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--tx3); }
+/* The mark keeps its size and gets a 44px area to hit. */
+.finder-switch { position: relative; }
+.finder-switch::before { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
+.finder-switch[aria-busy="true"] { cursor: progress; }
+.finder-look { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.finder-said { flex: 1 1 160px; min-width: 0; margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--tx2); }
+.finder-said:empty { display: none; }
+
+/* One find: what it is, its code, where it was read, and the two answers. */
+.find-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; }
+.find-grid > li { display: flex; min-width: 0; }
+.card.find-card { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 16px 20px; }
+/* A long title keeps the line to itself; the "Ends in" badge drops under it. */
+.find-top { display: flex; align-items: flex-start; gap: 6px 8px; flex-wrap: wrap; }
+.find-main { flex: 1 1 170px; min-width: 0; }
+.find-card .find-title { margin: 0; font-family: var(--font-sans); font-size: 15px; line-height: 20px; font-weight: 700; color: var(--tx); overflow-wrap: anywhere; }
+.find-where { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--tx2); overflow-wrap: anywhere; }
+.find-source { margin: 0; font-size: 13px; line-height: 18px; color: var(--tx3); overflow-wrap: anywhere; }
+.find-actions { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; margin-top: auto; }
+.find-actions .find-link { min-height: 44px; margin-left: auto; text-decoration: none; }
+.find-card .btn.find-dismiss:not(:disabled), .find-card .btn.find-dismiss:not(:disabled):hover { color: var(--tx2); }
+
+/* A coupon code on a dashed strip. */
+.deal-code { display: flex; align-items: center; gap: 8px; min-height: 48px; min-width: 0; padding: 0 2px 0 14px; border: 1.5px dashed var(--ln2);
+  border-radius: var(--r-md); }
+.deal-code-text { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: .06em;
+  color: var(--tx); overflow-wrap: anywhere; user-select: all; }
+.deal-code-copy { min-width: 64px; min-height: 44px; padding: 0 12px; border: 0; background: none; border-radius: var(--r-md); color: var(--ac);
+  font-size: 13px; font-weight: 700; flex-shrink: 0; }
+.deal-code-copy:hover { background: var(--sf2); color: var(--tx); }
+
+/* ---------------------------------------------------------- card perks */
+.deals-tocheck { flex-wrap: wrap; }
+.deals-tocheck .callout-body { flex: 1 1 200px; }
+.deals-tocheck .btn { flex-shrink: 0; }
+.card.perk-lines { list-style: none; margin: 0; padding: 4px 20px; }
+.perk-line { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; min-height: 60px; padding: 8px 0; }
+.perk-line + .perk-line { border-top: 1px solid var(--ln); }
+.perk-line-main { flex: 1 1 180px; min-width: 0; }
+.perk-line-title { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--tx);
+  overflow-wrap: anywhere; }
+.perk-line-detail { margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--tx2); overflow-wrap: anywhere; }
+.perk-line-value { font-size: 15px; line-height: 20px; font-weight: 700; color: var(--tx); white-space: nowrap; }
+.perk-line .perk-line-use { flex-shrink: 0; }
+.perk-ticked-dock:empty { display: none; }
+.perk-ticked { align-items: center; flex-wrap: wrap; padding: 8px 8px 8px 16px; }
+.perk-ticked .callout-body { flex: 1 1 140px; margin: 0; font-weight: 600; }
+.perk-ticked .icon-btn { width: 44px; height: 44px; color: inherit; }
+.benefits-invite { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.benefits-invite .benefits-invite-title { margin: 0; font-family: var(--font-sans); font-size: 15px; line-height: 20px; font-weight: 700; color: var(--tx); }
+.benefits-invite-text { margin: 0 0 8px; font-size: 13px; line-height: 18px; color: var(--tx2); }
+
+/* ------------------------------------------------- the benefits editor */
+.benefits-modal:focus { outline: none; }
+.benefits-modal .modal-close { width: 44px; height: 44px; }
+.benefits-modal .field-label { margin: 0; }
+.benefits-cards { margin: 0 0 16px; }
+.benefits-cards .benefits-chip { min-height: 44px; }
+.benefits-none { margin: 0 0 16px; font-size: 14px; line-height: 20px; color: var(--tx2); }
+.benefits-list { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.benefits-item { display: flex; align-items: center; gap: 4px; padding-right: 6px; border: 1px solid var(--ln); border-radius: var(--r-lg); background: var(--sf); }
+.benefits-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 56px; padding: 10px 8px 10px 16px;
+  border: 0; background: none; border-radius: var(--r-lg); color: var(--tx); text-align: left; }
+.benefits-open:hover { background: var(--sf2); }
+.benefits-open:focus-visible { outline: 3px solid var(--ac); outline-offset: -3px; }
+.benefits-open-title { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; font-size: 15px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.benefits-open-detail { font-size: 13px; line-height: 18px; color: var(--tx2); }
+.benefits-open-notes { font-size: 12px; line-height: 16px; color: var(--tx3); }
+.benefits-item .benefits-remove { width: 44px; height: 44px; }
+.benefits-item .benefits-remove:not(:disabled):hover { color: var(--crit); background: var(--crit-soft); }
+.benefits-product { margin: 0 0 12px; }
+.benefits-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.benefits-buttons .btn { flex: 1 1 180px; }
+.benefits-note { margin: 12px 0 0; }
+form .benefits-note { margin: 0 0 16px; }
+.benefits-note .callout-body { margin: 0; }
+.benefits-seg { display: flex; margin: 0 0 16px; }
+.benefits-seg button { flex: 1; min-height: 44px; }
+.field .benefits-seg { margin: 0; }
