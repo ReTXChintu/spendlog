@@ -144,6 +144,14 @@ export type MissingCreditResolution = MissingCreditAnswer | "gap_closed";
 export const PERK_KINDS = ["CARD_OFFER", "COUPON"] as const;
 export type PerkKind = (typeof PERK_KINDS)[number];
 
+// What a card gives that is counted: so many of something a period, ticked
+// off by hand, or a fuel surcharge waived up to a cap, worked out from the
+// card's fuel payments.
+export const BENEFIT_KINDS = ["COUNT", "FUEL"] as const;
+export type BenefitKind = (typeof BENEFIT_KINDS)[number];
+export const BENEFIT_PERIODS = ["MONTH", "QUARTER", "YEAR"] as const;
+export type BenefitPeriod = (typeof BENEFIT_PERIODS)[number];
+
 // Which rails a card runs on. It matters at a till rather than in the
 // ledger: a RuPay credit card pays over UPI and a Visa one does not, so
 // "which card" is really "which card that this place takes".

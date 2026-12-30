@@ -195,6 +195,7 @@ const accountFields = {
   nickname: z.string().max(60).nullable().optional(),
   issuer: z.string().max(80).nullable().optional(),
   cardNetwork: z.string().max(40).nullable().optional(),
+  cardProduct: z.string().trim().max(80).nullable().optional(),
   linkedAccountId: z
     .string()
     .regex(/^[0-9a-fA-F]{24}$/)

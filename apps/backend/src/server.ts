@@ -25,6 +25,7 @@ import { runMetalRefresh } from "./modules/metals/metals.service";
 import { STATEMENT_WATCH_MS, runStatementNoticeBackfill, runStatementWatch } from "./modules/statements/statements.notify";
 import { runSubscriptionNotices } from "./modules/subscriptions/subscriptions.notify";
 import { runSpendPings } from "./modules/rewards/pings";
+import { runDealFinder } from "./modules/deals/deals.finder";
 import { runTransferLegBackfill } from "./modules/transactions/transactions.transfer";
 import { runLoanSplitBackfill } from "./modules/loans/loans.backfill";
 import { runTowardsFollowMonthBackfill } from "./modules/budget/budget.commitmentShares";
@@ -242,6 +243,12 @@ async function start() {
   const spendPings = () => runSpendPings().catch((err) => console.error("Spend pings failed:", err));
   spendPings();
   setInterval(spendPings, DAILY_JOB_CHECK_MS);
+
+  // Offers found online for each person's cards and usual shops, once a
+  // morning, with their own Gemini key.
+  const dealFinder = () => runDealFinder().catch((err) => console.error("Deal finder failed:", err));
+  dealFinder();
+  setInterval(dealFinder, DAILY_JOB_CHECK_MS);
 
   // The month that just closed, the morning after each person's pay day.
   const monthlyDigests = () => runMonthlyDigests().catch((err) => console.error("Monthly digests failed:", err));

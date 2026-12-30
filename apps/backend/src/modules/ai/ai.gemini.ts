@@ -319,3 +319,53 @@ export async function withModel<T>(chosen: string | null, run: (model: string) =
   }
   throw lastError;
 }
+
+/** A page an answer drew on: the site's name and the link Gemini gave for it. */
+export interface SearchSource {
+  title: string;
+  uri: string;
+}
+
+/**
+ * Models to try a Google Search lookup with, after the user's own choice.
+ * Search is not offered to every key on every model - a free key has it on
+ * 2.5 Flash-Lite and not on the newer ones - so the list ends with the
+ * ones a free key can use.
+ */
+export const SEARCH_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+
+/**
+ * One answer written with Google Search to hand, and the pages it read.
+ *
+ * Plain text out, on purpose: a fixed JSON shape cannot be asked for in the
+ * same request on every model that can search, so the caller turns the
+ * text into figures with a second, ordinary call.
+ */
+export async function askWithSearch(
+  key: string,
+  model: string,
+  instruction: string,
+  prompt: string
+): Promise<{ text: string; sources: SearchSource[] }> {
+  const result = await gemini<{
+    candidates?: {
+      content?: Content;
+      groundingMetadata?: { groundingChunks?: { web?: { uri?: string; title?: string } }[] };
+    }[];
+  }>(key, `models/${model}:generateContent`, {
+    systemInstruction: { parts: [{ text: instruction }] },
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    tools: [{ googleSearch: {} }],
+    generationConfig: { temperature: temperatureFor(model, 0.2), maxOutputTokens: JSON_MAX_TOKENS },
+  });
+
+  const candidate = result.candidates?.[0];
+  const text = (candidate?.content?.parts ?? [])
+    .filter((part) => typeof part.text === "string" && !part.thought)
+    .map((part) => part.text)
+    .join("");
+  const sources = (candidate?.groundingMetadata?.groundingChunks ?? [])
+    .map((chunk) => ({ title: (chunk.web?.title ?? "").trim(), uri: (chunk.web?.uri ?? "").trim() }))
+    .filter((source) => source.uri.startsWith("https://"));
+  return { text, sources };
+}

@@ -14,6 +14,10 @@ import {
   MISSING_CREDIT_ANSWERS,
   MISSING_CREDIT_STATUSES,
   PERK_KINDS,
+  BENEFIT_KINDS,
+  BENEFIT_PERIODS,
+  BenefitKind,
+  BenefitPeriod,
   RULE_MATCH_TYPES,
   STATEMENT_KINDS,
   STATEMENT_LINE_KINDS,
@@ -174,6 +178,14 @@ export interface UserDoc {
   /// An evening note when a shop reaches four payments in a week. On
   /// unless switched off.
   spendPings?: boolean;
+  /// Whether the deals feed may look for offers online, once a day, with
+  /// this user's own Gemini key. On unless switched off; it does nothing
+  /// without a key.
+  findDeals?: boolean;
+  /// When that last ran for this user, and why it found nothing if it
+  /// could not look - said on the Deals screen, not hidden.
+  dealsFoundAt?: Date | null;
+  dealsProblem?: string | null;
   /// One-off repairs to this user's data, by name, and the version of
   /// each that has run. Checked at start-up so each runs once per user,
   /// and again only when its version is raised.
@@ -289,6 +301,9 @@ const userSchema = new Schema<UserDoc>(
     geminiModel: { type: String, default: null },
     metalRatesPush: { type: Boolean, default: false },
     spendPings: { type: Boolean, default: true },
+    findDeals: { type: Boolean, default: true },
+    dealsFoundAt: { type: Date, default: null },
+    dealsProblem: { type: String, default: null },
     role: { type: String, enum: ["OWNER", "KID"], default: "OWNER" },
     noteVoice: { type: String, enum: [...NOTE_VOICES, null], default: null },
     parentId: { type: Schema.Types.ObjectId, ref: "User", default: null, index: true },
@@ -375,6 +390,10 @@ export interface AccountDoc {
   aliases: AccountAlias[];
   issuer?: string | null;
   cardNetwork?: string | null;
+  /// The card as the bank sells it - "HDFC Regalia Gold" - when it has been
+  /// said. A nickname is whatever the user calls it; this is what offers
+  /// and benefits are published under.
+  cardProduct?: string | null;
   /// For a debit card, the bank account it draws on.
   ///
   /// A debit card is a way of reaching an account rather than a pot of its
@@ -489,6 +508,7 @@ const accountSchema = new Schema<AccountDoc>(
     aliases: { type: [accountAliasSchema], default: [] },
     issuer: { type: String, default: null },
     cardNetwork: { type: String, default: null },
+    cardProduct: { type: String, default: null, trim: true },
     linkedAccountId: { type: Schema.Types.ObjectId, ref: "Account", default: null },
     sharesLimitWith: { type: Schema.Types.ObjectId, ref: "Account", default: null },
     creditLimitMinor: { type: Number, default: null },
@@ -2528,6 +2548,9 @@ export interface PerkDoc {
   /// screen can offer them for a glance rather than presenting a machine's
   /// reading of small print as though somebody had typed it.
   needsReview?: boolean;
+  /// True for one saved from an offer found online, so a screen can say
+  /// that and not "read off a picture".
+  foundOnline?: boolean;
   isActive: boolean;
   notes?: string | null;
   /// Where it came from: the app that gave it - Google Pay, PhonePe,
@@ -2559,6 +2582,7 @@ const perkSchema = new Schema<PerkDoc>(
     code: { type: String, default: null, trim: true },
     usedAt: { type: Date, default: null },
     needsReview: { type: Boolean, default: false },
+    foundOnline: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
     notes: { type: String, default: null, trim: true },
     source: { type: String, default: null, trim: true },
@@ -2710,6 +2734,121 @@ const perkImportSchema = new Schema<PerkImportDoc>(
 perkImportSchema.index({ userId: 1, createdAt: -1 });
 
 export const PerkImport = model<PerkImportDoc>("PerkImport", perkImportSchema);
+
+/**
+ * An offer found online for one of the user's cards or usual shops.
+ *
+ * Not a perk: nobody has checked it, and the page it came from may be out
+ * of date. It is shown apart, with where it was found, until the user
+ * saves it (it becomes a Perk) or dismisses it (it stays, so the next
+ * day's search does not bring it back).
+ */
+export interface DealFindDoc {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  /// What makes two finds the same offer: the shop, the code and the
+  /// figure, folded. Unique for a user.
+  key: string;
+  kind: PerkKind;
+  title: string;
+  merchant?: string | null;
+  accountId?: Types.ObjectId | null;
+  percent?: number | null;
+  flatMinor?: number | null;
+  maxDiscountMinor?: number | null;
+  minSpendMinor?: number | null;
+  code?: string | null;
+  expiresOn?: Date | null;
+  /// The site it was read on, and the page.
+  sourceName?: string | null;
+  sourceUrl?: string | null;
+  foundAt: Date;
+  dismissedAt?: Date | null;
+  savedPerkId?: Types.ObjectId | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const dealFindSchema = new Schema<DealFindDoc>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    key: { type: String, required: true },
+    kind: { type: String, enum: PERK_KINDS, required: true },
+    title: { type: String, required: true, trim: true },
+    merchant: { type: String, default: null, trim: true },
+    accountId: { type: Schema.Types.ObjectId, ref: "Account", default: null },
+    percent: { type: Number, default: null, min: 0, max: 100 },
+    flatMinor: { type: Number, default: null, min: 0 },
+    maxDiscountMinor: { type: Number, default: null, min: 0 },
+    minSpendMinor: { type: Number, default: null, min: 0 },
+    code: { type: String, default: null, trim: true },
+    expiresOn: { type: Date, default: null },
+    sourceName: { type: String, default: null, trim: true },
+    sourceUrl: { type: String, default: null },
+    foundAt: { type: Date, required: true },
+    dismissedAt: { type: Date, default: null },
+    savedPerkId: { type: Schema.Types.ObjectId, ref: "Perk", default: null },
+  },
+  { timestamps: true, ...serialization }
+);
+
+dealFindSchema.index({ userId: 1, key: 1 }, { unique: true });
+
+export const DealFind = model<DealFindDoc>("DealFind", dealFindSchema);
+
+/**
+ * Something a credit card gives its holder that is counted, not saved: so
+ * many lounge visits a quarter, a fuel surcharge waived up to a cap.
+ *
+ * COUNT is ticked off by the user, since no bank message says a lounge was
+ * visited. FUEL is worked out from the card's own fuel payments. One read
+ * off the card's name by a model carries needsReview until it is confirmed.
+ */
+export interface CardBenefitDoc {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  accountId: Types.ObjectId;
+  kind: BenefitKind;
+  title: string;
+  period: BenefitPeriod;
+  /// COUNT: how many a period.
+  allowance?: number | null;
+  /// FUEL: the share of a fuel payment waived, the most a period, and the
+  /// size a payment has to be for the waiver to apply.
+  percent?: number | null;
+  capMinor?: number | null;
+  minTxnMinor?: number | null;
+  maxTxnMinor?: number | null;
+  /// COUNT: when each was used.
+  uses: Date[];
+  needsReview: boolean;
+  notes?: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const cardBenefitSchema = new Schema<CardBenefitDoc>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    accountId: { type: Schema.Types.ObjectId, ref: "Account", required: true },
+    kind: { type: String, enum: BENEFIT_KINDS, required: true },
+    title: { type: String, required: true, trim: true },
+    period: { type: String, enum: BENEFIT_PERIODS, required: true },
+    allowance: { type: Number, default: null, min: 0 },
+    percent: { type: Number, default: null, min: 0, max: 100 },
+    capMinor: { type: Number, default: null, min: 0 },
+    minTxnMinor: { type: Number, default: null, min: 0 },
+    maxTxnMinor: { type: Number, default: null, min: 0 },
+    uses: { type: [Date], default: [] },
+    needsReview: { type: Boolean, default: false },
+    notes: { type: String, default: null, trim: true },
+  },
+  { timestamps: true, ...serialization }
+);
+
+cardBenefitSchema.index({ userId: 1, accountId: 1 });
+
+export const CardBenefit = model<CardBenefitDoc>("CardBenefit", cardBenefitSchema);
 
 /**
  * Someone the user lends to, splits with, or is paid back by.

@@ -3,16 +3,18 @@ import { HydratedDocument, Types } from "mongoose";
 import { z } from "zod";
 import { currentUserId, requireAuth } from "../../middleware/auth";
 import { validObjectIdParam } from "../../middleware/validate";
-import { Account, Perk, PerkImport, PerkImportDoc } from "../../models";
+import { Account, DealFind, Perk, PerkImport, PerkImportDoc } from "../../models";
 import { PERK_KINDS } from "../../types";
 import { AiError } from "../ai/ai.gemini";
 import { cardStatuses } from "../cards/cards.status";
+import { findView } from "../deals/deals.feed";
 import { extractPerk } from "./perks.extract";
 import { createImport, runImport } from "./perks.import";
 import { NO_KEY, visionProviderFor, VisionUnavailableError } from "./perks.vision";
 import {
   bestMerchantStrength,
   comparePerks,
+  merchantMatches,
   normaliseMerchantQuery,
   perkIsLive,
   perkReach,
@@ -327,10 +329,17 @@ perksRouter.get("/lookup", async (req, res) => {
   const spendMinor = amountMinor ?? null;
   const now = new Date();
 
-  const [perks, cards] = await Promise.all([
+  const [perks, cards, finds] = await Promise.all([
     Perk.find({ userId, isActive: true, usedAt: null }).populate("accountId").populate("categoryId"),
     cardStatuses(userId, now),
+    DealFind.find({ userId, dismissedAt: null, savedPerkId: null, merchant: { $nin: [null, ""] } }).populate("accountId"),
   ]);
+
+  // Offers found online for this shop. Kept apart from the matches: nobody
+  // has checked them, so they never lead the answer or change the verdict.
+  const found = finds
+    .filter((find) => (!find.expiresOn || find.expiresOn.getTime() >= now.getTime()) && merchantMatches(find.merchant!, q))
+    .map((find) => findView(find, now));
 
   const cardById = new Map(cards.map((card) => [card.accountId, card]));
 
@@ -370,6 +379,7 @@ perksRouter.get("/lookup", async (req, res) => {
   res.json({
     query: normaliseMerchantQuery(q),
     matches,
+    found,
     bestForFloat,
     floatAlternative,
     verdict: verdictFor(normaliseMerchantQuery(q), matches, floatAlternative),
