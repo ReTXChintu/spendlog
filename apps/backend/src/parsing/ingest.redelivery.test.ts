@@ -3,6 +3,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose, { Types } from "mongoose";
 import { Account, Category, Transaction, User } from "../models";
+import { alertSentence } from "./emailAlert";
 import { ingestRawMessage } from "./ingest";
 import { parseTransactionText } from "./parser";
 
@@ -87,5 +88,41 @@ describe("a refund that also says what the card's bill comes to now", () => {
     ]) {
       assert.equal(parseTransactionText(text), null, text);
     }
+  });
+});
+
+describe("Federal Bank's email, hours after the payment", () => {
+  const FEDERAL_SMS =
+    "Rs 360.00 debited from your A/c X5130 via UPI on 01-01-2027 15:22:00 to VPA me@okbank. Ref No 636727404391. -Federal Bank";
+  const HDFC_SMS = "Credit Alert! Rs.360.00 credited to HDFC Bank A/c XX8342 on 01-01-27 from VPA me@okbank (UPI 636727404391)";
+  const EMAIL = `Transaction Amount INR 360 Date & Time 01-01-2027 15:22:00 IST Transaction Type Debit Account Number 1234xxxxxx5130
+Cheque Details --> Transaction ID S12345678 Effective Available Balance INR 1167.31
+Transaction Particulars UPIOUT/636727404391/me@okbank/Paid /0000 If this transaction has not been done by you, call. Federal Bank`;
+  const email = (userId: Types.ObjectId) => {
+    const receivedAt = ist("2027-01-01T21:20:20");
+    return ingestRawMessage({ userId, rawText: alertSentence(EMAIL, receivedAt)!, source: "EMAIL", sourceRef: "M1", receivedAt, detailText: EMAIL });
+  };
+
+  it("joins the payment its SMS already reported, and brings the balance", async () => {
+    const userId = await makeUser();
+    await sms(userId, FEDERAL_SMS, "2027-01-01T15:22:05");
+    await sms(userId, HDFC_SMS, "2027-01-01T15:22:01");
+    assert.equal((await email(userId)).status, "duplicate");
+    const rows = await Transaction.find({ userId });
+    assert.equal(rows.length, 2);
+    const debit = rows.find((row) => row.type === "DEBIT")!;
+    assert.deepEqual(debit.sources.map((entry) => entry.source), ["SMS", "EMAIL"]);
+    assert.equal(debit.statedBalanceMinor, 116731);
+    assert.ok(debit.isTransfer);
+  });
+
+  it("is the payment when no SMS came, and still pairs with the other account", async () => {
+    const userId = await makeUser();
+    await sms(userId, HDFC_SMS, "2027-01-01T15:22:01");
+    await email(userId);
+    const rows = await Transaction.find({ userId });
+    assert.equal(rows.length, 2);
+    assert.ok(rows.every((row) => row.isTransfer));
+    assert.equal(rows.find((row) => row.type === "DEBIT")!.occurredAt.toISOString(), ist("2027-01-01T15:22:00").toISOString());
   });
 });

@@ -80,6 +80,32 @@ const FORMATS: AlertFormat[] = [
       return `${match[1]}${half}.${match[4]}${match[5] ?? ""}`;
     },
   },
+  // Federal Bank, a table and not a sentence: "Transaction Amount INR 360
+  // Date & Time 01-01-2027 15:22:00 IST Transaction Type Debit Account
+  // Number 7777xxxxxx5130 ... Transaction ID S52485674 Effective Available
+  // Balance INR 1167.31 Transaction Particulars UPIOUT/736727404391/
+  // name@bank/Paid /0000 If this transaction has not been done by you".
+  // Nothing in it says debited or credited, so the sentence is written here.
+  {
+    pattern: new RegExp(
+      String.raw`transaction amount:? (${AMOUNT}) date & time:? (\d{1,2}-\d{1,2}-\d{4} \d{1,2}:\d{2}:\d{2})(?: ist)? transaction type:? (debit|credit) account number:? [\dx*]*(\d{4})\b(.{0,250}?)transaction particulars:? (.{1,120}?) if this transaction(?=.*federal bank)`,
+      "i"
+    ),
+    text: (match) => {
+      const debit = match[3].toLowerCase() === "debit";
+      const balance = match[5].match(new RegExp(String.raw`available balance:? (${AMOUNT})`, "i"));
+      // "UPIOUT/<UPI reference>/<their handle>/<note>"; any other kind of
+      // payment is kept as the bank put it.
+      const upi = match[6].match(/^UPI[^/]*\/\s*(\d{12})\s*\/\s*([\w.-]+@[\w.-]+)?/i);
+      const bankId = match[5].match(/transaction id:? ([a-z0-9]{6,30})/i);
+      const who = upi?.[2] ? ` ${debit ? "to" : "from"} ${upi[2]}` : "";
+      return [
+        `Federal Bank: ${match[1]} ${debit ? "debited from" : "credited to"} your A/c XX${match[4]} on ${match[2]}`,
+        upi ? ` via UPI${who}. UPI Ref No ${upi[1]}.` : `. Info: ${match[6].trim()}.${bankId ? ` Transaction ID ${bankId[1]}.` : ""}`,
+        balance ? ` Available Balance ${balance[1]}` : "",
+      ].join("");
+    },
+  },
 ];
 
 /** The payment's own sentence out of a whole alert email, or null for one not known. */

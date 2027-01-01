@@ -32,6 +32,33 @@ Your ICICI Bank Credit Card XX2009 has been used for a transaction of INR 450.00
 The Available Credit Limit on your card is INR 70,890.68 and Total Credit Limit is INR 1,00,000.00.
 Never share your OTP, URN, CVV or passwords with anyone.`;
 
+// The stray "-->" is the end of a comment in the bank's own HTML.
+const federal = (type: string, particulars: string) => `Transaction Alert
+Dear Customer,
+Please find the details of your transaction below:
+Transaction Amount
+INR 360
+Date & Time
+01-01-2027 15:22:00 IST
+Transaction Type
+${type}
+Account Number
+1234xxxxxx5130
+Cheque Details
+Cheque Details
+{Cheque Number / NA}
+-->
+Transaction ID
+S12345678
+Effective Available Balance
+INR 1167.31
+Transaction Particulars
+${particulars}
+If this transaction has not been done by you, Register your complaint via:
+Never share sensitive details such as Card Number, CVV, PIN, OTP with anyone.
+Warm regards,
+Federal Bank`;
+
 describe("a bank's alert email", () => {
   it("is read when HDFC charges a card without an OTP", () => {
     const at = ist("2026-12-19T22:52:26");
@@ -80,6 +107,34 @@ describe("a bank's alert email", () => {
     const email = icici("07:35:35").replace("RAZ*CRUNCHYROLL INDIA PRI", "W");
     const text = alertSentence(email, ist("2026-12-19T19:35:40"));
     assert.equal(parseTransactionText(text ?? "")?.amountMinor, 45000);
+  });
+
+  it("is read from Federal Bank's table, hours after the payment", () => {
+    const at = ist("2027-01-01T21:20:20");
+    const text = alertSentence(federal("Debit", "UPIOUT/636727404391/corner.shop@okbank/Paid /0000"), at)!;
+    const parsed = parseTransactionText(text)!;
+    assert.equal(parsed.amountMinor, 36000);
+    assert.equal(parsed.type, "DEBIT");
+    assert.equal(parsed.merchant, "corner.shop@okbank");
+    assert.deepEqual(parsed.account, { bankName: "Federal Bank", last4: "5130", accountType: "BANK" });
+    assert.equal(parseStatedFigures(text).balanceMinor, 116731);
+    assert.deepEqual(transactionReference(text), { kind: "RRN", value: "636727404391" });
+    assert.equal(statedMoment(text, at)?.toISOString(), ist("2027-01-01T15:22:00").toISOString());
+  });
+
+  it("is read from Federal Bank's table for money in, and for a payment that isn't UPI", () => {
+    const at = ist("2027-01-01T15:25:00");
+    const credit = alertSentence(federal("Credit", "UPI IN/636727404391/a.friend@okbank/Paid /0000"), at)!;
+    assert.equal(parseTransactionText(credit)?.type, "CREDIT");
+    assert.equal(parseTransactionText(credit)?.merchant, "a.friend@okbank");
+
+    const transfer = alertSentence(federal("Debit", "NFT/RENT"), at)!;
+    const parsed = parseTransactionText(transfer)!;
+    assert.equal(parsed.amountMinor, 36000);
+    assert.equal(parsed.type, "DEBIT");
+    assert.equal(parsed.account?.last4, "5130");
+    assert.deepEqual(transactionReference(transfer), { kind: "TXN", value: "S12345678" });
+    assert.equal(parseStatedFigures(transfer).balanceMinor, 116731);
   });
 
   it("is left alone when it isn't one of these", () => {
