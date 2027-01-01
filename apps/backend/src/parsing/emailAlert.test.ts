@@ -163,8 +163,14 @@ describe("which part of an email is read", () => {
     assert.equal(read.detailText, html);
   });
 
-  it("is the preview when neither part is a known alert and the plain one is a placeholder", () => {
-    const read = readAlertEmail({ plain: PLACEHOLDER, html: "Hello", snippet: "Rs 20 debited" }, at);
+  it("is still the placeholder when the HTML is no known alert, so its preview books nothing", () => {
+    const read = readAlertEmail({ plain: PLACEHOLDER, html: "Rs 510 credited", snippet: "Rs 510 credited" }, at);
+    assert.equal(read.bodyText, PLACEHOLDER);
+    assert.equal(parseTransactionText(read.bodyText), null);
+  });
+
+  it("is the preview when there is only HTML, and no known alert in it", () => {
+    const read = readAlertEmail({ plain: null, html: "Hello", snippet: "Rs 20 debited" }, at);
     assert.deepEqual(read, { bodyText: "Rs 20 debited", detailText: "Hello" });
   });
 
