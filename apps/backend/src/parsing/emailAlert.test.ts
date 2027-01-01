@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { alertSentence } from "./emailAlert";
+import { alertSentence, readAlertEmail } from "./emailAlert";
 import { parseStatedFigures } from "./balance";
 import { statedMoment } from "./moment";
 import { parseTransactionText } from "./parser";
@@ -148,5 +148,29 @@ describe("a bank's alert email", () => {
 describe("a thank-you that isn't a payment", () => {
   it("is still boilerplate", () => {
     assert.equal(parseTransactionText("Thank you for using your HDFC Bank Card. Enjoy Rs 500 off at Myntra"), null);
+  });
+});
+
+describe("which part of an email is read", () => {
+  const at = ist("2027-01-01T21:20:20");
+  const PLACEHOLDER =
+    "For easy reading and better experience, this email is sent in HTML format. Please use HTML enabled email client to view this email.";
+
+  it("is the HTML when the plain part only asks for an HTML reader", () => {
+    const html = federal("Debit", "UPIOUT/636727404391/corner.shop@okbank/Paid /0000");
+    const read = readAlertEmail({ plain: PLACEHOLDER, html, snippet: "Transaction Alert Dear Customer" }, at);
+    assert.equal(parseTransactionText(read.bodyText)?.amountMinor, 36000);
+    assert.equal(read.detailText, html);
+  });
+
+  it("is the preview when neither part is a known alert and the plain one is a placeholder", () => {
+    const read = readAlertEmail({ plain: PLACEHOLDER, html: "Hello", snippet: "Rs 20 debited" }, at);
+    assert.deepEqual(read, { bodyText: "Rs 20 debited", detailText: "Hello" });
+  });
+
+  it("is the plain part when that is the email", () => {
+    const plain = "Rs 20.00 debited from A/c XX1234";
+    assert.deepEqual(readAlertEmail({ plain, html: "<b>", snippet: "Rs" }, at), { bodyText: plain, detailText: plain });
+    assert.deepEqual(readAlertEmail({ plain: null, html: null, snippet: null }, at), { bodyText: "", detailText: null });
   });
 });

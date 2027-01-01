@@ -4,7 +4,7 @@ import { Types } from "mongoose";
 import { env } from "../../env";
 import { EmailConnection } from "../../models";
 import { ingestRawMessage } from "../../parsing/ingest";
-import { alertSentence } from "../../parsing/emailAlert";
+import { readAlertEmail } from "../../parsing/emailAlert";
 import { htmlToText } from "../../parsing/reference";
 
 export const GMAIL_READONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
@@ -186,9 +186,9 @@ function extractPlainText(payload: gmail_v1.Schema$MessagePart | undefined): str
 }
 
 /**
- * The HTML part as the text a person reads in it, for an email with no
- * plain-text part: HDFC's alerts are HTML only, and Gmail's preview stops
- * before the transaction's reference number.
+ * The HTML part as the text a person reads in it, for an email whose
+ * plain-text part is missing or only a placeholder: HDFC's alerts are HTML
+ * only, and Gmail's preview stops before the transaction's reference number.
  */
 function extractHtmlText(payload: gmail_v1.Schema$MessagePart | undefined): string | null {
   if (!payload) return null;
@@ -255,10 +255,15 @@ async function syncConnection(
       scanned += 1;
 
       const message = await gmail.users.messages.get({ userId: "me", id: ref.id, format: "full" });
-      const plainText = extractPlainText(message.data.payload);
-      const detailText = plainText ?? extractHtmlText(message.data.payload);
       const receivedAt = message.data.internalDate ? new Date(Number(message.data.internalDate)) : new Date();
-      const bodyText = alertSentence(detailText, receivedAt) ?? plainText ?? message.data.snippet ?? "";
+      const { bodyText, detailText } = readAlertEmail(
+        {
+          plain: extractPlainText(message.data.payload),
+          html: extractHtmlText(message.data.payload),
+          snippet: message.data.snippet ?? null,
+        },
+        receivedAt
+      );
 
       // One email that can't be read must not stop the rest: thrown, it
       // would end the sync before lastSyncedAt moved, and every sync after

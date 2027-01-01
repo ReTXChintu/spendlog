@@ -118,3 +118,28 @@ export function alertSentence(email: string | null | undefined, receivedAt: Date
   }
   return null;
 }
+
+export interface EmailParts {
+  plain: string | null;
+  /// The HTML part as the text a person reads in it.
+  html: string | null;
+  /// Gmail's short preview.
+  snippet: string | null;
+}
+
+/**
+ * What to read out of an email: the text to parse as the message, and the
+ * whole of it for the bank's reference.
+ *
+ * The plain-text part is used when it is the email. Federal Bank's is not:
+ * it says only "Please use HTML enabled email client to view this email",
+ * with the payment in the HTML part. A payment can't be told without a
+ * figure, so a plain part with no digit in it is passed over.
+ */
+export function readAlertEmail(parts: EmailParts, receivedAt: Date): { bodyText: string; detailText: string | null } {
+  const plain = parts.plain && /\d/.test(parts.plain) ? parts.plain : null;
+  const detailText = plain ?? parts.html ?? parts.plain;
+  const bodyText =
+    alertSentence(plain, receivedAt) ?? alertSentence(parts.html, receivedAt) ?? plain ?? parts.snippet ?? "";
+  return { bodyText, detailText };
+}
