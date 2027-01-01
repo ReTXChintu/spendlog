@@ -20,6 +20,7 @@ import {
 import { cleanBenefits } from "./deals.benefits";
 import { cardLabel, problemFor, questionFor } from "./deals.finder";
 import type { Finder } from "./deals.finder";
+import { AiError } from "../ai/ai.gemini";
 
 process.env.DATABASE_URL ??= "mongodb://127.0.0.1:27017/spendlog_unused";
 process.env.JWT_SECRET ??= "deals-test-secret";
@@ -227,6 +228,8 @@ describe("deals: what is asked", () => {
 
   it("says why a look failed without blaming the wrong thing", () => {
     assert.match(problemFor(new Error("boom")), /could not search the web with your key\./);
+    assert.match(problemFor(new AiError("Your Gemini quota is used up for now. Try again later.", 429)), /no Google Search allowance.*Turn on billing/);
+    assert.equal(problemFor(new AiError("Gemini rejected the API key. Check it in Settings.", 400)), "Gemini rejected the API key. Check it in Settings.");
   });
 });
 

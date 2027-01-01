@@ -328,11 +328,12 @@ export interface SearchSource {
 
 /**
  * Models to try a Google Search lookup with, after the user's own choice.
- * Search is not offered to every key on every model - a free key has it on
- * 2.5 Flash-Lite and not on the newer ones - so the list ends with the
- * ones a free key can use.
+ * Google's rolling aliases, so the list does not go stale when a model is
+ * retired - the pinned 2.5 models a free key could once search with were.
+ * Whether a key may search at all is Google's to say: a key without
+ * billing is refused with a 429 on every model.
  */
-export const SEARCH_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+export const SEARCH_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest"];
 
 /**
  * One answer written with Google Search to hand, and the pages it read.

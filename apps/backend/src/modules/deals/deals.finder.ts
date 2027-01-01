@@ -149,20 +149,23 @@ export async function finderFor(userId: Types.ObjectId): Promise<Finder | null> 
 
   const models = [...new Set([user.geminiModel, ...SEARCH_MODELS].filter((model): model is string => Boolean(model)))];
   return {
-    // Search is not offered to every key on every model, and the refusal
-    // does not come in one recognisable form, so each model is tried in
-    // turn and only a rejected key ends it early.
+    // Search is not offered to every key on every model, so each model is
+    // tried in turn and only a rejected key ends it early. A refusal for
+    // want of allowance (429) says more than a model that is not there, so
+    // it is the one reported when both happen.
     async search(instruction, prompt) {
       let last: unknown = null;
+      let refused: unknown = null;
       for (const model of models) {
         try {
           return await askWithSearch(key, model, instruction, prompt);
         } catch (error) {
           last = error;
           if (!(error instanceof AiError) || /api key/i.test(error.message)) throw error;
+          if (error.status === 429) refused = error;
         }
       }
-      throw last;
+      throw refused ?? last;
     },
     async shape(instruction, prompt) {
       const { result } = await withModel(user.geminiModel ?? null, (model) =>
@@ -183,8 +186,13 @@ export interface FindResult {
 /** Why a look did not work, in words for the Deals screen. */
 export function problemFor(error: unknown): string {
   if (error instanceof AiError && /api key/i.test(error.message)) return error.message;
+  // What Google answers when a key has no search allowance: a free key has
+  // none, and a paid one can use its month's up.
+  if (error instanceof AiError && error.status === 429) {
+    return "Gemini would not search the web: this key has no Google Search allowance. A free key has none. Turn on billing for the key in Google AI Studio to get it. The rest of Deals works without it.";
+  }
   const why = error instanceof AiError ? ` (${error.message.replace(/\.$/, "")})` : "";
-  return `Gemini could not search the web with your key${why}. Search comes with a paid Gemini key; a free key has it on only a few models.`;
+  return `Gemini could not search the web with your key${why}.`;
 }
 
 /**
