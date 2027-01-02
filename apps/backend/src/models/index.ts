@@ -164,9 +164,12 @@ export interface UserDoc {
   /// Wrong passwords in a row, and when sign-in is allowed again.
   failedLogins?: number;
   loginLockedUntil?: Date | null;
-  /// An owner's phones, for waking SpendLog to read new SMS when a kid
-  /// asks for fresh transactions.
+  /// This login's phones. An owner's are also woken to read new SMS when a
+  /// kid asks for fresh transactions; a kid's only ever get notifications.
   fcmTokens?: { token: string; updatedAt: Date }[];
+  /// The last "put it back into savings" said: the day, and how much was
+  /// missing. Null when nothing is. See games/savingsGames.pot.ts.
+  putBackSaid?: { day: string; minor: number } | null;
   /// When a kid last woke the owner's phone, so it is not more than once
   /// in ten minutes.
   lastSmsPingAt?: Date | null;
@@ -251,6 +254,9 @@ export interface PocketMoney {
   limitMinor: number;
   /// Day of the month it is topped back up to the limit.
   renewDay: number;
+  /// Payments from here on are the holder's. Missing (set before this was
+  /// kept) means all of the account's.
+  since?: Date | null;
 }
 
 const pocketMoneySchema = new Schema<PocketMoney>(
@@ -258,6 +264,7 @@ const pocketMoneySchema = new Schema<PocketMoney>(
     holder: { type: String, required: true, trim: true, maxlength: 40 },
     limitMinor: { type: Number, required: true, min: 0 },
     renewDay: { type: Number, required: true, min: 1, max: 31 },
+    since: { type: Date, default: null },
   },
   { _id: false }
 );
@@ -317,6 +324,7 @@ const userSchema = new Schema<UserDoc>(
       type: [new Schema({ token: { type: String, required: true }, updatedAt: { type: Date, required: true } }, { _id: false })],
       default: [],
     },
+    putBackSaid: { type: new Schema({ day: String, minor: Number }, { _id: false }), default: null },
     lastSmsPingAt: { type: Date, default: null },
     backfills: { type: Map, of: Number, default: undefined },
     dismissedSubscriptionKeys: { type: [String], default: [] },
@@ -767,6 +775,9 @@ export interface TransactionDoc {
   /// refund, costs nothing of the user's own. Cleared once it is no longer
   /// waiting, at which point whatever is left counts as income.
   isEarmarked?: boolean;
+  /// Spent out of pocket money, by whoever holds it: none of the user's
+  /// own spending. Worked out as the row is written. See models/counted.ts.
+  isPocketMoney?: boolean;
   /// The kid who added this, or last changed it, on their pocket money -
   /// shown on the owner's ledger as "by Rahul".
   byKidId?: Types.ObjectId | null;
@@ -1221,6 +1232,7 @@ const transactionSchema = new Schema<TransactionDoc>(
     autoLegOf: { type: Schema.Types.ObjectId, ref: "Transaction", default: null },
     legDeclined: { type: Boolean, default: false },
     isEarmarked: { type: Boolean, default: false },
+    isPocketMoney: { type: Boolean, default: false },
     byKidId: { type: Schema.Types.ObjectId, ref: "User", default: null },
     byKidName: { type: String, default: null },
     isSpecial: { type: Boolean, default: false },
@@ -1335,6 +1347,43 @@ transactionSchema.pre("save", function () {
     this.loanSplits.push({ loanId: this.loanId, amountMinor: this.amountMinor });
   }
   this.loanId = this.loanSplits[0]?.loanId ?? null;
+});
+
+/**
+ * Whether a payment made from an account on a day is pocket money: the
+ * account is, or it is a debit card on one that is.
+ */
+async function isOnPocketMoney(accountId: unknown, occurredAt: unknown): Promise<boolean> {
+  if (!accountId) return false;
+  const account = await Account.findById(accountId).select("pocketMoney linkedAccountId").lean();
+  const pocket =
+    account?.pocketMoney ??
+    (account?.linkedAccountId ? (await Account.findById(account.linkedAccountId).select("pocketMoney").lean())?.pocketMoney : null);
+  if (!pocket) return false;
+  return !pocket.since || new Date(occurredAt as Date) >= pocket.since;
+}
+
+// Before the counted-amount hooks, which read it. A row keeps the mark when
+// its account stops being pocket money; only moving it to another account
+// takes it off.
+transactionSchema.pre("save", async function () {
+  const moved = this.isNew || this.isModified("accountId");
+  if (!moved && !this.isModified("occurredAt")) return;
+  const pocket = await isOnPocketMoney(this.accountId, this.occurredAt);
+  if (pocket || moved) this.isPocketMoney = pocket;
+});
+
+transactionSchema.pre("findOneAndUpdate", async function () {
+  const update = this.getUpdate() as Record<string, unknown> | null;
+  if (!update) return;
+  const set = { ...update, ...((update.$set as Record<string, unknown>) ?? {}) };
+  if (set.accountId === undefined && set.occurredAt === undefined) return;
+  const current = await this.model.findOne(this.getQuery()).select("accountId occurredAt").lean<{ accountId?: unknown; occurredAt: Date }>();
+  if (!current) return;
+  const accountId = set.accountId === undefined ? current.accountId : set.accountId;
+  const moved = String(accountId ?? "") !== String(current.accountId ?? "");
+  const pocket = await isOnPocketMoney(accountId, set.occurredAt ?? current.occurredAt);
+  if (pocket || moved) this.setUpdate({ ...update, $set: { ...((update.$set as Record<string, unknown>) ?? {}), isPocketMoney: pocket } });
 });
 
 // Keeping the counted amount correct is the whole point of storing it, so

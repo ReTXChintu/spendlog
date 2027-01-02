@@ -86,8 +86,8 @@ export function PocketMoneyPanel({
         <div className="pocket-empty">
           <p className="desc pocket-desc">
             Is this money someone else spends — a child without UPI of their own? Give it a monthly limit
-            and a renewal day. Everything spent from it gets marked as theirs, and on that day you'll be told
-            how much to put back.
+            and a renewal day. Everything spent from it is theirs and isn't counted as your spending, and on
+            that day you'll be told how much to put back.
           </p>
           <button className="btn btn-sm btn-primary" onClick={() => setEditing(true)}>
             Make this pocket money
@@ -130,6 +130,7 @@ export function PocketMoneyStatusView({ pocket }: { pocket: PocketMoneyStatus })
         {pocket.transactionCount} {pocket.transactionCount === 1 ? "payment" : "payments"}
         {" · "}
         {pocket.renewsToday ? "renews today" : `renews on ${formatShortDate(pocket.renewsOn)}`}
+        {" · not counted as your spending"}
       </span>
 
       {/* The one thing to do on renewal day: put back what last month used,

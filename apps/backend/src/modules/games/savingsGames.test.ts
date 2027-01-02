@@ -9,11 +9,10 @@ import {
   dayKey,
   dayNumber,
   daysInYear,
+  cyclesBetween,
   openTiles,
   paceOn,
-  shareBy,
   splitInto,
-  stepTile,
   suggestFor,
   totalMinor,
 } from "./savingsGames.rules";
@@ -89,124 +88,111 @@ describe("365 Challenge: salary cycles", () => {
 });
 
 describe("365 Challenge: today's suggestion", () => {
-  const base = { board: board(2027), salaryDay: 1, paid: [] };
-  const share = Math.ceil(66_795_00 / 12);
+  const base = { board: board(2027), salaryDay: 1, paid: [] as { tiles: number[]; on: string }[] };
+  const total = 66_795_00;
 
-  it("front-loads a cycle's share: most of it in the days after salary", () => {
-    assert.equal(shareBy(0, 31), 0.175);
-    assert.equal(shareBy(3, 31), 0.7);
-    // 26 Jan is the last middle day of a 31-day cycle.
-    assert.equal(Math.round(shareBy(25, 31) * 100), 95);
-    assert.equal(shareBy(30, 31), 1);
-    // Too short for every phase (a December cut at the year's end).
-    assert.equal(shareBy(3, 4), 1);
-    assert.equal(shareBy(6, 7), 1);
-  });
+  /** The year with every suggestion followed from `from`, skipping the days `skip` says to. */
+  function follow(salaryDay: number | null, from: string, paid: { tiles: number[]; on: string }[], skip: (day: number) => boolean = () => false) {
+    for (let d = dayNumber(from); d <= dayNumber("2027-12-31"); d += 1) {
+      const s = suggestFor({ ...base, salaryDay, today: dayKey(d), paid }).suggestion;
+      if (!s || s.optional || skip(d)) continue;
+      paid.push({ tiles: s.tiles, on: dayKey(d) });
+    }
+    return paid;
+  }
+  const between = (paid: { tiles: number[]; on: string }[], start: string, end: string) =>
+    paid.filter((p) => p.on >= start && p.on <= end).flatMap((p) => p.tiles);
+  const sum = (tiles: number[]) => tiles.reduce((a, b) => a + b, 0);
 
-  it("aims each cycle at an even share of what is left, and pays the big tiles first", () => {
+  it("gives each cycle its days' share, biggest on pay day and stepping down from there", () => {
     const day1 = suggestFor({ ...base, today: "2027-01-01" });
-    assert.equal(day1.cycle.targetMinor, share);
-    assert.equal(day1.cycle.dueMinor, Math.round(share * 0.175));
-    assert.deepEqual(day1.suggestion!.tiles, [365, 364, 363]);
-    assert.equal(day1.suggestion!.amountMinor, 1_092_00);
-    assert.equal(day1.suggestion!.optional, false);
-
-    // Day two, having paid day one's: the next largest.
-    const day2 = suggestFor({ ...base, today: "2027-01-02", paid: [{ tiles: [365, 364, 363], on: "2027-01-01" }] });
-    assert.deepEqual(day2.suggestion!.tiles, [362, 361, 360]);
-    assert.equal(day2.cycle.paidMinor, 1_092_00);
-    // What was paid this cycle still counts towards its share.
-    assert.equal(day2.cycle.targetMinor, share);
-
-    // A cycle that fell short leaves the rest to the cycles after it.
-    const february = suggestFor({ ...base, today: "2027-02-01", paid: [{ tiles: [365], on: "2027-01-01" }] });
-    assert.equal(february.cycle.targetMinor, Math.ceil((66_795_00 - 365_00) / 11));
+    // 31 of 365 days: about ₹5,673.
+    assert.equal(day1.cycle.targetMinor, Math.ceil((total * 31) / 365));
+    assert.deepEqual(day1.suggestion, { tiles: [355], amountMinor: 355_00, optional: false });
+    const paid = follow(1, "2027-01-01", []).filter((p) => p.on <= "2027-01-31");
+    assert.equal(paid.length, 31);
+    for (let i = 1; i < paid.length; i += 1) assert.ok(paid[i].tiles[0] < paid[i - 1].tiles[0], paid[i].on);
+    assert.ok(paid[30].tiles[0] < 20);
   });
 
-  it("caps a day at a few tiles however far behind", () => {
-    const late = suggestFor({ ...base, today: "2027-12-01" });
-    assert.equal(late.cycle.cyclesLeft, 1);
+  it("followed every day, every month comes to about the same, one tile a day, and every tile is paid", () => {
+    for (const salaryDay of [1, 7, 15, 25, 28, 31, null]) {
+      const paid = follow(salaryDay, "2027-01-01", []);
+      assert.equal(new Set(paid.flatMap((p) => p.tiles)).size, 365);
+      assert.ok(paid.filter((p) => p.tiles.length > 1).length <= 1);
+      for (const c of cyclesBetween("2027-01-01", "2027-12-31", salaryDay)) {
+        const days = dayNumber(c.end) - dayNumber(c.start) + 1;
+        if (days < 14) continue; // A last week has whatever is left.
+        const perDay = sum(between(paid, c.start, c.end)) / days;
+        // ₹183 a day on average, all year.
+        assert.ok(Math.abs(perDay - 183) < 8, `pay day ${salaryDay}, ${c.start}: ${perDay} a day`);
+      }
+    }
+  });
+
+  it("a year started on the 1st with pay on the 15th: no full share crammed into the first two weeks", () => {
+    const paid = [{ tiles: [360], on: "2027-01-01" }, { tiles: [350], on: "2027-01-02" }];
+    const now = suggestFor({ ...base, salaryDay: 15, today: "2027-01-02", paid });
+    assert.deepEqual([now.cycle.start, now.cycle.end], ["2027-01-01", "2027-01-14"]);
+    assert.equal(now.cycle.targetMinor, Math.ceil((total * 14) / 365));
+    assert.equal(now.cycle.paidMinor, 710_00);
+    // Today's is in: tomorrow's, as an extra.
+    assert.equal(now.suggestion!.optional, true);
+    assert.deepEqual(now.suggestion!.tiles, [285]);
+    assert.deepEqual(suggestFor({ ...base, salaryDay: 15, today: "2027-01-03", paid }).suggestion!.tiles, [285]);
+    // The year, a month at a time.
+    assert.equal(now.months.length, 13);
+    assert.deepEqual([now.months[0].state, now.months[0].paidMinor, now.months[1].state], ["NOW", 710_00, "NEXT"]);
+    assert.ok(Math.abs(now.months.reduce((t, m) => t + m.targetMinor!, 0) - total) < 20);
+    for (const m of now.months.slice(1, 12)) assert.ok(m.targetMinor! > 5_100_00 && m.targetMinor! < 5_700_00, m.start);
+    const later = suggestFor({ ...base, salaryDay: 15, today: "2027-02-20", paid });
+    assert.deepEqual(later.months[0], { start: "2027-01-01", end: "2027-01-14", state: "PAST", targetMinor: null, paidMinor: 710_00 });
+  });
+
+  it("missed days spread over the rest, and the board still fills", () => {
+    const skipped = suggestFor({ ...base, today: "2027-01-02" }).suggestion!;
+    assert.deepEqual(skipped.tiles, [365]);
+    // Every third day missed.
+    const paid = follow(15, "2027-01-01", [], (d) => d % 3 === 0 && d !== dayNumber("2027-12-31"));
+    assert.ok(new Set(paid.flatMap((p) => p.tiles)).size >= 363);
+    assert.ok(paid.every((p) => p.tiles.length <= 5));
+    for (const c of cyclesBetween("2027-01-01", "2027-12-31", 15)) {
+      const days = dayNumber(c.end) - dayNumber(c.start) + 1;
+      assert.ok(Math.abs(sum(between(paid, c.start, c.end)) / days - 183) < 25, c.start);
+    }
+    // A cycle that fell short leaves the rest to all the cycles after it.
+    const february = suggestFor({ ...base, today: "2027-02-01", paid: [{ tiles: [365], on: "2027-01-01" }] });
+    assert.equal(february.cycle.targetMinor, Math.ceil(((total - 365_00) * 28) / 334));
+  });
+
+  it("shares the year out from the day the user started, and caps a day at a few tiles", () => {
+    const june = suggestFor({ ...base, today: "2027-06-10", startedOn: "2027-06-10" });
+    assert.equal(june.cycle.start, "2027-06-10");
+    assert.equal(june.cycle.targetMinor, Math.ceil((total * 21) / 205));
+    assert.equal(june.months[0].start, "2027-06-10");
+    const late = suggestFor({ ...base, today: "2027-12-20", startedOn: "2027-12-20" });
     assert.equal(late.suggestion!.tiles.length, 5);
   });
 
-  it("steps down after the big days, goes small before the next salary, and says when a tile is only an extra", () => {
-    // Follow the suggestions up to the 11th.
-    const paid: { tiles: number[]; on: string }[] = [];
-    let bigTile = 0;
-    for (let day = 1; day <= 11; day += 1) {
-      const today = `2027-01-${String(day).padStart(2, "0")}`;
-      const s = suggestFor({ ...base, today, paid });
-      assert.equal(s.cycle.phase, day <= 4 ? "BIG" : "MIDDLE");
-      if (day <= 4) bigTile = Math.min(...s.suggestion!.tiles);
-      if (!s.suggestion!.optional) paid.push({ tiles: s.suggestion!.tiles, on: today });
-    }
-    const middle = suggestFor({ ...base, today: "2027-01-12", paid });
-    assert.equal(middle.cycle.phase, "MIDDLE");
-    assert.ok(middle.cycle.dueMinor > 0);
-    assert.equal(middle.suggestion!.tiles.length, 1);
-    const tile = middle.suggestion!.tiles[0];
-    // The smallest tile that covers what is due, far smaller than the big days'.
-    const due = Math.ceil(middle.cycle.dueMinor / 100);
-    const open = openTiles(365, paid.flatMap((p) => p.tiles));
-    assert.equal(tile, Math.min(...open.filter((n) => n >= due)));
-    assert.ok(tile < bigTile / 3);
-
-    // The month's share already in: only an extra, and the smallest there is.
-    const january = { tiles: openTiles(365, []).slice(0, 16), on: "2027-01-02" };
-    assert.ok(january.tiles.reduce((a, b) => a + b, 0) * 100 >= share);
-    const ahead = suggestFor({ ...base, today: "2027-01-29", paid: [january, { tiles: [1, 2], on: "2027-01-10" }], reserved: [3] });
-    assert.equal(ahead.cycle.phase, "SMALL");
-    assert.equal(ahead.cycle.leftMinor, 0);
-    assert.deepEqual(ahead.suggestion!.tiles, [4]);
-    assert.equal(ahead.suggestion!.optional, true);
+  it("asks nothing more once today's is paid or planned", () => {
+    const paid = suggestFor({ ...base, today: "2027-01-01", paid: [{ tiles: [300], on: "2027-01-01" }] });
+    assert.equal(paid.cycle.dueMinor, 0);
+    assert.equal(paid.suggestion!.optional, true);
+    const planned = suggestFor({ ...base, today: "2027-01-01", reserved: [355] });
+    assert.equal(planned.suggestion!.optional, true);
+    // Far less than it asked for: the rest of it.
+    const little = suggestFor({ ...base, today: "2027-01-01", paid: [{ tiles: [100], on: "2027-01-01" }] });
+    assert.deepEqual(little.suggestion, { tiles: [255], amountMinor: 255_00, optional: false });
+    // Well ahead for the month: only the smallest there is.
+    const january = { tiles: openTiles(365, []).slice(0, 18), on: "2027-01-02" };
+    const ahead = suggestFor({ ...base, today: "2027-01-20", paid: [january] });
+    assert.deepEqual([ahead.cycle.leftMinor, ahead.suggestion!.optional, ahead.suggestion!.tiles], [0, true, [1]]);
   });
 
-  it("followed every day, smooths the year to about the same each month and pays every tile", () => {
-    const paid: { tiles: number[]; on: string }[] = [];
-    const months = new Map<string, number>();
-    for (let d = dayNumber("2027-01-01"); d <= dayNumber("2027-12-31"); d += 1) {
-      const today = dayKey(d);
-      const s = suggestFor({ ...base, today, paid }).suggestion;
-      if (!s || s.optional) continue;
-      paid.push({ tiles: s.tiles, on: today });
-      months.set(today.slice(0, 7), (months.get(today.slice(0, 7)) ?? 0) + s.amountMinor);
-    }
-    assert.equal(paid.flatMap((p) => p.tiles).length, 365);
-    assert.equal(months.size, 12);
-    for (const [month, minor] of months) {
-      assert.ok(Math.abs(minor - share) < share * 0.1, `${month}: ${minor / 100}`);
-    }
-  });
-
-  it("behind after the big days: one tile that covers the gap, else a few big ones", () => {
-    const share9of30 = shareBy(9, 30);
-    const fiftyLeft = { tiles: openTiles(365, []).filter((n) => n > 50), on: "2027-10-01" };
-    const behind = suggestFor({ ...base, salaryDay: null, today: "2027-11-10", paid: [fiftyLeft] });
-    assert.equal(behind.cycle.basis, "MONTH");
-    // 1..50 are left (₹1,275) over two months: more due than any one tile.
-    assert.equal(behind.cycle.dueMinor, Math.round(Math.ceil(1_275_00 / 2) * share9of30));
-    assert.deepEqual(behind.suggestion!.tiles, [50, 49, 48, 47, 46]);
-
-    const nearlyDone = { tiles: openTiles(365, []).filter((n) => n !== 40 && n !== 10), on: "2027-10-01" };
-    const one = suggestFor({ ...base, salaryDay: null, today: "2027-11-10", paid: [nearlyDone] });
-    // ₹50 left over two months: about ₹19 due; 40 is the smallest open tile that covers it.
-    assert.equal(one.cycle.dueMinor, Math.round(25_00 * share9of30));
-    assert.deepEqual(one.suggestion!.tiles, [40]);
-  });
-
-  it("works on a leap year's extra tile", () => {
+  it("works on a leap year's extra tile, at a multiplier", () => {
     const leap = suggestFor({ board: board(2028, 2), salaryDay: 1, paid: [], today: "2028-01-01" });
-    assert.equal(leap.suggestion!.tiles[0], 366);
-    assert.equal(leap.cycle.targetMinor, Math.ceil((67_161_00 * 2) / 12));
-    assert.equal(leap.suggestion!.amountMinor, leap.suggestion!.tiles.reduce((a, b) => a + b, 0) * 200);
-  });
-
-  it("smaller and bigger step to the next open tile", () => {
-    const open = openTiles(365, [299, 301, 300]);
-    assert.equal(stepTile(open, 300, "down"), 298);
-    assert.equal(stepTile(open, 300, "up"), 302);
-    assert.equal(stepTile(open, 1, "down"), null);
-    assert.equal(stepTile(open, 365, "up"), null);
+    assert.equal(leap.cycle.targetMinor, Math.ceil((67_161_00 * 2 * 31) / 366));
+    assert.equal(leap.suggestion!.amountMinor, leap.suggestion!.tiles[0] * 200);
   });
 
   it("has nothing to suggest once every tile is paid or planned", () => {

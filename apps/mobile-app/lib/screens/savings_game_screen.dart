@@ -43,7 +43,7 @@ class _SavingsGameScreenState extends State<SavingsGameScreen> {
   /// Picking tiles for this transfer, rather than for a plan.
   GameTransfer? _choosingFor;
 
-  /// Today's suggestion after Smaller / Bigger; null is the server's.
+  /// Today's suggestion after "less" / "more"; null is the server's.
   List<int>? _picked;
   _BoardFilter _filter = _BoardFilter.all;
 
@@ -78,7 +78,7 @@ class _SavingsGameScreenState extends State<SavingsGameScreen> {
       final open = game.openTiles.toSet();
       _selected.removeWhere((n) => !open.contains(n));
       if (_picked != null && !_picked!.every(open.contains)) _picked = null;
-      if (_choosingFor != null && !game.unmatched.any((t) => t.transactionId == _choosingFor!.transactionId)) {
+      if (_choosingFor != null && ![...game.unmatched, ...game.putBack].any((t) => t.transactionId == _choosingFor!.transactionId)) {
         _choosingFor = null;
       }
     });
@@ -212,15 +212,6 @@ class _SavingsGameScreenState extends State<SavingsGameScreen> {
     setState(() => _selected.contains(n) ? _selected.remove(n) : _selected.add(n));
   }
 
-  /// Smaller / Bigger: one tile, the next open one down or up.
-  void _step({required bool down}) {
-    final game = _game;
-    final current = _picked ?? game?.suggestion?.tiles;
-    if (game == null || current == null || current.isEmpty) return;
-    final from = down ? current.reduce((a, b) => a < b ? a : b) : current.reduce((a, b) => a > b ? a : b);
-    final next = stepTile(game.openTiles, from, down: down);
-    if (next != null) setState(() => _picked = [next]);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -321,6 +312,7 @@ class _SavingsGameScreenState extends State<SavingsGameScreen> {
                 detail: 'Tap tiles on the board, then Count them at the bottom.',
                 action: TextButton(onPressed: () => setState(() => _choosingFor = null), child: const Text('Stop choosing')),
               )),
+            if (game.isLive && game.months.length > 1) section(_MonthsCard(months: game.months)),
             section(Row(
               children: [
                 Expanded(
@@ -376,7 +368,7 @@ class _SavingsGameScreenState extends State<SavingsGameScreen> {
               ],
             )),
             if (game.milestones.isNotEmpty) section(_milestones(game)),
-            if (game.claims.isNotEmpty || game.ignored.isNotEmpty) section(_historyCard(game)),
+            if (game.claims.isNotEmpty || game.ignored.isNotEmpty || game.putBack.isNotEmpty) section(_historyCard(game)),
             if (game.isLive)
               section(DsCard(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -416,14 +408,16 @@ class _SavingsGameScreenState extends State<SavingsGameScreen> {
                 ? 'Nothing is due this week: this cycle is ahead. This one is an extra, if you have it to spare.'
                 : 'Nothing is due today: this cycle is ahead. This one is an extra, if you have it to spare.')
             : switch (cycle?.phase) {
-                'BIG' => weekly ? 'The week after salary: the big tiles go first.' : 'Salary just came in: the big tiles go first.',
-                'SMALL' => weekly ? 'The last week before salary: a small one.' : 'Next salary is close: a small one.',
-                _ => 'A smaller tile to keep this cycle on its share.',
+                'BIG' => 'Just after salary, when it is easiest: one of this month’s bigger ones.',
+                'SMALL' => 'Next salary is close: one of this month’s smaller ones.',
+                _ => 'Stepping down from salary day, to keep this month on its share.',
               };
     final week = cycle?.week;
     final open = game.openTiles;
-    final low = tiles.isEmpty ? null : tiles.reduce((a, b) => a < b ? a : b);
-    final high = tiles.isEmpty ? null : tiles.reduce((a, b) => a > b ? a : b);
+    final by = stepSize(game);
+    final less = stepTiles(open, tiles, down: true, by: by);
+    final more = stepTiles(open, tiles, down: false, by: by);
+    final step = formatMoneyShort(game.valueOf([by]));
     return DsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -456,12 +450,12 @@ class _SavingsGameScreenState extends State<SavingsGameScreen> {
             runSpacing: 8,
             children: [
               OutlinedButton(
-                onPressed: low != null && stepTile(open, low, down: true) != null ? () => _step(down: true) : null,
-                child: const Text('Smaller'),
+                onPressed: less == null ? null : () => setState(() => _picked = less),
+                child: Text('$step less'),
               ),
               OutlinedButton(
-                onPressed: high != null && stepTile(open, high, down: false) != null ? () => _step(down: false) : null,
-                child: const Text('Bigger'),
+                onPressed: more == null ? null : () => setState(() => _picked = more),
+                child: Text('$step more'),
               ),
               FilledButton(onPressed: tiles.isEmpty || _busy ? null : () => _plan(tiles), child: const Text('Plan this')),
             ],
@@ -484,9 +478,8 @@ class _SavingsGameScreenState extends State<SavingsGameScreen> {
             const SizedBox(height: 6),
             Text(
               cycle.bySalary
-                  ? 'An even share of what is left over the ${cycle.cyclesLeft} pay '
-                      '${cycle.cyclesLeft == 1 ? 'cycle' : 'cycles'} left this year, paid in the '
-                      '${weekly ? 'week' : 'first days'} after salary (the ${ordinalDay(cycle.salaryDay)}).'
+                  ? 'Its share of what is left this year, by its days, so every month comes to about the same. '
+                      'Bigger tiles come right after salary (the ${ordinalDay(cycle.salaryDay)}), smaller ones before the next.'
                   : 'No salary day set, so calendar months stand in for pay cycles. Set your salary day in Budget '
                       'to time the big tiles to it.',
               style: TextStyle(fontSize: 12, height: 16 / 12, color: c.tx3),
@@ -628,6 +621,34 @@ class _SavingsGameScreenState extends State<SavingsGameScreen> {
                   ],
                 ),
               ),
+            if (game.putBack.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              const DsLabel('Put back into savings'),
+              Text(
+                'These made up for money taken out, so they pay no tiles.',
+                style: TextStyle(fontSize: 12, height: 16 / 12, color: c.tx3),
+              ),
+              for (final transfer in game.putBack)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      Expanded(child: _TransferLine(transfer: transfer)),
+                      if (game.isLive)
+                        TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () => setState(() {
+                                    _choosingFor = transfer;
+                                    _selected.clear();
+                                    _filter = _BoardFilter.open;
+                                  }),
+                          child: const Text('Count it'),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
             if (game.ignored.isNotEmpty) ...[
               const SizedBox(height: 8),
               const DsLabel('Left out of the game'),
@@ -709,6 +730,70 @@ class _SavingsGameScreenState extends State<SavingsGameScreen> {
 
 /// "Tiles 365 + 300", or "Tile 12".
 String _tilesText(List<int> tiles) => tiles.length == 1 ? 'Tile ${tiles.first}' : 'Tiles ${tiles.join(' + ')}';
+
+/// The year a pay month at a time: what each came to and what the rest are
+/// to come to, so it is plain that no month carries the year.
+class _MonthsCard extends StatelessWidget {
+  const _MonthsCard({required this.months});
+
+  final List<GameMonth> months;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final most = months.fold(1, (max, month) => month.amountMinor > max ? month.amountMinor : max);
+    return DsCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const DsSectionHeader('Your year, month by month'),
+          const SizedBox(height: 4),
+          Text(
+            'From salary to salary. Each month gets its share by its days; a day you miss is spread over the months left.',
+            style: TextStyle(fontSize: 12, height: 16 / 12, color: c.tx3),
+          ),
+          const SizedBox(height: 8),
+          for (final month in months)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 116,
+                    child: Text(
+                      '${formatIsoShortDate(month.start)} – ${formatIsoShortDate(month.end)}',
+                      style: kNum.copyWith(
+                        fontSize: 12,
+                        height: 16 / 12,
+                        fontWeight: month.isNow ? FontWeight.w700 : FontWeight.w400,
+                        color: month.isNow ? c.tx : c.tx2,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: DsMeter(
+                      value: (month.amountMinor / most).clamp(0.0, 1.0),
+                      color: month.isPast ? c.tx : (month.isNow ? c.ac : c.acLine),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    month.isPast ? '${formatMoneyShort(month.paidMinor)} paid' : formatMoneyShort(month.amountMinor),
+                    style: kNum.copyWith(
+                      fontSize: 13,
+                      height: 18 / 13,
+                      fontWeight: month.isNow ? FontWeight.w700 : FontWeight.w500,
+                      color: c.tx,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 /// Saved of the total, tiles paid, and how that compares with an even pace.
 class _SummaryCard extends StatelessWidget {

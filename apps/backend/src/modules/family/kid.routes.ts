@@ -10,6 +10,8 @@ import { TRANSACTION_TYPES } from "../../types";
 import { pocketStatuses } from "../accounts/accounts.pocket";
 import { monthLabel, userMonths } from "../budget/budget.months";
 import { MIN_PASSWORD_LENGTH, checkPassword, hashPassword } from "./family.password";
+import { registerDevice } from "./family.devices";
+import { unnamedFilter } from "./family.pocketNotes";
 import { pingOwnerForSms } from "./family.push";
 
 export const kidRouter = Router();
@@ -103,7 +105,10 @@ kidRouter.get("/me", async (req, res) => {
     kidAccounts(req),
     User.findById(kid.parentId).select("name email"),
   ]);
-  const statuses = await pocketStatuses(kid.parentId, accounts);
+  const [statuses, toName] = await Promise.all([
+    pocketStatuses(kid.parentId, accounts),
+    Transaction.countDocuments(unnamedFilter(kid.parentId, accounts.map((account) => account._id))),
+  ]);
   res.json({
     id: kid.kidId.toString(),
     name: kid.name,
@@ -114,6 +119,8 @@ kidRouter.get("/me", async (req, res) => {
       last4: account.last4 ?? null,
       pocket: statuses.get(account._id.toString()) ?? null,
     })),
+    /// Their payments still without a category, which are theirs to name.
+    toName,
     // Opening the app is a kid's check-in; this is their coins and streak.
     rewards: await kidRewards(kid.kidId),
   });
@@ -150,6 +157,8 @@ const listSchema = z.object({
   days: z.coerce.number().int().min(1).max(60).default(7),
   before: z.coerce.date().optional(),
   q: z.string().max(80).optional(),
+  /// Only what still needs a category.
+  unnamed: z.enum(["1"]).optional(),
 });
 
 function escapeRegex(value: string): string {
@@ -167,8 +176,10 @@ kidRouter.get("/transactions", async (req, res) => {
   if (!scope) return res.status(404).json({ error: "Not found" });
   if (scope.length === 0) return res.json({ days: [], hasMore: false, nextBefore: null });
 
-  const filter: Record<string, unknown> = { userId: req.kid!.parentId, accountId: { $in: scope } };
-  const range: Record<string, Date> = {};
+  const filter: Record<string, unknown> = parsed.data.unnamed
+    ? unnamedFilter(req.kid!.parentId, scope)
+    : { userId: req.kid!.parentId, accountId: { $in: scope } };
+  const range: Record<string, Date> = { ...((filter.occurredAt as Record<string, Date>) ?? {}) };
   if (parsed.data.from) range.$gte = istDayStart(parsed.data.from);
   if (parsed.data.to) range.$lte = istDayEnd(parsed.data.to);
   if (parsed.data.before) range.$lt = parsed.data.before;
@@ -391,6 +402,26 @@ kidRouter.get("/analytics", async (req, res) => {
     byMerchant: byMerchant.map((row) => ({ merchant: row.name, amountMinor: row.amountMinor, count: row.count })),
     daily: days,
   });
+});
+
+const deviceSchema = z.object({ token: z.string().min(20).max(4096) });
+
+// POST /kid/devices — where to send this kid's own reminders. Kept on the
+// kid's login, never the parent's: nothing meant for the parent's phone
+// (least of all the ask to read SMS) goes to it.
+kidRouter.post("/devices", async (req, res) => {
+  const parsed = deviceSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Bad token" });
+  await registerDevice(req.kid!.kidId, parsed.data.token);
+  res.status(204).end();
+});
+
+// DELETE /kid/devices — signed out of this phone.
+kidRouter.delete("/devices", async (req, res) => {
+  const parsed = deviceSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Bad token" });
+  await User.updateOne({ _id: req.kid!.kidId }, { $pull: { fcmTokens: { token: parsed.data.token } } });
+  res.status(204).end();
 });
 
 // The kid's own merchant shortcuts - theirs alone, never the parent's.

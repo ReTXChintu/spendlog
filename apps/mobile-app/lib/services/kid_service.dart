@@ -1,6 +1,7 @@
 import '../models/kid_models.dart';
 import '../models/models.dart';
 import 'api_client.dart';
+import 'push_service.dart';
 
 /// Everything a kid's login can do, over the `/kid` routes. A kid's token
 /// is refused everywhere else on the server, so nothing in the kid screens
@@ -20,7 +21,11 @@ class KidService {
     return login;
   }
 
-  Future<void> signOut() => ApiClient.clearKidSession();
+  /// The phone stops getting this kid's reminders, then the session goes.
+  Future<void> signOut() async {
+    await PushService.instance.unregister();
+    await ApiClient.clearKidSession();
+  }
 
   Future<KidProfile> me() async =>
       KidProfile.fromJson(await _api.get('/kid/me') as Map<String, dynamic>);
@@ -33,6 +38,7 @@ class KidService {
     String? from,
     String? to,
     String? before,
+    bool unnamed = false,
     int days = 7,
   }) async {
     final query = <String, String>{
@@ -40,6 +46,7 @@ class KidService {
       if (from != null && from.isNotEmpty) 'from': from,
       if (to != null && to.isNotEmpty) 'to': to,
       if (before != null) 'before': before,
+      if (unnamed) 'unnamed': '1',
       'days': '$days',
     };
     final path = Uri(path: '/kid/transactions', queryParameters: query).toString();

@@ -1,11 +1,15 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spendlog/main.dart';
 import 'package:spendlog/models/kid_models.dart';
 import 'package:spendlog/models/models.dart';
 import 'package:spendlog/screens/home_shell.dart';
 import 'package:spendlog/screens/kid/kid_home_shell.dart';
+import 'package:spendlog/screens/kid/kid_money_screen.dart';
 import 'package:spendlog/screens/kid/kid_settings_screen.dart';
 import 'package:spendlog/screens/login_screen.dart';
 import 'package:spendlog/screens/start_screen.dart';
@@ -28,6 +32,44 @@ Widget _sheet({List<KidAccount>? accounts, Transaction? transaction}) => Materia
     );
 
 void main() {
+  testWidgets('a kid sees what is still to name, and can show only that', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await ApiClient.setKidSession('kid-token');
+    final asked = <Uri>[];
+    await http.runWithClient(() async {
+      await tester.pumpWidget(MaterialApp(theme: buildTheme(Brightness.light), home: const KidMoneyScreen()));
+      await tester.pumpAndSettle();
+      expect(find.text('2 payments to name'), findsOneWidget);
+      expect(find.byType(KidMonthBar), findsOneWidget);
+      await tester.tap(find.text('Show them'));
+      await tester.pumpAndSettle();
+      expect(asked.last.queryParameters['unnamed'], '1');
+      expect(asked.last.queryParameters.containsKey('from'), isFalse);
+      expect(find.byType(KidMonthBar), findsNothing);
+      await tester.tap(find.text('Show all'));
+      await tester.pumpAndSettle();
+      expect(asked.last.queryParameters.containsKey('unnamed'), isFalse);
+    }, () => MockClient((request) async {
+          final path = request.url.path;
+          if (path.endsWith('/kid/transactions')) asked.add(request.url);
+          final Object body = switch (path) {
+            _ when path.endsWith('/kid/me') => {
+                'id': 'k1', 'name': 'Puku', 'parentName': 'Asha', 'toName': 2,
+                'accounts': [{'id': 'a1', 'name': 'Pocket', 'last4': '3295', 'pocket': null}],
+              },
+            _ when path.endsWith('/kid/months') => {
+                'months': [{'month': '2027-01', 'label': '5 Jan – 4 Feb 2027', 'from': '2027-01-05', 'to': '2027-02-04'}],
+              },
+            _ when path.endsWith('/kid/transactions') => {'days': [], 'hasMore': false},
+            _ => <Object>[],
+          };
+          return http.Response(jsonEncode(body).replaceAll('–', '-'), 200, headers: {'content-type': 'application/json'});
+        }));
+  });
+
   group('kid login routing', () {
     test('a stored kid session opens the kid shell and skips owner start-up', () async {
       SharedPreferences.setMockInitialValues({});

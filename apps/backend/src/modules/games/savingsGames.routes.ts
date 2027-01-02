@@ -9,6 +9,7 @@ import { userMonths } from "../budget/budget.months";
 import { monthlyBudgetFor } from "../budget/budget.monthly";
 import { offerFor } from "./savingsGames.amount";
 import { categoryOf, detoxBaselineMonths, salaryCredits } from "./savingsGames.ledger";
+import { potsOf } from "./savingsGames.pot";
 import { GAME_KINDS, isTileKind } from "./savingsGames.rules";
 import {
   DETOX_DAYS,
@@ -74,8 +75,9 @@ function startableYears() {
 // GET /savings-games — the games there are, the user's own, and what starting one needs.
 savingsGamesRouter.get("/", async (req, res) => {
   const userId = currentUserId(req);
+  const now = new Date();
   const [games, savingsAccounts, user] = await Promise.all([
-    gamesOf(userId),
+    gamesOf(userId, now),
     savingsAccountsOf(userId),
     User.findById(userId).select("salaryDay").lean(),
   ]);
@@ -88,6 +90,10 @@ savingsGamesRouter.get("/", async (req, res) => {
       isTile: isTileKind(kind),
     })),
     games,
+    /// Each account the running games save into: what they put in, what it
+    /// holds, and what has to go back. Read after the games, whose
+    /// transfers they have just counted.
+    pots: await potsOf(userId, now),
     savingsAccounts,
     salaryDay: user?.salaryDay ?? null,
     years: startableYears(),

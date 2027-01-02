@@ -5,6 +5,7 @@ import 'family_models.dart';
 import 'home_models.dart';
 import 'paid_for_models.dart';
 import 'passbook_models.dart';
+import 'savings_game_models.dart';
 import 'savings_goal_models.dart';
 import 'subscription_models.dart';
 
@@ -2572,6 +2573,9 @@ class DashboardData {
   /// Each pocket-money account and where it stands this month.
   final List<PocketStatus> pocketMoney;
 
+  /// What the savings games have put away, and what has to go back.
+  final List<SavingsPot> savingsPots;
+
   /// Things about the balances to act on: an account the bank disagrees
   /// with, a difference written in and not yet explained, payments no
   /// account could be placed for. Only the kinds this build can open.
@@ -2608,6 +2612,7 @@ class DashboardData {
     this.savingsGoals = const SavingsGoalList(),
     this.planWarnings = const [],
     this.pocketMoney = const [],
+    this.savingsPots = const [],
     this.todos = const [],
     this.family,
   })  : budget = budget ?? const MonthlyBudgetStatus(),
@@ -2660,6 +2665,7 @@ class DashboardData {
       planWarnings: (json['planWarnings'] as List<dynamic>? ?? [])
           .map((w) => PlanRule.fromJson(w as Map<String, dynamic>))
           .toList(),
+      savingsPots: SavingsPot.listFrom(json['savingsPots']),
       pocketMoney: (json['pocketMoney'] as List<dynamic>? ?? [])
           .map((p) => PocketStatus.fromJson(p as Map<String, dynamic>))
           .toList(),

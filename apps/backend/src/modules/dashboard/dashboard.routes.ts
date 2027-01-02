@@ -32,6 +32,7 @@ import { balanceTodos } from "../accounts/accounts.drift";
 import { settleMissingCredits } from "../accounts/accounts.missingCredits";
 import { familySpend } from "../familyMembers/familyMembers";
 import { PocketStatus, pocketStatuses } from "../accounts/accounts.pocket";
+import { potsOf } from "../games/savingsGames.pot";
 import { goalsOf, spokenForByAccount } from "../goals/savingsGoals.service";
 import { LENT_PART, outsideTransactionsMinor, poolAdjustmentMinor } from "../contacts/contacts.people";
 
@@ -151,6 +152,8 @@ dashboardRouter.get("/", async (req, res) => {
         perMonthMinor: open.filter((goal) => !goal.isDone).reduce((sum, goal) => sum + goal.perMonthMinor, 0),
       };
     }),
+    // What the savings games have put away, and whether any has to go back.
+    savingsPots: await potsOf(userId, now),
     picks: pickCards(cards),
     needsCategory,
     emis,

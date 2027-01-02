@@ -250,6 +250,42 @@ describe("what a kid can reach", () => {
     assert.equal(toForeignAccount.status, 400);
   });
 
+  it("says what is still to be named, and shows only that when asked", async () => {
+    await makeKid();
+    const token = await kidToken();
+    const category = await models.Category.create({ userId: ownerId, name: "Snacks", direction: "OUT" });
+    const tx = (amountMinor: number, extra = {}) =>
+      models.Transaction.create({ userId: ownerId, accountId: new Types.ObjectId(pocketId), type: "DEBIT", amountMinor, source: "SMS", occurredAt: new Date(), ...extra });
+    const first = await tx(10_00);
+    await tx(20_00, { categoryId: category._id });
+    await tx(500_00, { type: "CREDIT" });
+
+    assert.equal((await json<{ toName: number }>(await call("/kid/me", token))).toName, 1);
+    const shown = async () =>
+      (await json<{ days: { transactions: { id: string }[] }[] }>(await call("/kid/transactions?unnamed=1", token))).days.flatMap((d) => d.transactions.map((t) => t.id));
+    assert.deepEqual(await shown(), [first.id]);
+
+    const named = await call(`/kid/transactions/${first.id}`, token, { method: "PATCH", body: JSON.stringify({ categoryId: category.id }) });
+    assert.equal(named.status, 200);
+    assert.deepEqual(await shown(), []);
+    assert.equal((await json<{ toName: number }>(await call("/kid/me", token))).toName, 0);
+  });
+
+  it("keeps a kid's phone on the kid's own login, and forgets it on sign-out", async () => {
+    await makeKid();
+    const token = await kidToken();
+    const phone = { token: "k".repeat(40) };
+    const phones = async () => {
+      const [kid, owner] = await Promise.all([models.User.findOne({ role: "KID", parentId: ownerId }).lean(), models.User.findById(ownerId).lean()]);
+      return [(kid?.fcmTokens ?? []).length, (owner?.fcmTokens ?? []).length];
+    };
+    assert.equal((await call("/kid/devices", token, { method: "POST", body: JSON.stringify(phone) })).status, 204);
+    assert.deepEqual(await phones(), [1, 0]);
+    assert.equal((await call("/kid/devices", token, { method: "DELETE", body: JSON.stringify(phone) })).status, 204);
+    assert.deepEqual(await phones(), [0, 0]);
+    assert.equal((await call("/kid/devices", token, { method: "POST", body: JSON.stringify({ token: "x" }) })).status, 400);
+  });
+
   it("keeps their own shortcuts apart from the parent's", async () => {
     await makeKid();
     const token = await kidToken();

@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendlog/screens/passbook_screen.dart';
+import 'package:spendlog/screens/savings_games_screen.dart';
 import 'package:spendlog/screens/subscriptions_screen.dart';
+import 'package:spendlog/screens/transactions_screen.dart';
 import 'package:spendlog/services/push_service.dart';
 import 'package:spendlog/services/reminder_service.dart';
 
@@ -17,6 +19,14 @@ void main() {
     test('a push with no id still opens its list', () {
       final back = pushDataFrom(pushPayload({'type': 'SUBSCRIPTION'}));
       expect(PushService.screenFor(back!), isA<SubscriptionsScreen>());
+    });
+
+    test('savings to put back open the games, and unnamed pocket money its account', () {
+      expect(PushService.screenFor({'type': 'SAVINGS_PUT_BACK'}), isA<SavingsGamesScreen>());
+      final ledger = PushService.screenFor({'type': 'POCKET_UNNAMED', 'accountId': 'acc2'});
+      expect((ledger! as TransactionsScreen).initialAccountId, 'acc2');
+      // The kid's own opens no screen: theirs is the whole app.
+      expect(PushService.screenFor({'type': 'KID_NAME'}), isNull);
     });
 
     test('other payloads are not taken for one', () {

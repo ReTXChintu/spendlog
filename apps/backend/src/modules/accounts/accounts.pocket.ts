@@ -1,5 +1,7 @@
 import { Types } from "mongoose";
-import { AccountDoc, Transaction } from "../../models";
+import { runOncePerUser } from "../../backfill";
+import { Account, AccountDoc, PocketMoney, Transaction } from "../../models";
+import { resolveCountedAmount } from "../../models/counted";
 import { istDayKey } from "../../time";
 import { cycleFor } from "../cards/cards.cycle";
 
@@ -92,4 +94,52 @@ export async function pocketStatuses(
       .map(async (account) => [account._id.toString(), await pocketStatus(userId, account, now)] as const)
   );
   return new Map(rows.filter((row): row is readonly [string, PocketStatus] => row[1] !== null));
+}
+
+/**
+ * What to keep for pocket money just set on an account. Turned on, it
+ * starts with the allowance's month running now: what the user spent from
+ * the account before that stays theirs. Edited, it keeps when it started.
+ */
+export function pocketToKeep(
+  input: Pick<PocketMoney, "holder" | "limitMinor" | "renewDay">,
+  before: PocketMoney | null | undefined,
+  now = new Date()
+): PocketMoney {
+  return { ...input, since: before ? (before.since ?? null) : cycleFor({ statementDay: input.renewDay }, now)!.start };
+}
+
+/**
+ * Marks the payments already on the user's pocket-money accounts, which
+ * then count as nothing of theirs - after an account is made pocket money,
+ * or another is merged into one. New payments are marked as they are
+ * written (models/index.ts). Safe to run again. Returns how many changed.
+ */
+export async function markPocketMoney(userId: Types.ObjectId): Promise<number> {
+  const accounts = await Account.find({ userId }).select("pocketMoney linkedAccountId").lean();
+  const pockets = new Map(accounts.filter((a) => a.pocketMoney).map((a) => [a._id.toString(), a.pocketMoney!]));
+  let changed = 0;
+  for (const account of accounts) {
+    const pocket = account.pocketMoney ?? pockets.get(account.linkedAccountId?.toString() ?? "");
+    if (!pocket) continue;
+    const rows = await Transaction.find({
+      userId,
+      accountId: account._id,
+      isPocketMoney: { $ne: true },
+      ...(pocket.since ? { occurredAt: { $gte: pocket.since } } : {}),
+    }).lean();
+    for (const row of rows) {
+      const counted = resolveCountedAmount({ ...row, isPocketMoney: true });
+      await Transaction.updateOne({ _id: row._id }, { $set: { isPocketMoney: true, ...counted } });
+      changed += 1;
+    }
+  }
+  return changed;
+}
+
+/** Pocket money spent before it stopped counting as the user's own. */
+export async function runPocketMoneyBackfill(): Promise<{ users: number; changed: number }> {
+  const result = await runOncePerUser("pocketMoney", 1, markPocketMoney);
+  if (result.changed > 0) console.log(`Pocket money: ${result.changed} payments no longer count as their owners' spending.`);
+  return result;
 }

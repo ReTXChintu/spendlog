@@ -37,6 +37,14 @@ Map<String, dynamic> _game({String status = 'RUNNING', List<int> paid = const [3
         {'transactionId': 't4', 'amountMinor': 10050, 'on': '2027-01-04', 'label': 'From HDFC ••1111', 'beforeStart': false, 'split': null, 'problem': 'NOT_MULTIPLE'},
       ],
       'ignored': [],
+      'putBack': [
+        {'transactionId': 't5', 'amountMinor': 20000, 'on': '2027-01-04', 'label': 'From HDFC ••1111'},
+      ],
+      'months': [
+        {'start': '2026-12-15', 'end': '2027-01-14', 'state': 'PAST', 'targetMinor': null, 'paidMinor': 250000},
+        {'start': '2027-01-15', 'end': '2027-02-14', 'state': 'NOW', 'targetMinor': 560000, 'paidMinor': 36500},
+        {'start': '2027-02-15', 'end': '2027-03-14', 'state': 'NEXT', 'targetMinor': 510000, 'paidMinor': 0},
+      ],
       'milestones': [
         {'minor': 1000000, 'reached': false, 'isFinish': false},
         {'minor': 6679500, 'reached': false, 'isFinish': true},
@@ -46,7 +54,17 @@ Map<String, dynamic> _game({String status = 'RUNNING', List<int> paid = const [3
 http.Response _json(Object body, [int status = 200]) =>
     http.Response.bytes(utf8.encode(jsonEncode(body)), status, headers: {'content-type': 'application/json; charset=utf-8'});
 
-MockClient _server(List<http.Request> requests, {List<Map<String, dynamic>> games = const [], List<Map<String, dynamic>> accounts = const []}) =>
+Map<String, dynamic> pot({int putBack = 0}) => {
+      'accountId': 'hdfc', 'accountLabel': 'HDFC ••8342', 'gamesMinor': 71000,
+      'games': [
+        {'id': 'g1', 'name': '365 Challenge', 'savedMinor': 71000},
+        {'id': 'a1', 'name': 'Round-up jar', 'savedMinor': 0},
+      ],
+      'balanceMinor': putBack > 0 ? 71000 - putBack : 579006, 'otherMinor': putBack > 0 ? 0 : 508006,
+      'putBackMinor': putBack, 'since': putBack > 0 ? '2027-01-04' : null, 'worstMinor': putBack > 0 ? putBack + 10000 : 0,
+    };
+
+MockClient _server(List<http.Request> requests, {List<Map<String, dynamic>> pots = const [], List<Map<String, dynamic>> games = const [], List<Map<String, dynamic>> accounts = const []}) =>
     MockClient((request) async {
       requests.add(request);
       final path = request.url.path;
@@ -57,6 +75,7 @@ MockClient _server(List<http.Request> requests, {List<Map<String, dynamic>> game
           ],
           'games': games,
           'savingsAccounts': accounts,
+          'pots': pots,
           'salaryDay': 1,
           'years': [2026, 2027],
         });
@@ -98,6 +117,17 @@ void main() {
     expect(stepTile(game.openTiles, 300, down: true), 298);
     expect(stepTile(game.openTiles, 101, down: true), 99);
     expect(stepTile(game.openTiles, 364, down: false), null);
+    // A press moves by ₹50, to the nearest open tile at least that far, and
+    // stops at the end of the board.
+    expect(stepSize(game), 50);
+    expect(stepTiles(game.openTiles, [300], down: true, by: 50), [250]);
+    expect(stepTiles(game.openTiles, [349], down: true, by: 50), [298]);
+    expect(stepTiles(game.openTiles, [300], down: false, by: 50), [350]);
+    expect(stepTiles(game.openTiles, [340], down: false, by: 50), [364]);
+    expect(stepTiles(game.openTiles, [20], down: true, by: 50), [1]);
+    expect(stepTiles(game.openTiles, [1], down: true, by: 50), null);
+    expect(stepTiles(game.openTiles, [300, 20], down: true, by: 50), [250, 20]);
+    expect(stepTiles(game.openTiles, [2, 1], down: true, by: 50), [2]);
     expect(gameReminderText(game, game.tomorrow!).title, "Today's 365 Challenge: ₹299");
     expect(gameTotalMinor(2027, 1), 6679500);
     expect(gameTotalMinor(2028, 2), 13432200);
@@ -131,14 +161,15 @@ void main() {
       await _phone(tester, const SavingsGameScreen(gameId: 'g1'));
       expect(find.text('₹300'), findsWidgets);
       expect(find.text('₹450 behind an even pace'), findsOneWidget);
-      await tester.tap(find.text('Bigger'));
+      await tester.tap(find.text('₹50 more'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('game-suggestion-amount')), findsOneWidget);
-      expect((tester.widget(find.byKey(const ValueKey('game-suggestion-amount'))) as Text).data, '₹301');
-      await tester.tap(find.text('Smaller'));
-      await tester.tap(find.text('Smaller'));
+      expect((tester.widget(find.byKey(const ValueKey('game-suggestion-amount'))) as Text).data, '₹350');
+      await tester.tap(find.text('₹50 less'));
       await tester.pumpAndSettle();
-      expect((tester.widget(find.byKey(const ValueKey('game-suggestion-amount'))) as Text).data, '₹299');
+      await tester.tap(find.text('₹50 less'));
+      await tester.pumpAndSettle();
+      expect((tester.widget(find.byKey(const ValueKey('game-suggestion-amount'))) as Text).data, '₹250');
 
       await tester.scrollUntilVisible(find.text('Count as suggested'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('Transfers to savings not counted yet'), findsOneWidget);
@@ -162,6 +193,44 @@ void main() {
       final plan = requests.lastWhere((r) => r.url.path.endsWith('/plans'));
       expect(jsonDecode(plan.body), {'tiles': [12]});
     }, () => _server(requests));
+  });
+
+  testWidgets('the games list says what the games saved, apart from other money', (tester) async {
+    await http.runWithClient(() async {
+      await _phone(tester, const SavingsGamesScreen());
+    }, () => _server([], pots: [pot()]));
+    expect((tester.widget(find.byKey(const ValueKey('pot-hdfc'))) as Text).data, '₹710');
+    expect(find.textContaining('The account holds ₹5,790: ₹5,080 of it is other money'), findsOneWidget);
+    expect(find.textContaining('back into savings'), findsNothing);
+  });
+
+  testWidgets('money taken out of the games’ savings is asked for back', (tester) async {
+    await http.runWithClient(() async {
+      await _phone(tester, const SavingsGamesScreen());
+    }, () => _server([], pots: [pot(putBack: 30000)]));
+    expect(find.text('Put ₹300 back into savings'), findsOneWidget);
+    expect(find.textContaining('since 4 Jan. ₹100 is back already.'), findsOneWidget);
+  });
+
+  testWidgets('the year shows month by month, and a put-back can be counted as tiles', (tester) async {
+    await http.runWithClient(() async {
+      await _phone(tester, const SavingsGameScreen(gameId: 'g1'));
+      await tester.scrollUntilVisible(find.text('Your year, month by month'), 300, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      expect(find.text('₹2,500 paid'), findsOneWidget);
+      expect(find.text('₹5,600'), findsOneWidget);
+      expect(find.text('₹5,100'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Counted transfers (2)'), 600, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('Counted transfers (2)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Counted transfers (2)'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Count it'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Count it'));
+      await tester.pumpAndSettle();
+      expect(find.text('₹0 of ₹200.00 picked'), findsOneWidget);
+    }, () => _server([]));
   });
 
   testWidgets('leaving freezes the game and offers Rejoin', (tester) async {

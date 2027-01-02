@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/api_client.dart';
+import '../../services/push_service.dart';
 import '../../widgets/ds/ds.dart';
 import '../login_screen.dart';
 import 'kid_analytics_screen.dart';
@@ -7,8 +8,9 @@ import 'kid_money_screen.dart';
 import 'kid_settings_screen.dart';
 
 /// The whole app for a kid's login: their pocket money, its analytics and
-/// a small settings page. Nothing here starts SMS, Gmail, reminders or
-/// notifications - those belong to the owner's phone.
+/// a small settings page. Nothing here starts SMS or Gmail - those belong
+/// to the owner's phone. The only notification a kid gets is their own: that
+/// some payments still need naming.
 class KidHomeShell extends StatefulWidget {
   const KidHomeShell({super.key});
 
@@ -30,6 +32,7 @@ class _KidHomeShellState extends State<KidHomeShell> {
     // The parent can reset the password or remove the login at any time;
     // the next refused request brings the kid back to sign-in.
     ApiClient.onKidSessionEnded = () => _toLogin('Signed out — sign in again.');
+    PushService.instance.registerKid();
   }
 
   @override

@@ -10,10 +10,10 @@
  * all of them by 31 December is the whole ₹66,795 (at x1, in 2026).
  *
  * Paying tile n on day n makes January about ₹500 and December about
- * ₹10,850. The suggestions here smooth that out around pay day instead:
- * each salary cycle aims at an even share of what is left, the big tiles
- * go in the first days after salary, and the small ones in the last days
- * before the next.
+ * ₹10,850. The suggestions here make every month about the same instead
+ * (₹5,500 or so): each salary cycle gets its days' share of what is left,
+ * starting with a big tile on pay day and stepping down to a small one
+ * the day before the next.
  */
 
 /** How many days the year has. */
@@ -161,17 +161,12 @@ function daysInMonth(year: number, month: number): number {
 // Salary cycles
 // ---------------------------------------------------------------------------
 
-/// The first days of a cycle, right after salary: the big tiles go here.
+/// The first days of a cycle, right after salary: the bigger tiles.
 export const BIG_DAYS = 4;
 /// The last days before the next salary: the small ones.
 export const SMALL_DAYS = 5;
 /// At most this many tiles in one day's suggestion.
 export const MAX_SUGGESTED_TILES = 5;
-/// How much of a cycle's share is meant to be in by the end of its big
-/// days, and by the start of its small ones. The rest trickles in.
-export const BIG_SHARE = 0.7;
-export const MIDDLE_SHARE = 0.95;
-
 export type CyclePhase = "BIG" | "MIDDLE" | "SMALL";
 
 export interface Cycle {
@@ -181,7 +176,8 @@ export interface Cycle {
   /// The pay day used: the user's, or the 1st.
   salaryDay: number;
   /// The cycle running today: the last pay day on or before today, to the
-  /// day before the next. `end` is cut at the game's end (31 December).
+  /// day before the next. `end` is cut at the game's end (31 December),
+  /// and in a CycleView `start` at the day the user started.
   start: string;
   end: string;
   /// Today's place in it: 0 on pay day.
@@ -258,16 +254,6 @@ export function cycleWeekOn(cycle: Pick<Cycle, "start" | "end" | "dayIndex" | "d
   return { index, weeks, start: dayKey(startNum), end, startsToday: cycle.dayIndex === index * 7 };
 }
 
-/**
- * How much of a cycle's share should be in by the end of week `index` of
- * `weeks`: BIG_SHARE in the week after salary, the rest spread evenly over
- * the weeks after it. The weekly counterpart of shareBy.
- */
-export function weekShareBy(index: number, weeks: number): number {
-  if (weeks <= 1) return 1;
-  return Math.min(1, BIG_SHARE + ((1 - BIG_SHARE) * index) / (weeks - 1));
-}
-
 // ---------------------------------------------------------------------------
 // Today's suggestion
 // ---------------------------------------------------------------------------
@@ -288,19 +274,21 @@ export interface SuggestInput {
   reserved?: number[];
   /// DAILY (the default) or WEEKLY.
   rhythm?: Rhythm;
+  /// The day the user started: the year is shared out from here. The
+  /// board's first day when left out.
+  startedOn?: string;
 }
 
 export interface CycleView extends Cycle {
   /// On a weekly game, the week of the cycle today is in.
   week: CycleWeek | null;
-  /// This cycle's even share: what was left when it began over the cycles
-  /// left then (this one included).
+  /// This cycle's even share, by its days: see suggestFor.
   targetMinor: number;
   /// Paid by transfers that came in during this cycle.
   paidMinor: number;
   /// What of the share is still to go.
   leftMinor: number;
-  /// What the cycle still needs today to keep to its curve (shareBy).
+  /// What today (this week, on a weekly game) still asks for.
   dueMinor: number;
 }
 
@@ -308,14 +296,25 @@ export interface Suggestion {
   /// Largest first.
   tiles: number[];
   amountMinor: number;
-  /// Nothing is due today (the cycle is ahead of its curve): this is an
-  /// extra for a day with money to spare, not part of the plan.
+  /// Nothing more is due today: this is an extra for a day with money to
+  /// spare, not part of the plan.
   optional: boolean;
+}
+
+/** One month of the game, pay day to pay day, and what it asks for. */
+export interface PayMonth {
+  start: string;
+  end: string;
+  state: "PAST" | "NOW" | "NEXT";
+  /// What it is meant to come to. Null once it is over: paidMinor says.
+  targetMinor: number | null;
+  paidMinor: number;
 }
 
 export interface SuggestResult {
   cycle: CycleView;
   suggestion: Suggestion | null;
+  months: PayMonth[];
 }
 
 /** The tiles of a board of `tiles` not paid and not planned, largest first. */
@@ -326,115 +325,150 @@ export function openTiles(tiles: number, paid: Iterable<number>, reserved: Itera
   return open;
 }
 
+const daysBetween = (start: string, end: string) => dayNumber(end) - dayNumber(start) + 1;
+const weeksIn = (days: number) => Math.max(1, Math.floor(days / 7));
+const later = (a: string, b: string) => (a > b ? a : b);
+
+/** The pay cycles from `from` to the game's end, the first and last cut to fit. */
+export function cyclesBetween(from: string, end: string, salaryDay?: number | null): { start: string; end: string }[] {
+  const cycles: { start: string; end: string }[] = [];
+  for (let start = from; start <= end; ) {
+    const cycle = cycleOn(start, salaryDay, end);
+    cycles.push({ start, end: cycle.end });
+    start = dayKey(dayNumber(cycle.end) + 1);
+  }
+  return cycles;
+}
+
 /**
- * How much of a cycle's share should be in by the end of day `dayIndex`
- * (0 on pay day) of a cycle `length` days long: BIG_SHARE across the big
- * days, up to MIDDLE_SHARE across the middle, and the last of it across
- * the small days. A cycle cut too short for all three keeps the order.
+ * What one day asks for when `left` is to be paid over `periods` days, each
+ * a little less than the one before and the last close to nothing: twice
+ * the average on the first day.
  */
-export function shareBy(dayIndex: number, length: number): number {
-  const big = Math.min(BIG_DAYS, length);
-  if (length <= BIG_DAYS) return Math.min(1, (dayIndex + 1) / length);
-  if (dayIndex < big) return (BIG_SHARE * (dayIndex + 1)) / big;
-  const smallStart = Math.max(big, length - SMALL_DAYS);
-  if (dayIndex < smallStart) return BIG_SHARE + ((MIDDLE_SHARE - BIG_SHARE) * (dayIndex - big + 1)) / (smallStart - big);
-  const from = smallStart > big ? MIDDLE_SHARE : BIG_SHARE;
-  return Math.min(1, from + ((1 - from) * (dayIndex - smallStart + 1)) / (length - smallStart));
+export function stepDown(left: number, periods: number): number {
+  return periods <= 1 ? left : (2 * left) / (periods + 1);
+}
+
+/** `count` open tiles that together come as close to `amount` tiles' worth as they can. */
+export function tilesNear(open: number[], amount: number, count: number): number[] {
+  const picked: number[] = [];
+  let rest = amount;
+  for (let left = Math.min(count, open.length); left > 0; left -= 1) {
+    let best = -1;
+    for (const n of open) {
+      if (picked.includes(n)) continue;
+      const gap = Math.abs(n - rest / left);
+      // As close either way: the smaller one.
+      if (best < 0 || gap < Math.abs(best - rest / left) || (gap === Math.abs(best - rest / left) && n < best)) best = n;
+    }
+    picked.push(best);
+    rest -= best;
+  }
+  return picked.sort((a, b) => b - a);
 }
 
 /**
  * What to pay today, and where the salary cycle stands.
  *
- * - The cycle's share: what is left of the board (plus what this cycle has
- *   already paid) over the cycles left in the game, this one included. A
- *   cycle that falls short leaves the rest to the cycles after it, each a
- *   little bigger, rather than piling it onto December.
- * - What is due today: the share times shareBy (front-loaded: 70% of it
- *   in the first BIG_DAYS days after salary, 95% by the last SMALL_DAYS),
- *   less what the cycle has paid.
- * - In the big days: the largest open tiles, enough of them to reach it
- *   (up to MAX_SUGGESTED_TILES).
- * - After them, with something due: the smallest single tile that covers
- *   it, or a few large ones when none does. Daily amounts after the big
- *   days are small, so the tiles step down on their own.
- * - With nothing due (ahead of the curve): the smallest open tile, as an
- *   optional extra.
- * Followed every day, a cycle pays about its share and no more.
+ * - Every month asks for about the same. What is left of the board (plus
+ *   what this cycle has already paid) is shared over the days left, and a
+ *   cycle's share is its days' worth: ₹5,500 or so for a full one of the
+ *   365 Challenge, half of that for half of one. A cycle that falls short
+ *   leaves the rest to all the cycles after it, each a little bigger.
+ * - Within a cycle the amounts step down evenly (stepDown): the biggest on
+ *   pay day, next to nothing the day before the next. That takes one tile
+ *   from every part of the board each month, so the big ones are not gone
+ *   by March, with a hundred small ones left for December.
+ * - Today is asked for the open tile closest to its amount: one tile, or
+ *   more only when there are more open tiles than days left, or no single
+ *   tile is big enough (up to MAX_SUGGESTED_TILES).
+ * - Skip a day, or pay less or more, and the days after it make up for it
+ *   by themselves: everything is worked out again from what is paid.
+ * - With today's in, or planned: tomorrow's, as an optional extra.
  *
- * On a weekly game (the 52-week ladder) the same, a week at a time: the
- * week starting on pay day is the big one (BIG_SHARE of the cycle's share
- * by its end), the last week of the cycle the small one, and what is due
- * is weekShareBy rather than shareBy - so a week's suggestion stays the
- * same all week until it is paid.
+ * On a weekly game (the 52-week ladder) the same, a week at a time, so a
+ * week's suggestion stays the same all week until it is paid.
  */
 export function suggestFor(input: SuggestInput): SuggestResult {
   const { board, today } = input;
   const unit = board.unitMinor;
-  const daily = cycleOn(today, input.salaryDay, board.end);
-  const week = input.rhythm === "WEEKLY" ? cycleWeekOn(daily) : null;
-  const cycle: Cycle = week
-    ? { ...daily, phase: week.index === 0 ? "BIG" : week.index === week.weeks - 1 ? "SMALL" : "MIDDLE" }
-    : daily;
-
-  const paidTiles = input.paid.flatMap((entry) => entry.tiles);
-  const paidMinor = paidTiles.reduce((sum, n) => sum + n, 0) * unit;
-  const remainingMinor = Math.max(0, totalMinor(board) - paidMinor);
-  const paidThisCycle =
-    input.paid
-      .filter((entry) => entry.on >= cycle.start && entry.on <= today)
-      .reduce((sum, entry) => sum + entry.tiles.reduce((s, n) => s + n, 0), 0) * unit;
-
-  const targetMinor = Math.ceil((remainingMinor + paidThisCycle) / cycle.cyclesLeft);
-  const share = week ? weekShareBy(week.index, week.weeks) : shareBy(cycle.dayIndex, cycle.dayIndex + cycle.daysLeft);
-  const dueMinor = Math.max(0, Math.round(targetMinor * share) - paidThisCycle);
-  const cycleView: CycleView = {
-    ...cycle,
-    week,
-    targetMinor,
-    paidMinor: paidThisCycle,
-    leftMinor: Math.max(0, targetMinor - paidThisCycle),
-    dueMinor,
+  const real = cycleOn(today, input.salaryDay, board.end);
+  const week = input.rhythm === "WEEKLY" ? cycleWeekOn(real) : null;
+  // The year is shared out from the day the user started.
+  const from = later(board.start, input.startedOn ?? board.start);
+  const start = from > today ? today : later(real.start, from);
+  const cycle: Cycle = {
+    ...real,
+    start,
+    phase: week ? (week.index === 0 ? "BIG" : week.index === week.weeks - 1 ? "SMALL" : "MIDDLE") : real.phase,
   };
+
+  const worth = (entries: PaidTiles[]) => entries.reduce((sum, entry) => sum + entry.tiles.reduce((s, n) => s + n, 0), 0) * unit;
+  const paidTiles = input.paid.flatMap((entry) => entry.tiles);
+  const remainingMinor = Math.max(0, totalMinor(board) - worth(input.paid));
+  const thisCycle = input.paid.filter((entry) => entry.on >= real.start && entry.on <= today);
+  const paidThisCycle = worth(thisCycle);
+
+  const targetMinor = Math.ceil(((remainingMinor + paidThisCycle) * daysBetween(start, cycle.end)) / daysBetween(start, board.end));
+  const leftMinor = Math.max(0, targetMinor - paidThisCycle);
+
+  // Today, or this week: what it asked for when it began, less what it has paid.
+  const periodStart = week ? week.start : today;
+  const periodsLeft = week ? week.weeks - week.index : cycle.daysLeft;
+  const paidNow = worth(thisCycle.filter((entry) => entry.on >= periodStart));
+  const asked = stepDown(Math.max(0, targetMinor - (paidThisCycle - paidNow)), periodsLeft);
+  // Tiles in an open plan are on their way.
+  const plannedMinor = (input.reserved ?? []).reduce((sum, n) => sum + n, 0) * unit;
+  let dueMinor = Math.max(0, Math.round(asked - paidNow - plannedMinor));
+  // Close enough: a few rupees short of today's is not worth another transfer.
+  if (paidNow + plannedMinor > 0 && periodsLeft > 1 && dueMinor < asked / 4) dueMinor = 0;
+
+  const cycleView: CycleView = { ...cycle, week, targetMinor, paidMinor: paidThisCycle, leftMinor, dueMinor };
+
+  const cycles = cyclesBetween(from > today ? today : from, board.end, input.salaryDay);
+  const ahead = cycles.filter((c) => c.start > cycle.end);
+  const daysAhead = ahead.reduce((sum, c) => sum + daysBetween(c.start, c.end), 0);
+  const leftAhead = Math.max(0, remainingMinor - leftMinor);
+  const months: PayMonth[] = cycles.map((c, index) => {
+    // Money from before the user started, counted since, belongs to the first one.
+    const paidMinor = worth(input.paid.filter((entry) => (index === 0 || entry.on >= c.start) && entry.on <= c.end));
+    if (c.end < today) return { ...c, state: "PAST", targetMinor: null, paidMinor };
+    if (c.start <= cycle.end) return { ...c, state: "NOW", targetMinor, paidMinor };
+    return { ...c, state: "NEXT", targetMinor: Math.round((leftAhead * daysBetween(c.start, c.end)) / daysAhead), paidMinor };
+  });
 
   const open = openTiles(board.tiles, paidTiles, input.reserved ?? []);
-  if (open.length === 0) return { cycle: cycleView, suggestion: null };
+  if (open.length === 0) return { cycle: cycleView, suggestion: null, months };
 
-  const due = Math.ceil(dueMinor / unit);
-  const largestUpTo = (amount: number) => {
-    const tiles: number[] = [];
-    let sum = 0;
-    for (const n of open) {
-      if (tiles.length > 0 && (sum >= amount || tiles.length >= MAX_SUGGESTED_TILES)) break;
-      tiles.push(n);
-      sum += n;
-    }
-    return tiles;
-  };
+  const periodsToEnd = periodsLeft + ahead.reduce((sum, c) => sum + (week ? weeksIn(daysBetween(c.start, c.end)) : daysBetween(c.start, c.end)), 0);
+  // In the last weeks a day without a tile can leave one open for good.
+  const lastCall = ahead.length <= 1 && paidNow + plannedMinor === 0 && open.length >= periodsToEnd;
+  const optional = dueMinor <= 0 && !lastCall;
 
   let tiles: number[];
-  if (cycle.phase === "BIG" && due > 0) {
-    tiles = largestUpTo(due);
-  } else if (due > 0) {
-    // One tile that covers it, the smallest such, else a few big ones.
-    const covering = [...open].reverse().find((n) => n >= due);
-    tiles = covering !== undefined ? [covering] : largestUpTo(due);
+  if (!optional) {
+    const due = dueMinor / unit;
+    // More tiles than days left: two or more at a time until there aren't.
+    // A few days missed early in the year can wait (one in twelve of what is left).
+    const toFill = Math.ceil((open.length - Math.floor(periodsToEnd / 12)) / periodsToEnd);
+    // No single tile is near big enough: a few.
+    const toReach = Math.ceil(due / open[0] - 0.25);
+    const count = Math.min(Math.max(1, toFill, toReach), MAX_SUGGESTED_TILES);
+    tiles = tilesNear(open, due, count);
+    // The very biggest tiles are above what any pay day asks for. Once there
+    // are as many of them as pay days left, each of those opens with one.
+    const opening = periodStart <= cycle.start && paidNow === 0;
+    if (opening && open.indexOf(tiles[0]) > ahead.length) tiles = count === 1 ? [open[0]] : [open[0], ...tilesNear(open.slice(1), due - open[0], count - 1)];
   } else {
-    tiles = [open[open.length - 1]];
+    // Tomorrow's (next week's): the next one of this cycle, or the first of the one after.
+    const next = months.find((m) => m.state === "NEXT");
+    const nextMinor =
+      periodsLeft > 1 || !next
+        ? stepDown(Math.max(0, leftMinor - plannedMinor), periodsLeft - 1)
+        : stepDown(next.targetMinor!, week ? weeksIn(daysBetween(next.start, next.end)) : daysBetween(next.start, next.end));
+    tiles = tilesNear(open, nextMinor / unit, 1);
   }
-  tiles.sort((a, b) => b - a);
-  return { cycle: cycleView, suggestion: { tiles, amountMinor: tiles.reduce((s, n) => s + n, 0) * unit, optional: due <= 0 } };
-}
-
-/**
- * "Smaller" and "Bigger": the next open tile below (or above) `from`, or
- * null when there is none. `open` is any order.
- */
-export function stepTile(open: number[], from: number, direction: "down" | "up"): number | null {
-  let best: number | null = null;
-  for (const n of open) {
-    if (direction === "down" ? n < from && (best === null || n > best) : n > from && (best === null || n < best)) best = n;
-  }
-  return best;
+  return { cycle: cycleView, suggestion: { tiles, amountMinor: tiles.reduce((s, n) => s + n, 0) * unit, optional }, months };
 }
 
 // ---------------------------------------------------------------------------

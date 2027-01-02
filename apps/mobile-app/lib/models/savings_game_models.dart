@@ -55,12 +55,16 @@ class SavingsGamesList {
   /// The years a game can be started for: this one and next.
   final List<int> years;
 
+  /// Each account the running games save into.
+  final List<SavingsPot> pots;
+
   const SavingsGamesList({
     this.kinds = const [],
     this.games = const [],
     this.savingsAccounts = const [],
     this.salaryDay,
     this.years = const [],
+    this.pots = const [],
   });
 
   factory SavingsGamesList.fromJson(Map<String, dynamic> json) => SavingsGamesList(
@@ -69,9 +73,87 @@ class SavingsGamesList {
         savingsAccounts: _maps(json['savingsAccounts']).map(SavingsAccountChoice.fromJson).toList(),
         salaryDay: json['salaryDay'] is num ? _int(json['salaryDay']) : null,
         years: _ints(json['years']),
+        pots: _maps(json['pots']).map(SavingsPot.fromJson).toList(),
       );
 
   List<SavingsGame> gamesOf(String kind) => games.where((game) => game.kind == kind).toList();
+}
+
+/// An account the running games save into: what they put there, what it
+/// holds, and how much of theirs has been taken out and has to go back.
+class SavingsPot {
+  final String accountId;
+  final String accountLabel;
+  final int gamesMinor;
+  final List<({String name, int savedMinor})> games;
+
+  /// Null when the account has no starting balance to count from.
+  final int? balanceMinor;
+
+  /// The part of the balance the games did not put there.
+  final int? otherMinor;
+  final int putBackMinor;
+
+  /// The day it first went short (YYYY-MM-DD), and the most it has been
+  /// short since.
+  final String? since;
+  final int worstMinor;
+
+  const SavingsPot({
+    required this.accountId,
+    this.accountLabel = 'Savings',
+    this.gamesMinor = 0,
+    this.games = const [],
+    this.balanceMinor,
+    this.otherMinor,
+    this.putBackMinor = 0,
+    this.since,
+    this.worstMinor = 0,
+  });
+
+  int get alreadyBackMinor => worstMinor > putBackMinor ? worstMinor - putBackMinor : 0;
+
+  factory SavingsPot.fromJson(Map<String, dynamic> json) => SavingsPot(
+        accountId: _str(json['accountId']) ?? '',
+        accountLabel: _str(json['accountLabel']) ?? 'Savings',
+        gamesMinor: _int(json['gamesMinor']),
+        games: [for (final game in _maps(json['games'])) (name: _str(game['name']) ?? 'Game', savedMinor: _int(game['savedMinor']))],
+        balanceMinor: _intOrNull(json['balanceMinor']),
+        otherMinor: _intOrNull(json['otherMinor']),
+        putBackMinor: _int(json['putBackMinor']),
+        since: _str(json['since']),
+        worstMinor: _int(json['worstMinor']),
+      );
+
+  static List<SavingsPot> listFrom(Object? json) => _maps(json).map(SavingsPot.fromJson).toList();
+}
+
+/// One pay month of a tile game's year: what it came to, or is to come to.
+class GameMonth {
+  final String start;
+  final String end;
+
+  /// PAST, NOW or NEXT.
+  final String state;
+
+  /// Null once the month is over.
+  final int? targetMinor;
+  final int paidMinor;
+  const GameMonth({required this.start, required this.end, this.state = 'NEXT', this.targetMinor, this.paidMinor = 0});
+
+  bool get isNow => state == 'NOW';
+  bool get isPast => state == 'PAST';
+
+  /// What the month stands for in the year: its share, or what was paid.
+  int get amountMinor => targetMinor == null || paidMinor > targetMinor! ? paidMinor : targetMinor!;
+
+  factory GameMonth.fromJson(Map<String, dynamic> json) => GameMonth(
+        start: _str(json['start']) ?? '',
+        end: _str(json['end']) ?? '',
+        state: _str(json['state']) ?? 'NEXT',
+        targetMinor: _intOrNull(json['targetMinor']),
+        paidMinor: _int(json['paidMinor']),
+      );
 }
 
 /// Some tiles, and what they come to.
@@ -327,6 +409,13 @@ class SavingsGame {
   final List<GameTransfer> claims;
   final List<GameTransfer> unmatched;
   final List<GameTransfer> ignored;
+
+  /// Transfers that put back money taken out of savings: not new savings,
+  /// so they pay nothing unless the user says so.
+  final List<GameTransfer> putBack;
+
+  /// On a tile game, the year a pay month at a time.
+  final List<GameMonth> months;
   final List<GameMilestone> milestones;
 
   /// An amount game's own figures, as the server sends them; read them
@@ -367,6 +456,8 @@ class SavingsGame {
     this.claims = const [],
     this.unmatched = const [],
     this.ignored = const [],
+    this.putBack = const [],
+    this.months = const [],
     this.milestones = const [],
     this.details,
     this.offers = const [],
@@ -403,6 +494,8 @@ class SavingsGame {
         claims: _maps(json['claims']).map(GameTransfer.fromJson).toList(),
         unmatched: _maps(json['unmatched']).map(GameTransfer.fromJson).toList(),
         ignored: _maps(json['ignored']).map(GameTransfer.fromJson).toList(),
+        putBack: _maps(json['putBack']).map(GameTransfer.fromJson).toList(),
+        months: _maps(json['months']).map(GameMonth.fromJson).toList(),
         milestones: _maps(json['milestones']).map(GameMilestone.fromJson).toList(),
         details: json['details'] is Map<String, dynamic> ? json['details'] as Map<String, dynamic> : null,
         offers: _maps(json['offers']).map(GameOffer.fromJson).toList(),
@@ -431,14 +524,35 @@ class SavingsGame {
   }
 }
 
-/// "Smaller" and "Bigger": the next open tile below (or above) [from], or
-/// null when there is none. The same rule as stepTile on the server.
-int? stepTile(Iterable<int> open, int from, {required bool down}) {
-  int? best;
+/// How many tiles one press of "less" or "more" moves by: ₹50 on a daily
+/// board, ₹100 on a weekly one (times the multiplier). A rupee either way
+/// would change nothing worth pressing for.
+int stepSize(SavingsGame game) => game.isWeekly ? 1 : 50;
+
+/// The open tile to go to from [from]: the nearest at least [by] away, or,
+/// when the board ends before that, the furthest there is. Null when there
+/// is nothing that way.
+int? stepTile(Iterable<int> open, int from, {required bool down, int by = 1}) {
+  int? near;
+  int? last;
   for (final n in open) {
-    if (down ? (n < from && (best == null || n > best)) : (n > from && (best == null || n < best))) best = n;
+    if (down ? n >= from : n <= from) continue;
+    if (last == null || (down ? n < last : n > last)) last = n;
+    if ((n - from).abs() >= by && (near == null || (down ? n > near : n < near))) near = n;
   }
-  return best;
+  return near ?? last;
+}
+
+/// [tiles] made smaller or bigger by one press: the biggest of them steps
+/// down (or, with nowhere to go, the smallest is dropped), or the smallest
+/// steps up. Null when it cannot change.
+List<int>? stepTiles(Iterable<int> open, List<int> tiles, {required bool down, int by = 1}) {
+  if (tiles.isEmpty) return null;
+  final sorted = [...tiles]..sort();
+  final from = down ? sorted.last : sorted.first;
+  final to = stepTile(open.where((n) => !tiles.contains(n)), from, down: down, by: by);
+  if (to != null) return [for (final n in sorted) n == from ? to : n]..sort((a, b) => b.compareTo(a));
+  return down && sorted.length > 1 ? sorted.sublist(1).reversed.toList() : null;
 }
 
 /// What the morning reminder says for some tiles of a game.

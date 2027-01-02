@@ -120,6 +120,9 @@ class KidMoneyScreenState extends State<KidMoneyScreen> {
   List<DayGroup> _days = [];
   bool _hasMore = false;
   String? _nextBefore;
+
+  /// Showing only what still needs a category, whatever the month.
+  bool _unnamed = false;
   bool _loading = true;
   bool _loadingMore = false;
   String? _error;
@@ -167,6 +170,8 @@ class KidMoneyScreenState extends State<KidMoneyScreen> {
         _monthIndex = kept < 0 ? 0 : kept;
         _categories = results[2] as List<Category>;
         _presets = results[3] as List<MerchantPreset>;
+        // The last one named: back to the whole list.
+        if (_profile!.toName == 0) _unnamed = false;
         if (_accountId != null && !_profile!.accounts.any((a) => a.id == _accountId)) _accountId = null;
       });
       await _loadPage(reset: true);
@@ -199,9 +204,10 @@ class KidMoneyScreenState extends State<KidMoneyScreen> {
       _hasMore = false;
     }
     final page = await _service.transactions(
-      accountId: _accountId,
-      from: month?.from,
-      to: month?.to,
+      accountId: _unnamed ? null : _accountId,
+      from: _unnamed ? null : month?.from,
+      to: _unnamed ? null : month?.to,
+      unnamed: _unnamed,
       before: reset ? null : _nextBefore,
     );
     if (!mounted || generation != _generation) return;
@@ -318,27 +324,44 @@ class KidMoneyScreenState extends State<KidMoneyScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
           children: [
+            if (profile.toName > 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: kCardGap),
+                child: DsCallout(
+                  title: profile.toName == 1 ? '1 payment to name' : '${profile.toName} payments to name',
+                  detail: 'Tap each one and pick what it was for.',
+                  action: TextButton(
+                    onPressed: () {
+                      setState(() => _unnamed = !_unnamed);
+                      _reloadList();
+                    },
+                    child: Text(_unnamed ? 'Show all' : 'Show them'),
+                  ),
+                ),
+              ),
             for (final account in profile.accounts)
               Padding(padding: const EdgeInsets.only(bottom: kCardGap), child: _AccountCard(account: account)),
             if (profile.rewards != null)
               Padding(padding: const EdgeInsets.only(bottom: kCardGap), child: _KidRewardsCard(rewards: profile.rewards!)),
-            KidAccountChips(
-              accounts: profile.accounts,
-              selected: _accountId,
-              onChanged: (id) {
-                setState(() => _accountId = id);
-                _reloadList();
-              },
-            ),
-            if (profile.accounts.length > 1) const SizedBox(height: 12),
-            KidMonthBar(
-              months: _months,
-              index: _monthIndex,
-              onChanged: (i) {
-                setState(() => _monthIndex = i);
-                _reloadList();
-              },
-            ),
+            if (!_unnamed) ...[
+              KidAccountChips(
+                accounts: profile.accounts,
+                selected: _accountId,
+                onChanged: (id) {
+                  setState(() => _accountId = id);
+                  _reloadList();
+                },
+              ),
+              if (profile.accounts.length > 1) const SizedBox(height: 12),
+              KidMonthBar(
+                months: _months,
+                index: _monthIndex,
+                onChanged: (i) {
+                  setState(() => _monthIndex = i);
+                  _reloadList();
+                },
+              ),
+            ],
             const SizedBox(height: 12),
             if (_error != null)
               Padding(

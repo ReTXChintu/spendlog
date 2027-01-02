@@ -23,8 +23,8 @@ import { subscriptionsStillDue } from "../subscriptions/subscriptions.service";
  * an EMI or a SIP lands once and either wiped out the day it landed on or
  * had to be kept out of the score altogether, which left the score saying
  * nothing about whether the month would last. So the month is the unit now,
- * and everything counts against it - fixed costs, one-offs, trips, pocket
- * money and the day to day alike.
+ * and everything counts against it - fixed costs, one-offs, trips and the
+ * day to day alike. Not pocket money: whoever holds it spends it.
  *
  * "Spent" is the month's total the rest of the app already shows: what
  * counts (countedAmountMinor) of every payment out in the user's month.

@@ -165,6 +165,8 @@ export async function checkEntries(userId: Types.ObjectId, now = new Date()): Pr
     source: { $in: ["SMS", "EMAIL", "STATEMENT"] },
     mirrorOf: null,
     offLedger: { $ne: true },
+    // Someone else's spending, and theirs to look over.
+    isPocketMoney: { $ne: true },
   })
     .sort({ occurredAt: 1 })
     .select("occurredAt type amountMinor merchant accountId rawText sources editedAt aiFlagDismissedAt")

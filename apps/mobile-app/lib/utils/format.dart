@@ -107,6 +107,9 @@ String formatMonthLabel(String month) {
 
 /// "15 Sep" from a plain YYYY-MM-DD, for naming a pay-day month by the day
 /// it starts. Parsed as a plain date, so no offset can shift the day.
+/// Whole rupees, rounded up: for an amount that has to be covered.
+String formatMoneyUp(int amountMinor) => formatMoneyShort((amountMinor / 100).ceil() * 100);
+
 String formatIsoShortDate(String isoDate) {
   final parsed = DateTime.tryParse(isoDate);
   return parsed == null ? '' : DateFormat('d MMM').format(parsed);

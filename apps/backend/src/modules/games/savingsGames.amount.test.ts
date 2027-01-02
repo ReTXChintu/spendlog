@@ -586,7 +586,7 @@ describe("52-week ladder: through the API", () => {
     const { userId, savings } = await setUp({ salaryDay: 1 });
     const game = await models.SavingsGame.create({ userId, kind: "WEEK_52", year: 2026, multiplier: 1, accountId: savings, startedOn: "2026-01-01" });
     const midWeek = await service.withGame(userId, game._id.toString(), undefined, at("2026-01-03"));
-    assert.deepEqual(midWeek.suggestion?.tiles, [52, 51]);
+    assert.deepEqual(midWeek.suggestion?.tiles, [47]);
     assert.equal(midWeek.tomorrow, null);
     const weekEnd = await service.withGame(userId, game._id.toString(), undefined, at("2026-01-07"));
     assert.ok(weekEnd.tomorrow);

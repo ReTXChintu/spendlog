@@ -9,6 +9,7 @@ import { runLendingBackfill } from "./modules/contacts/contacts.backfill";
 import { runGroupsMigration } from "./modules/groups/groups.migration";
 import { runMetalBuysMigration } from "./modules/metals/metals.holdings";
 import { runSpendLimitBackfill } from "./modules/accounts/accounts.backfill";
+import { runPocketMoneyBackfill } from "./modules/accounts/accounts.pocket";
 import { runNightlyDriftCheck } from "./modules/accounts/accounts.drift";
 import { runAccountUnknownBackfill, runStatedBalanceBackfill } from "./modules/accounts/accounts.statedBackfill";
 import { runMissingCreditBackfill } from "./modules/accounts/accounts.missingCredits";
@@ -33,6 +34,8 @@ import { runReferenceSplitBackfill } from "./modules/transactions/transactions.r
 import { runReportedTwiceBackfill, runStatedTimeBackfill } from "./modules/transactions/transactions.statedTime";
 import { runStatementRematchBackfill } from "./modules/statements/statements.reconcile";
 import { runFcmTokenDedupeBackfill } from "./modules/family/family.devices";
+import { runPocketNotes } from "./modules/family/family.pocketNotes";
+import { runPutBackNotices } from "./modules/games/savingsGames.pot";
 import { syncAllConnectedEmails } from "./modules/ingestion/gmail.service";
 
 const EMAIL_SYNC_INTERVAL_MS = 15 * 60 * 1000;
@@ -118,6 +121,8 @@ async function start() {
   // One-off repairs, once per user (see backfill.ts). In the background:
   // a slow pass must not keep the server from answering.
   runLendingBackfill().catch((err) => console.error("Lent & borrowed backfill failed:", err));
+  // Pocket money, once counted as its owner's spending.
+  runPocketMoneyBackfill().catch((err) => console.error("Pocket money backfill failed:", err));
   // The personal spend limit, retired: cleared off every account so it
   // stops travelling out with them.
   runSpendLimitBackfill().catch((err) => console.error("Spend limit backfill failed:", err));
@@ -243,6 +248,18 @@ async function start() {
   const spendPings = () => runSpendPings().catch((err) => console.error("Spend pings failed:", err));
   spendPings();
   setInterval(spendPings, DAILY_JOB_CHECK_MS);
+
+  // Pocket money still to be named: the kid is asked in the evening, the
+  // parent told the next morning.
+  const pocketNotes = () => runPocketNotes().catch((err) => console.error("Pocket money notes failed:", err));
+  pocketNotes();
+  setInterval(pocketNotes, DAILY_JOB_CHECK_MS);
+
+  // Savings that dropped below what the savings games put in: said soon
+  // after, and daily until it is put back.
+  const putBack = () => runPutBackNotices().catch((err) => console.error("Put-back notices failed:", err));
+  putBack();
+  setInterval(putBack, DAILY_JOB_CHECK_MS);
 
   // Offers found online for each person's cards and usual shops, once a
   // morning, with their own Gemini key.

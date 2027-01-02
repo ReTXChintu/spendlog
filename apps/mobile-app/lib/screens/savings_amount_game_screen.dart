@@ -300,7 +300,7 @@ class _AmountGameScreenState extends State<AmountGameScreen> {
             pair(kindCards.take(2).toList()),
             pair(asks),
             for (final card in kindCards.skip(2)) Padding(padding: const EdgeInsets.only(bottom: kCardGap), child: card),
-            if (game.claims.isNotEmpty || game.ignored.isNotEmpty) ...[_historyCard(game), const SizedBox(height: kCardGap)],
+            if (game.claims.isNotEmpty || game.ignored.isNotEmpty || game.putBack.isNotEmpty) ...[_historyCard(game), const SizedBox(height: kCardGap)],
             if (!game.isLeft && _remindingKinds.contains(game.kind)) _reminderCard(game),
           ],
         );
@@ -458,6 +458,21 @@ class _AmountGameScreenState extends State<AmountGameScreen> {
                   ],
                 ),
               ),
+            if (game.putBack.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              const DsLabel('Put back into savings'),
+              for (final transfer in game.putBack)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      Expanded(child: _TransferLine(transfer: transfer)),
+                      if (!game.isLeft)
+                        TextButton(onPressed: _busy ? null : () => _claim(transfer, null), child: const Text('Count it')),
+                    ],
+                  ),
+                ),
+            ],
             if (game.ignored.isNotEmpty) ...[
               const SizedBox(height: 8),
               const DsLabel('Left out of the game'),

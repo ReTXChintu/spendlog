@@ -339,8 +339,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Stop being pocket money?'),
         content: Text(
-          '${account.label} goes back to being an ordinary account. Its payments stay, '
-          'without the pocket money mark.',
+          '${account.label} goes back to being an ordinary account: new payments from it count as '
+          'your spending. The ones so far stay pocket money.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep it')),
@@ -971,7 +971,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
             const SizedBox(height: 4),
             Text(
               'For an account someone else spends from - a child without UPI, say. Give it a '
-              'monthly limit and a day it renews, and every payment from it is marked as theirs.',
+              'monthly limit and a day it renews, and every payment from it is theirs, not your spending.',
               style: TextStyle(fontSize: 13, height: 18 / 13, color: c.tx2),
             ),
             Align(
@@ -1012,7 +1012,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           const SizedBox(height: 6),
           Text(
             '${status.transactionCount} ${status.transactionCount == 1 ? 'payment' : 'payments'} this month · '
-            '${pocketRenews(status)}',
+            '${pocketRenews(status)}. Not counted as your spending.',
             style: TextStyle(fontSize: 12, height: 16 / 12, color: c.tx3),
           ),
           if (status.renewsToday) ...[

@@ -29,6 +29,7 @@ import {
   tileKind,
   totalMinor,
 } from "./savingsGames.rules";
+import { HeldClaim, accountLedger, claimsElsewhere, putBackCheck } from "./savingsGames.pot";
 import { addDays } from "./savingsGames.spend.rules";
 
 /**
@@ -64,6 +65,11 @@ import { addDays } from "./savingsGames.spend.rules";
  * Challenge and the ₹420 a no-spend day asked for. A tile game does not
  * claim a transfer as one exact tile while another of the user's running
  * games has an open plan of that amount: that transfer is the plan's.
+ *
+ * PUTTING BACK BEATS AN EXACT TILE TOO. While the account holds less than
+ * the games put in, a transfer no plan asked for, of no more than the gap,
+ * puts money back rather than saving more (savingsGames.pot.ts). It is
+ * shown as that, and the user can still count it as tiles.
  *
  * ENROLMENT. A game runs only for a user who started it (the SavingsGame
  * is the enrolment), and only until they leave it (leftAt): a left game is
@@ -200,7 +206,8 @@ export async function transfersInto(
         amountMinor: row.amountMinor,
         occurredAt: row.occurredAt,
         on: istDayKey(row.occurredAt),
-        label: row.merchant || (sourceName ? `From ${sourceName}` : "Transfer"),
+        // The account it came from, which the bank's own wording rarely says.
+        label: sourceName ? `From ${sourceName}` : row.merchant || "Transfer",
       };
     })
     .sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime() || a.id.localeCompare(b.id));
@@ -235,6 +242,9 @@ export interface ReconcileOptions {
   /// Amounts another running game has an open plan for: a tile game does
   /// not take a transfer of one of these as an exact tile.
   held?: Set<number>;
+  /// Whether a transfer put back money taken out of savings, given what
+  /// this game has claimed: see savingsGames.pot.ts.
+  isPutBack?: (transfer: TransferIn, claims: HeldClaim[]) => boolean;
 }
 
 /**
@@ -252,10 +262,13 @@ export interface ReconcileOptions {
  *    - on a tile game, otherwise the amount of exactly one open tile claims
  *      that tile (unless another game's plan holds that amount);
  *    - otherwise it waits in "not counted yet" for the user to say.
+ *    Money put back into savings is none of these, unless a plan asked for
+ *    it: the ids of those transfers are returned.
  * A tile plan any of whose tiles was paid some other way is cancelled.
  */
-export function reconcile(state: GameState, transfers: TransferIn[], now = new Date(), options: ReconcileOptions = {}) {
+export function reconcile(state: GameState, transfers: TransferIn[], now = new Date(), options: ReconcileOptions = {}): Set<string> {
   const { game } = state;
+  const putBack = new Set<string>();
   const tile = isTileGame(game);
   const board = tile ? boardOf(game) : null;
   const byId = new Map(transfers.map((transfer) => [transfer.id, transfer]));
@@ -308,12 +321,15 @@ export function reconcile(state: GameState, transfers: TransferIn[], now = new D
       plan.status = "PAID";
       plan.transactionId = transfer._id;
       plan.closedAt = now;
+    } else if (options.isPutBack?.(transfer, state.claims)) {
+      putBack.add(transfer.id);
     } else if (board && transfer.amountMinor % board.unitMinor === 0 && !options.held?.has(transfer.amountMinor)) {
       const n = transfer.amountMinor / board.unitMinor;
       if (n >= 1 && n <= board.tiles && !paid.has(n)) claim(transfer, [n], "EXACT");
     }
     cancelBrokenPlans(game, paid, now);
   }
+  return putBack;
 }
 
 export type GameChange = (state: GameState, transfers: TransferIn[], context: GameContext) => void | Promise<void>;
@@ -358,11 +374,18 @@ export async function withGame(userId: Types.ObjectId, gameId: string, change?: 
     const before = stored(game);
 
     const span = spanOf(game, today);
-    const options: ReconcileOptions = isTileGame(game) ? { held: await heldElsewhere(game) } : {};
+    const putBackInto = async (accountId: Types.ObjectId) => {
+      const [ledger, others] = await Promise.all([accountLedger(userId, accountId), claimsElsewhere(userId, game._id, accountId, today)]);
+      return putBackCheck(ledger, others);
+    };
+    const options: ReconcileOptions = {
+      held: isTileGame(game) ? await heldElsewhere(game) : undefined,
+      isPutBack: await putBackInto(game.accountId),
+    };
     let transfers = await transfersInto(userId, game.accountId, span.start, span.end, game._id);
-    reconcile(state, transfers, now, options);
+    let putBack = reconcile(state, transfers, now, options);
     // A game that asks on its own (a month's raise share) adds what is due.
-    if (await ensureAutoPlans(state, context)) reconcile(state, transfers, now, options);
+    if (await ensureAutoPlans(state, context)) putBack = reconcile(state, transfers, now, options);
     if (change) {
       const accountId = game.accountId;
       const unit = isTileGame(game) ? boardOf(game).unitMinor : 0;
@@ -370,8 +393,9 @@ export async function withGame(userId: Types.ObjectId, gameId: string, change?: 
       // Again, after it: a transfer counted again or a new plan may match now.
       if (!game.accountId.equals(accountId) || (isTileGame(game) && boardOf(game).unitMinor !== unit)) {
         transfers = await transfersInto(userId, game.accountId, span.start, span.end, game._id);
+        options.isPutBack = await putBackInto(game.accountId);
       }
-      reconcile(state, transfers, now, options);
+      putBack = reconcile(state, transfers, now, options);
     }
 
     const kept = new Set(state.claims.map(claimKey));
@@ -413,7 +437,7 @@ export async function withGame(userId: Types.ObjectId, gameId: string, change?: 
         throw new GameError(409, "The game changed while saving. Try again.");
       }
     }
-    return gameView(state, transfers, context);
+    return gameView(state, transfers, context, putBack);
   }
 }
 
@@ -569,7 +593,7 @@ const planJson = (plan: GamePlan) => ({
 });
 
 /** Everything a game screen shows: what every game has, then its own part. */
-export async function gameView(state: GameState, transfers: TransferIn[], context: GameContext) {
+export async function gameView(state: GameState, transfers: TransferIn[], context: GameContext, putBack: Set<string> = new Set()) {
   const { game, claims } = state;
   const { today } = context;
   const [user, account] = await Promise.all([
@@ -611,6 +635,11 @@ export async function gameView(state: GameState, transfers: TransferIn[], contex
     ignored: transfers
       .filter((transfer) => ignored.has(transfer.id) && !claimed.has(transfer.id))
       .map((transfer) => ({ transactionId: transfer.id, amountMinor: transfer.amountMinor, on: transfer.on, label: transfer.label })),
+    /// Transfers that put back money taken out of savings: not new savings.
+    putBack: transfers
+      .filter((transfer) => putBack.has(transfer.id))
+      .reverse()
+      .map((transfer) => ({ transactionId: transfer.id, amountMinor: transfer.amountMinor, on: transfer.on, label: transfer.label })),
   };
 
   if (!isTileGame(game)) {
@@ -624,7 +653,7 @@ export async function gameView(state: GameState, transfers: TransferIn[], contex
       firstDay === null
         ? []
         : transfers
-            .filter((t) => !claimed.has(t.id) && !ignored.has(t.id) && t.on >= firstDay && t.on >= game.startedOn)
+            .filter((t) => !claimed.has(t.id) && !ignored.has(t.id) && !putBack.has(t.id) && t.on >= firstDay && t.on >= game.startedOn)
             .reverse()
             .map((t) => ({ transactionId: t.id, amountMinor: t.amountMinor, on: t.on, label: t.label, beforeStart: false, split: null, problem: null }));
     const savedMinor = claims.reduce((sum, claim) => sum + claim.amountMinor, 0);
@@ -646,6 +675,7 @@ export async function gameView(state: GameState, transfers: TransferIn[], contex
       paid: [] as number[],
       pace: null,
       cycle: null,
+      months: [],
       rhythm: null,
       suggestion: null,
       tomorrow: null,
@@ -678,7 +708,7 @@ export async function gameView(state: GameState, transfers: TransferIn[], contex
     on: byId.get(claim.transactionId.toString())?.on ?? claim.on,
   }));
   const salaryDay = user?.salaryDay ?? null;
-  const suggestOn = (day: string) => suggestFor({ board, today: day, salaryDay, paid: paidByDay, reserved, rhythm: kind.rhythm });
+  const suggestOn = (day: string) => suggestFor({ board, today: day, salaryDay, paid: paidByDay, reserved, rhythm: kind.rhythm, startedOn: game.startedOn });
   const todays = status === "RUNNING" ? suggestOn(today) : null;
   const tomorrow = dayKey(dayNumber(today) + 1);
   const next = live && tomorrow >= board.start && tomorrow <= board.end ? suggestOn(tomorrow) : null;
@@ -690,7 +720,7 @@ export async function gameView(state: GameState, transfers: TransferIn[], contex
   const offered = new Set<number>();
   const prefer = todays?.suggestion?.tiles ?? [];
   const unmatched = transfers
-    .filter((transfer) => !claimed.has(transfer.id) && !ignored.has(transfer.id))
+    .filter((transfer) => !claimed.has(transfer.id) && !ignored.has(transfer.id) && !putBack.has(transfer.id))
     .reverse()
     .map((transfer) => {
       let split: Split = splitInto(transfer.amountMinor, board.unitMinor, openTiles(board.tiles, [...paid, ...offered], reserved), prefer);
@@ -733,6 +763,8 @@ export async function gameView(state: GameState, transfers: TransferIn[], contex
     paid: [...paid].sort((a, b) => b - a),
     pace: status === "UPCOMING" || status === "LEFT" ? null : paceOn(board, savedMinor, today),
     cycle: todays?.cycle ?? null,
+    /// The year a pay month at a time: what each came to, or is to come to.
+    months: (todays ?? next)?.months ?? [],
     rhythm: kind.rhythm,
     suggestion: todays?.suggestion ?? null,
     /// Tomorrow's, as things stand: what a morning reminder says.

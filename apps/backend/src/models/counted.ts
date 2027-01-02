@@ -26,6 +26,12 @@ export interface CountedInput {
    * detectSelfTransfer, with its ten-minute window, cannot find it.
    */
   cardPaymentFor?: unknown;
+  /**
+   * On a pocket-money account (Account.pocketMoney): a child's own spending
+   * out of their allowance. Kept on the row, so a payment stays what it was
+   * if the account stops being pocket money later.
+   */
+  isPocketMoney?: boolean | null;
   isSettlement?: boolean | null;
   excludeFromTotals?: boolean | null;
   /**
@@ -98,6 +104,12 @@ export function resolveCountedAmount(transaction: CountedInput): CountedAmount {
   // already counted, on the card, on the day each purchase happened.
   if (transaction.cardPaymentFor) {
     return { countedAmountMinor: 0, countedReason: "CARD_BILL" };
+  }
+
+  // Whoever holds the pocket money spent it, not the user: it is in none of
+  // the user's totals, and nothing of theirs waits for it to be named.
+  if (transaction.isPocketMoney) {
+    return { countedAmountMinor: 0, countedReason: "POCKET_MONEY" };
   }
 
   // The instalments count as they are paid, so counting the purchase too

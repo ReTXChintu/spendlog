@@ -55,7 +55,10 @@ class KidProfile {
   /// The kid's own coins and streak; null from a server that predates them.
   final KidRewards? rewards;
 
-  KidProfile({required this.id, required this.name, required this.parentName, required this.accounts, this.rewards});
+  /// Their payments with no category yet, from the last month.
+  final int toName;
+
+  KidProfile({required this.id, required this.name, required this.parentName, required this.accounts, this.rewards, this.toName = 0});
 
   factory KidProfile.fromJson(Map<String, dynamic> json) => KidProfile(
         id: json['id'] as String? ?? '',
@@ -64,6 +67,7 @@ class KidProfile {
         accounts: (json['accounts'] as List<dynamic>? ?? [])
             .map((a) => KidAccount.fromJson(a as Map<String, dynamic>))
             .toList(),
+        toName: (json['toName'] as num?)?.toInt() ?? 0,
         rewards: json['rewards'] is Map<String, dynamic> ? KidRewards.fromJson(json['rewards'] as Map<String, dynamic>) : null,
       );
 }

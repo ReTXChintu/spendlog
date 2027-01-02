@@ -200,7 +200,7 @@ describe("the month against its budget", () => {
     assert.equal(user.monthlyBudgetHistory!.length, 0, "nothing is seeded");
   });
 
-  it("counts everything the month cost - fixed costs, one-offs, trips, pocket money - and nothing that was not spending", async () => {
+  it("counts everything the month cost - fixed costs, one-offs, trips - and nothing that was not spending, or was someone's pocket money", async () => {
     await withUser({ monthlyBudgetHistory: [budgetFrom("2026-10", 20_000)] });
     const pocket = await models.Account.create({
       userId,
@@ -212,7 +212,7 @@ describe("the month against its budget", () => {
     await spend("2026-10-01", 12_000, { commitmentId: new Types.ObjectId() }); // rent
     await spend("2026-10-02", 5_000, { isSpecial: true }); // a one-off
     await spend("2026-10-03", 1_000, { tripId: new Types.ObjectId() });
-    await spend("2026-10-04", 300, { accountId: pocket._id });
+    await spend("2026-10-04", 300, { accountId: pocket._id }); // Rahul's, not the user's
     await spend("2026-10-05", 4_000, { isTransfer: true });
     await spend("2026-10-05", 9_000, { cardPaymentFor: new Types.ObjectId() });
     await spend("2026-10-06", 2_000, { split: { myShareMinor: 0 } }); // lent to a friend
@@ -221,8 +221,8 @@ describe("the month against its budget", () => {
 
     const status = await monthly.monthlyBudgetStatus(userId, undefined, on("2026-10-09"));
     assert.ok(status.configured);
-    assert.equal(status.spentMinor, 18_300_00);
-    assert.equal(status.leftMinor, 1_700_00);
+    assert.equal(status.spentMinor, 18_000_00);
+    assert.equal(status.leftMinor, 2_000_00);
     assert.equal(status.isOver, false);
     assert.equal(status.month.key, "2026-10");
     assert.equal(status.month.dayOfMonth, 9);

@@ -27,6 +27,7 @@ import '../widgets/home/plan_warnings.dart';
 import '../widgets/home/savings_goals_tile.dart';
 import '../widgets/home/wallet.dart';
 import '../widgets/pocket_money.dart';
+import '../widgets/savings_pot.dart';
 import '../widgets/state_block.dart';
 import '../widgets/what_came_in_sheet.dart';
 import 'accounts_screen.dart';
@@ -41,6 +42,7 @@ import 'monthly_budget_screen.dart';
 import 'passbook_screen.dart';
 import 'people_screen.dart';
 import 'perks_screen.dart';
+import 'savings_games_screen.dart';
 import 'savings_goals_screen.dart';
 import 'statements_screen.dart';
 import 'subscriptions_screen.dart';
@@ -360,6 +362,11 @@ class DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAliv
     DealsService.instance.load();
   }
 
+  Future<void> _openSavingsGames() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SavingsGamesScreen()));
+    await load();
+  }
+
   Future<void> _openPerks() async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PerksScreen()));
     await load();
@@ -432,6 +439,18 @@ class DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAliv
           // What is worth knowing before paying: a coupon about to run
           // out, an offer for a shop paid often. Away when there is none.
           DealsStrip(onSeeAll: _openDeals, padding: const EdgeInsets.only(bottom: kCardGap)),
+
+          // Money the savings games put away that has been taken out again.
+          // It goes the moment it is put back.
+          for (final pot in data.savingsPots)
+            if (pot.putBackMinor > 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: kCardGap),
+                child: PutBackCallout(
+                  pot: pot,
+                  action: TextButton(onPressed: _openSavingsGames, child: const Text('See')),
+                ),
+              ),
 
           // Above the money, because a broken rule is the one thing here
           // meant to change what you do next.

@@ -15,7 +15,7 @@ import { freshStartRouter } from "./accounts.freshStart";
 import { settleMissingCredits, suggestsNoCreditAlerts, textCountsFor } from "./accounts.missingCredits";
 import { missingCreditsRouter } from "./accounts.missingCredits.routes";
 import { passbookRouter } from "./accounts.passbook.routes";
-import { pocketStatuses } from "./accounts.pocket";
+import { markPocketMoney, pocketStatuses, pocketToKeep } from "./accounts.pocket";
 import { ACCOUNT_TYPES } from "../../types";
 
 export const accountsRouter = Router();
@@ -327,6 +327,7 @@ accountsRouter.post("/", async (req, res) => {
   const created = await Account.create({
     userId,
     ...limit.own,
+    pocketMoney: parsed.data.pocketMoney ? pocketToKeep(parsed.data.pocketMoney, null) : null,
     last4,
     linkedAccountId: link,
     sharesLimitWith: shares,
@@ -445,6 +446,7 @@ accountsRouter.patch("/:id", validObjectIdParam("id"), async (req, res) => {
     {
       $set: {
         ...limit.own,
+        ...(parsed.data.pocketMoney ? { pocketMoney: pocketToKeep(parsed.data.pocketMoney, account.pocketMoney) } : {}),
         ...(parsed.data.linkedAccountId === undefined ? {} : { linkedAccountId: link }),
         ...(parsed.data.sharesLimitWith === undefined ? {} : { sharesLimitWith: shares }),
       },
@@ -453,6 +455,9 @@ accountsRouter.patch("/:id", validObjectIdParam("id"), async (req, res) => {
   );
   if (!updated) return res.status(404).json({ error: "Not found" });
   if (limit.holder) await Account.updateOne({ _id: holderId, userId }, { $set: limit.holder });
+
+  // What is already on it is the holder's too, from when it started.
+  if (parsed.data.pocketMoney || parsed.data.linkedAccountId) await markPocketMoney(userId);
 
   // One emergency fund: marking this one unmarks whichever was before.
   if (parsed.data.isSavings) {
@@ -520,6 +525,7 @@ accountsRouter.post("/:id/merge", validObjectIdParam("id"), async (req, res) => 
     { userId, accountId: source._id },
     { $set: { accountId: target._id } }
   );
+  if (target.pocketMoney) await markPocketMoney(userId);
 
   // The absorbed account's identity — and anything it had already absorbed
   // — becomes an alias, so the next message that spells it that way lands

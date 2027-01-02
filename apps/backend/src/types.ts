@@ -31,6 +31,8 @@ export const COUNTED_REASONS = [
   // the day it happened, so the bill landing is the same money reaching
   // the bank a month later - counting both books it twice.
   "CARD_BILL",
+  // Spent out of somebody else's pocket money: theirs, not the user's.
+  "POCKET_MONEY",
   "SETTLEMENT",
   "SPLIT",
   "EMI_PARENT",

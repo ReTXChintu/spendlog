@@ -244,9 +244,7 @@ describe("a pocket-money account", () => {
     assert.equal(rows.find((row) => row.id === pocket.id)!.pocket?.holder, "Rahul");
   });
 
-  it("counts in the month, and against the monthly budget", async () => {
-    // It was kept out of the daily budget as a fixed allowance. The monthly
-    // budget counts everything the month costs, and this is part of it.
+  it("is the holder's spending, so it counts in neither the month nor its budget", async () => {
     const { userMonths } = await import("../budget/budget.months");
     const { recent } = await userMonths(userId, new Date(), 1);
     await models.User.updateOne(
@@ -264,7 +262,7 @@ describe("a pocket-money account", () => {
     const { monthlyBudgetStatus } = await import("../budget/budget.monthly");
     const budget = await monthlyBudgetStatus(userId);
     assert.ok(budget.configured);
-    assert.equal(budget.spentMinor, 500_00);
-    assert.equal(budget.leftMinor, 19_500_00);
+    assert.equal(budget.spentMinor, 0);
+    assert.equal(budget.leftMinor, 20_000_00);
   });
 });

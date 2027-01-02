@@ -9,6 +9,7 @@ import '../screens/groups_screen.dart';
 import '../screens/investments/investments_screen.dart';
 import '../screens/other_paid_screen.dart';
 import '../screens/passbook_screen.dart';
+import '../screens/savings_games_screen.dart';
 import '../screens/statements_screen.dart';
 import '../screens/subscription_detail_screen.dart';
 import '../screens/subscriptions_screen.dart';
@@ -56,9 +57,21 @@ const String _statementType = 'STATEMENT';
 /// A visible push with the day's gold and silver rates. Opens the Gold tab.
 const String _metalRatesType = 'METAL_RATES';
 
+/// Money the savings games saved has been taken out and has to go back.
+/// Opens the games, where the amount is.
+const String _putBackType = 'SAVINGS_PUT_BACK';
+
+/// Pocket money from yesterday the kid has not named yet. News only; opens
+/// that account's payments.
+const String _pocketUnnamedType = 'POCKET_UNNAMED';
+
+/// The one push a kid's phone gets: payments of theirs to name. Tapping it
+/// opens the app, which has them at the top.
+const String _kidNameType = 'KID_NAME';
+
 /// Whether this phone is signed in as the owner. A kid's phone must never
-/// register for pushes or read SMS, and a signed-out one has no one to
-/// upload for.
+/// read SMS or be sent to an owner's screen, and a signed-out one has no
+/// one to upload for.
 Future<bool> _isOwner() async {
   if (await ApiClient.isKidSession()) return false;
   return await ApiClient.getToken() != null;
@@ -140,7 +153,7 @@ class PushService {
     }
   }
 
-  /// Routes a tapped notification. Only the owner's phone gets these, and
+  /// Routes a tapped notification. Only the owner's phone gets ones that open a screen, and
   /// a kid's session must never be sent to an owner's screens, so the
   /// role is checked here as well as at registration.
   Future<void> _openFromTap(RemoteMessage message) => _openData(message.data);
@@ -187,6 +200,11 @@ class PushService {
         return accountId is String && accountId.isNotEmpty
             ? StatementsScreen(onlyAccountId: accountId)
             : const StatementsScreen();
+      case _putBackType:
+        return const SavingsGamesScreen();
+      case _pocketUnnamedType:
+        final accountId = data['accountId'];
+        return accountId is String && accountId.isNotEmpty ? TransactionsScreen(initialAccountId: accountId) : const TransactionsScreen();
       case _metalRatesType:
         return const InvestmentsScreen(initialTab: 2);
       default:
@@ -199,7 +217,8 @@ class PushService {
   Future<void> _showInForeground(RemoteMessage message) async {
     final note = message.notification;
     if (note == null) return;
-    if (!await _isOwner()) return;
+    // Each phone shows only what is meant for who is signed in on it.
+    if ((message.data['type'] == _kidNameType) == await _isOwner()) return;
     try {
       await ReminderService.instance.showPush(
         id: foregroundNotificationId(message.messageId),
@@ -240,9 +259,26 @@ class PushService {
     }
   }
 
+  /// The same for a kid's phone, for their own reminders only. They are
+  /// asked for the permission here, having no reminder switches to ask it.
+  Future<void> registerKid() async {
+    if (!await init()) return;
+    try {
+      await ReminderService.instance.requestPermission();
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null) await _register(token);
+    } catch (_) {
+      // As above: the next launch tries again.
+    }
+  }
+
+  /// A kid's phone is kept on the kid's own login, so nothing meant for the
+  /// parent's (least of all the ask to read SMS) is ever sent to it.
+  static Future<String> _devicesPath() async => await ApiClient.isKidSession() ? '/kid/devices' : '/family/devices';
+
   Future<void> _register(String token) async {
-    if (!await _isOwner()) return;
-    await ApiClient.instance.post('/family/devices', {'token': token});
+    if (!await ApiClient.isKidSession() && await ApiClient.getToken() == null) return;
+    await ApiClient.instance.post(await _devicesPath(), {'token': token});
     await CredentialStore.instance.write(_registeredTokenKey, token);
   }
 
@@ -253,7 +289,7 @@ class PushService {
     final token = await store.read(_registeredTokenKey);
     if (token == null) return;
     try {
-      await ApiClient.instance.delete('/family/devices', {'token': token});
+      await ApiClient.instance.delete(await _devicesPath(), {'token': token});
     } catch (_) {
       // The server forgets dead tokens on its own once a send to one fails.
     }

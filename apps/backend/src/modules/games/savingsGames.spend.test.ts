@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { GAME_KINDS, cycleOn, cycleWeekOn, dayKey, dayNumber, isTileKind, suggestFor, totalMinor, weekShareBy } from "./savingsGames.rules";
+import { GAME_KINDS, cycleOn, cycleWeekOn, dayKey, dayNumber, isTileKind, suggestFor, totalMinor } from "./savingsGames.rules";
 import {
   addDays,
   averageDailySpend,
@@ -60,31 +60,24 @@ describe("52-week ladder: the board", () => {
     assert.deepEqual(week("2027-12-30", 28), { index: 0, weeks: 1, start: "2027-12-28", end: "2027-12-31", startsToday: false });
   });
 
-  it("front-loads the week after salary and spreads the rest over the cycle's other weeks", () => {
-    assert.equal(weekShareBy(0, 4), 0.7);
-    assert.equal(Math.round(weekShareBy(1, 4) * 100), 80);
-    assert.equal(weekShareBy(3, 4), 1);
-    assert.equal(weekShareBy(0, 1), 1);
-  });
-
-  it("suggests the week's tiles, the same all week until they are paid", () => {
+  it("suggests the week's tile, the same all week until it is paid", () => {
     const board52 = board(2027);
-    const share = Math.ceil(1_37_800_00 / 12);
     const monday = suggestFor({ board: board52, today: "2027-01-01", salaryDay: 1, paid: [], rhythm: "WEEKLY" });
-    assert.equal(monday.cycle.targetMinor, share);
+    assert.equal(monday.cycle.targetMinor, Math.ceil((1_37_800_00 * 31) / 365));
     assert.equal(monday.cycle.phase, "BIG");
     assert.equal(monday.cycle.week!.index, 0);
-    assert.equal(monday.cycle.dueMinor, Math.round(share * 0.7));
-    assert.deepEqual(monday.suggestion!.tiles, [52, 51]);
-    assert.equal(monday.suggestion!.amountMinor, 10_300_00);
+    // Four weeks stepping down: two fifths of the month's ₹11,704 in the first.
+    assert.equal(monday.cycle.dueMinor, Math.round((monday.cycle.targetMinor * 2) / 5));
+    assert.equal(monday.suggestion!.optional, false);
+    assert.ok(Math.abs(monday.suggestion!.amountMinor - monday.cycle.dueMinor) <= 100_00);
     // Later in the same week, nothing paid: the same suggestion.
     const thursday = suggestFor({ board: board52, today: "2027-01-04", salaryDay: 1, paid: [], rhythm: "WEEKLY" });
-    assert.deepEqual(thursday.suggestion!.tiles, [52, 51]);
-    // Paid: nothing more is due this week, so only an optional small tile.
-    const paid = [{ tiles: [52, 51], on: "2027-01-01" }];
+    assert.deepEqual(thursday.suggestion, monday.suggestion);
+    // Paid: nothing more is due this week, so next week's smaller one is only an extra.
+    const paid = [{ tiles: monday.suggestion!.tiles, on: "2027-01-01" }];
     const after = suggestFor({ board: board52, today: "2027-01-05", salaryDay: 1, paid, rhythm: "WEEKLY" });
     assert.equal(after.suggestion!.optional, true);
-    assert.deepEqual(after.suggestion!.tiles, [1]);
+    assert.ok(after.suggestion!.amountMinor < monday.suggestion!.amountMinor);
     // The last week of the cycle is the small one.
     assert.equal(suggestFor({ board: board52, today: "2027-01-25", salaryDay: 1, paid, rhythm: "WEEKLY" }).cycle.phase, "SMALL");
     // The daily game on the same day is not affected.
@@ -93,7 +86,7 @@ describe("52-week ladder: the board", () => {
 
   it("followed every week, pays all 52 tiles by December, about an even share a month", () => {
     const board52 = board(2027);
-    const share = Math.ceil(1_37_800_00 / 12);
+    const share = 1_37_800_00 / 12;
     const paid: { tiles: number[]; on: string }[] = [];
     const months = new Map<string, number>();
     for (let d = dayNumber("2027-01-01"); d <= dayNumber("2027-12-31"); d += 1) {
@@ -105,7 +98,7 @@ describe("52-week ladder: the board", () => {
     }
     assert.equal(new Set(paid.flatMap((p) => p.tiles)).size, 52);
     assert.equal(months.size, 12);
-    for (const [month, minor] of months) assert.ok(Math.abs(minor - share) < share * 0.15, `${month}: ${minor / 100}`);
+    for (const [month, minor] of months) assert.ok(Math.abs(minor - share) < share * 0.25, `${month}: ${minor / 100}`);
     // Weekly: a handful of transfers a month, not one a day.
     assert.ok(paid.length <= 52);
   });

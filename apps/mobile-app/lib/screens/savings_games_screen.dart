@@ -3,6 +3,7 @@ import '../models/models.dart';
 import '../services/api_client.dart';
 import '../utils/format.dart';
 import '../widgets/ds/ds.dart';
+import '../widgets/savings_pot.dart';
 import '../widgets/state_block.dart';
 import 'accounts_screen.dart';
 import 'savings_amount_game_screen.dart';
@@ -133,6 +134,9 @@ class _SavingsGamesScreenState extends State<SavingsGamesScreen> {
                       spacing: kCardGap,
                       runSpacing: kCardGap,
                       children: [
+                        // What is put away so far, before the ways to add to it.
+                        for (final pot in list.pots)
+                          SizedBox(width: list.pots.length == 1 ? double.infinity : cardWidth, child: SavingsPotCard(pot: pot)),
                         for (final kind in list.kinds)
                           SizedBox(
                             width: cardWidth,
