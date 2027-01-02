@@ -64,6 +64,21 @@ const INDEX = path.join(ROOTS[0], "index.html");
 const RELEASES_DIR = setting("RELEASES_DIR", "");
 const APK = "SpendLog.apk";
 
+/**
+ * What the downloaded app is saved as: SpendLog-0.14.0.apk. The address stays
+ * the same for every version; the release workflow writes the version beside
+ * the file.
+ */
+function apkName() {
+  try {
+    const version = fs.readFileSync(path.join(RELEASES_DIR, "SpendLog.version"), "utf8").trim();
+    if (RELEASES_DIR && /^[0-9]+[.][0-9]+[.][0-9]+$/.test(version)) return `SpendLog-${version}.apk`;
+  } catch {
+    // Not recorded: the plain name.
+  }
+  return APK;
+}
+
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -191,7 +206,7 @@ function handler(req, res) {
     : "no-cache";
 
   if (ext === ".apk") {
-    headers["Content-Disposition"] = 'attachment; filename="SpendLog.apk"';
+    headers["Content-Disposition"] = `attachment; filename="${apkName()}"`;
   }
 
   if (req.method === "HEAD") return send(res, 200, null, headers);

@@ -236,6 +236,7 @@ function ConnectionsTab() {
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [apkAvailable, setApkAvailable] = useState<boolean | null>(null);
+  const [apkVersion, setApkVersion] = useState<string | null>(null);
   const [searchParams] = useSearchParams();
   const gmailStatus = searchParams.get("gmail");
 
@@ -255,7 +256,11 @@ function ConnectionsTab() {
 
   useEffect(() => {
     fetch("/SpendLog.apk", { method: "HEAD" })
-      .then((res) => setApkAvailable(res.ok))
+      .then((res) => {
+        setApkAvailable(res.ok);
+        // The server names the file after its version: SpendLog-0.14.0.apk.
+        setApkVersion(res.headers.get("Content-Disposition")?.match(/SpendLog-([0-9.]+)[.]apk/)?.[1] ?? null);
+      })
       .catch(() => setApkAvailable(false));
   }, []);
 
@@ -320,7 +325,7 @@ function ConnectionsTab() {
           <>
             <div className="set-card-actions">
               <a className="btn" href="/SpendLog.apk" download>
-                <Icon name="ic-download" /> Download the Android app
+                <Icon name="ic-download" /> Download the Android app{apkVersion && ` (${apkVersion})`}
               </a>
             </div>
             <p className="field-hint">

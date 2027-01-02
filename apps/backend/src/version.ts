@@ -21,3 +21,24 @@ function readVersion(): string {
 }
 
 export const APP_VERSION = readVersion();
+
+/** Written beside SpendLog.apk by the release workflow: the version of that file. */
+const APK_VERSION_FILE = "SpendLog.version";
+
+/**
+ * The version to offer phones. The server and the Android app are put live
+ * separately, so this is the older of the two: never a version whose app
+ * can't be downloaded yet, and never an app ahead of the server it talks to.
+ * With nothing recorded about the app, it is the server's own version.
+ */
+export function offeredVersion(releasesDir = process.env.RELEASES_DIR, server = APP_VERSION): string {
+  if (!releasesDir) return server;
+  let app: string;
+  try {
+    app = fs.readFileSync(path.join(releasesDir, APK_VERSION_FILE), "utf8").trim();
+  } catch {
+    return server;
+  }
+  if (!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(app)) return server;
+  return app.localeCompare(server, "en", { numeric: true }) < 0 ? app : server;
+}

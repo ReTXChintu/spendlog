@@ -44,7 +44,7 @@ import { receiptsRouter } from "./modules/receipts/receipts.routes";
 import { groupsRouter, tripsRouter } from "./modules/groups/groups.routes";
 import { subscriptionsRouter } from "./modules/subscriptions/subscriptions.routes";
 import { blocklistRouter } from "./modules/blocklist/blocklist.routes";
-import { APP_VERSION } from "./version";
+import { APP_VERSION, offeredVersion } from "./version";
 
 export const app = express();
 
@@ -64,10 +64,10 @@ app.use(express.json());
 
 app.get("/health", (_req, res) => res.json({ ok: true, version: APP_VERSION }));
 
-// What version is deployed. Public on purpose: the Android app checks it on
-// startup to see whether the APK it's running is behind, which has to work
-// before anyone signs in.
-app.get("/version", (_req, res) => res.json({ version: APP_VERSION }));
+// The version phones can update to. Public on purpose: the Android app checks
+// it on startup to see whether the APK it's running is behind, which has to
+// work before anyone signs in.
+app.get("/version", (_req, res) => res.json({ version: offeredVersion() }));
 
 app.use("/auth", authRouter);
 app.use("/accounts", accountsRouter);

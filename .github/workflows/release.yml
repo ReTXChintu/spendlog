@@ -8,7 +8,7 @@ name: Release
 # APK and publishes it to the VPS. Nothing ships at all if the tests do not
 # pass. The website and API are a container: image.yml builds it for the same
 # tag, and it is put live from the pass-port admin panel. The phone app offers
-# the update once the server runs the new version, so deploy soon after.
+# the update once the APK is published and the server runs the new version.
 on:
   push:
     tags: ["v*"]
@@ -214,9 +214,21 @@ jobs:
           TAG: ${{ steps.release.outputs.tag }}
         run: |
           set -euo pipefail
-          cp apps/mobile-app/build/app/outputs/flutter-apk/app-release.apk "$ARTIFACT_NAME"
-          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --generate-notes --verify-tag
-          gh release upload "$TAG" "$ARTIFACT_NAME" --clobber
+          FILE="SpendLog-${TAG#v}.apk"
+          cp apps/mobile-app/build/app/outputs/flutter-apk/app-release.apk "$FILE"
+          attach() {
+            gh release view "$TAG" > /dev/null 2>&1 \
+              || gh release create "$TAG" --title "$TAG" --generate-notes --verify-tag || return 1
+            gh release upload "$TAG" "$FILE" --clobber
+          }
+          # GitHub sometimes answers with an error of its own: one of those
+          # kept v0.14.0 off the phones.
+          for attempt in 1 2 3 4 5; do
+            attach && break
+            [ "$attempt" = 5 ] && exit 1
+            echo "GitHub didn't take it (attempt $attempt); trying again in 20s." >&2
+            sleep 20
+          done
 
       - name: Open an SSH connection to the VPS
         env:
@@ -249,6 +261,7 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
+          TAG: ${{ steps.release.outputs.tag }}
         run: |
           set -euo pipefail
           PORT="${VPS_PORT:-22}"
@@ -263,6 +276,9 @@ jobs:
             cd $RELEASES_DIR
             chmod 644 $ARTIFACT_NAME.tmp
             mv $ARTIFACT_NAME.tmp $ARTIFACT_NAME
+            # Names the download, and tells phones which version they can get.
+            echo ${TAG#v} > SpendLog.version
+            chmod 644 SpendLog.version
             ls -lh $ARTIFACT_NAME"
 
       - name: Clean up SSH key
